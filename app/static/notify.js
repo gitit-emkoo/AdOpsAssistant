@@ -71,6 +71,7 @@
           btn.type = "button";
           btn.className = action.className || "ghost";
           btn.textContent = action.label || "확인";
+          if (action.primary) btn.classList.remove("ghost");
           btn.addEventListener("click", () => {
             if (typeof action.onClick === "function") action.onClick();
             if (action.href) {
@@ -94,6 +95,42 @@
     }
 
     modal.hidden = false;
+  }
+
+  /** 브라우저 confirm 대신 쓰는 Promise 기반 확인 모달 */
+  function showConfirm(options = {}) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        onCloseHandler = null;
+        closeNotify();
+        resolve(Boolean(ok));
+      };
+      showNotify({
+        level: options.level || "warn",
+        title: options.title || "확인",
+        message: options.message || "",
+        hideOk: true,
+        actions: [
+          {
+            label: options.cancelLabel || "취소",
+            className: "ghost",
+            close: false,
+            onClick: () => finish(false),
+          },
+          {
+            label: options.confirmLabel || "확인",
+            className: options.danger ? "" : "ghost",
+            primary: Boolean(options.danger || options.primary),
+            close: false,
+            onClick: () => finish(true),
+          },
+        ],
+        onClose: () => finish(false),
+      });
+    });
   }
 
   function bindModalChrome() {
@@ -219,5 +256,6 @@
   });
 
   window.showNotify = showNotify;
+  window.showConfirm = showConfirm;
   window.closeNotify = closeNotify;
 })();

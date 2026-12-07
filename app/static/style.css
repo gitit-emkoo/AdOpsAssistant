@@ -1444,6 +1444,12 @@ article.panel > h2 { margin-bottom: 0.7rem; }
   flex-wrap: wrap;
   gap: 0.35rem;
   margin-top: 0.85rem;
+  justify-content: flex-end;
+}
+.notify-modal__actions button:not(.ghost) {
+  background: var(--navy);
+  color: #fff;
+  border: 1px solid var(--navy);
 }
 .notify-modal__footer {
   display: flex;

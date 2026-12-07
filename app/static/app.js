@@ -79,6 +79,21 @@ function notifyOk(message) {
   notify(message, "ok", "완료");
 }
 
+function confirmAsk(message, options = {}) {
+  if (typeof window.showConfirm === "function") {
+    return window.showConfirm({
+      message,
+      title: options.title || "확인",
+      level: options.level || "warn",
+      confirmLabel: options.confirmLabel || "확인",
+      cancelLabel: options.cancelLabel || "취소",
+      danger: options.danger !== false,
+      primary: options.primary,
+    });
+  }
+  return Promise.resolve(window.confirm(message));
+}
+
 document.addEventListener("DOMContentLoaded", ensureCsrfForms);
 
 function formatCollectErrors(errors) {
@@ -718,7 +733,11 @@ categoryManageList?.addEventListener("click", async (event) => {
   const btn = event.target.closest("[data-cat-delete]");
   if (!btn || btn.disabled) return;
   const id = btn.dataset.catDelete;
-  if (!confirm("이 카테고리를 삭제할까요? 해당 할 일은 일반으로 바뀝니다.")) return;
+  const okCat = await confirmAsk(
+    "이 카테고리를 삭제할까요? 해당 할 일은 일반으로 바뀝니다.",
+    { title: "카테고리 삭제", confirmLabel: "삭제" }
+  );
+  if (!okCat) return;
   const res = await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
   const data = await res.json().catch(() => null);
   if (!res.ok || data?.ok === false) {
@@ -1135,9 +1154,11 @@ calPopover?.addEventListener("click", async (event) => {
   if (deleteBtn) {
     event.stopPropagation();
     const id = deleteBtn.dataset.deleteId;
-    if (!confirm("이 할 일을 삭제할까요? (반복 일정이면 앞으로 일정도 함께 삭제됩니다)")) {
-      return;
-    }
+    const okDelete = await confirmAsk(
+      "이 할 일을 삭제할까요? (반복 일정이면 앞으로 일정도 함께 삭제됩니다)",
+      { title: "할 일 삭제", confirmLabel: "삭제" }
+    );
+    if (!okDelete) return;
     await apiFetch(`/api/tasks/${id}`, { method: "DELETE" });
     if (taskEditId?.value === String(id)) resetTaskForm();
     await loadCalendar(calendarState.year, calendarState.month);
@@ -1790,7 +1811,11 @@ async function cycleStickyColor(id) {
 }
 
 async function deleteStickyNote(id) {
-  if (!confirm("이 메모를 삭제할까요?")) return;
+  const okSticky = await confirmAsk("이 메모를 삭제할까요?", {
+    title: "메모 삭제",
+    confirmLabel: "삭제",
+  });
+  if (!okSticky) return;
   const res = await apiFetch(`/api/stickies/${id}`, { method: "DELETE" });
   const data = await res.json().catch(() => null);
   if (!res.ok || data?.ok === false) {
@@ -1978,7 +2003,10 @@ document.getElementById("teamModalJoinSubmit")?.addEventListener("click", async 
 });
 
 teamLeaveBtn?.addEventListener("click", async () => {
-  const ok = window.confirm("현재 팀에서 나갈까요? 내가 공유한 할 일은 개인으로 바뀝니다.");
+  const ok = await confirmAsk(
+    "현재 팀에서 나갈까요? 내가 공유한 할 일은 개인으로 바뀝니다.",
+    { title: "팀 나가기", confirmLabel: "나가기" }
+  );
   if (!ok) return;
   const res = await apiFetch("/api/team/leave", { method: "POST" });
   const data = await res.json().catch(() => null);
