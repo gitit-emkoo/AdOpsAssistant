@@ -64,7 +64,24 @@ body {
   position: sticky;
   top: 0;
   height: 100vh;
-  overflow: auto;
+  overflow: visible;
+  z-index: 30;
+}
+.app-rail__brand {
+  position: relative;
+  z-index: 40;
+}
+.rail-brand-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.rail-brand-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
 }
 .app-rail__brand .brand-title {
   color: #fff;
@@ -75,6 +92,7 @@ body {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.35rem;
+  min-width: 0;
 }
 .brand-pill {
   display: inline-flex;
@@ -135,11 +153,11 @@ body {
   margin: 0 0 0.75rem;
   min-height: 2rem;
 }
+.top-chrome--lights-only { justify-content: flex-end; }
 .top-chrome__lights {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  margin-right: auto;
   flex-wrap: wrap;
 }
 .tl {
@@ -212,7 +230,18 @@ body {
   right: 0;
   left: auto;
 }
+.icon-menu__panel--rail-out {
+  top: 0;
+  left: calc(100% + 0.35rem);
+  right: auto;
+  min-width: 13rem;
+  z-index: 60;
+}
 .icon-menu__panel--end { right: 0; }
+.sticky-rail__list {
+  overflow: auto;
+  max-height: min(42vh, 320px);
+}
 .icon-menu__label {
   padding: 0.35rem 0.5rem 0.4rem;
   font-size: 0.72rem;

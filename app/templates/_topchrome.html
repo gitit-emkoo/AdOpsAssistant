@@ -1,11 +1,10 @@
-{# Top chrome: traffic lights + settings/account menus.
-   Expects: user, csrf_token
-   Optional: llm_ready, email_ready, google_ready, meta_ready, meta_status, connections, team, demo_mode
+{# Main-area status lights only. Settings/account live in the left rail.
+   Optional: llm_ready, email_ready, google_ready, meta_ready, meta_status, connections
 #}
 {% set _google_ok = (connections.google_ads.connected if connections is defined and connections.google_ads is defined else google_ready | default(false)) %}
 {% set _meta_ok = (connections.meta.connected if connections is defined and connections.meta is defined else meta_ready | default(false)) %}
 {% set _meta_warn = (meta_status is defined and meta_status and (meta_status.level == 'warn' or meta_status.status == 'expiring_soon')) %}
-<div class="top-chrome">
+<div class="top-chrome top-chrome--lights-only">
   <div class="top-chrome__lights" aria-label="연동 상태" title="연동 상태">
     <a class="tl" href="/connections" title="Gemini {% if llm_ready | default(false) %}연결{% else %}미연결{% endif %}">
       <i class="tl-dot {% if llm_ready | default(false) %}is-ok{% else %}is-bad{% endif %}"></i>
@@ -23,49 +22,5 @@
       <i class="tl-dot {% if not _meta_ok %}is-bad{% elif _meta_warn %}is-warn{% else %}is-ok{% endif %}"></i>
       <span>Meta</span>
     </a>
-  </div>
-
-  <div class="top-chrome__actions">
-    <div class="icon-menu" data-icon-menu>
-      <button type="button" class="icon-btn" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="설정" aria-label="설정">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
-        </svg>
-      </button>
-      <div class="icon-menu__panel" hidden role="menu">
-        <div class="icon-menu__label">설정</div>
-        <a href="/connections" role="menuitem">광고 연동</a>
-        <a href="/#teamBar" role="menuitem">팀 정보</a>
-        {% if rail_active == 'home' %}
-        <button type="button" role="menuitem" id="openTokenGuide">토큰 안내</button>
-        {% endif %}
-        <div class="icon-menu__sep"></div>
-        <a href="/terms" target="_blank" rel="noopener noreferrer" role="menuitem">이용약관</a>
-        <a href="/privacy" target="_blank" rel="noopener noreferrer" role="menuitem">개인정보 처리방침</a>
-        <a href="/support" target="_blank" rel="noopener noreferrer" role="menuitem">고객 지원</a>
-        <div class="icon-menu__sep"></div>
-        <form method="post" action="/logout">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-          <button type="submit" role="menuitem">로그아웃</button>
-        </form>
-      </div>
-    </div>
-
-    <div class="icon-menu" data-icon-menu>
-      <button type="button" class="icon-btn" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="내 정보" aria-label="내 정보">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
-          <circle cx="12" cy="8" r="3.5"></circle>
-          <path d="M5.5 19.5c1.7-3.2 4-4.8 6.5-4.8s4.8 1.6 6.5 4.8"></path>
-        </svg>
-      </button>
-      <div class="icon-menu__panel icon-menu__panel--end" hidden role="menu">
-        <div class="icon-menu__label">{{ user.email if user else '내 정보' }}</div>
-        <a href="/account" role="menuitem">계정 설정</a>
-        <a href="/account#password" role="menuitem">비밀번호 변경</a>
-        <a href="/account#totp" role="menuitem">2차 인증 (Authenticator)</a>
-        <a href="/account#danger" role="menuitem">회원 탈퇴</a>
-      </div>
-    </div>
   </div>
 </div>
