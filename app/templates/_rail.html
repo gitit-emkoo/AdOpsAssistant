@@ -52,12 +52,11 @@
       </div>
     </div>
 
-    <div class="app-rail__nav">
+    <nav class="app-rail__nav" aria-label="주요 메뉴">
       <a href="/" class="{% if rail_active == 'home' %}is-active{% endif %}">대시보드</a>
       <a href="/reports" class="{% if rail_active == 'reports' %}is-active{% endif %}">리포트</a>
       <a href="/ads-library" class="{% if rail_active == 'ads_library' %}is-active{% endif %}">광고 라이브러리</a>
-      <a href="/connections" class="{% if rail_active == 'connections' %}is-active{% endif %}">광고 연동</a>
-    </div>
+    </nav>
   </div>
 
   <section class="rail-block">
