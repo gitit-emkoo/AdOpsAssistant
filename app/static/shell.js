@@ -47,11 +47,16 @@
     const panel = menu.querySelector(".icon-menu__panel");
     if (!toggle || !panel) return;
     toggle.addEventListener("click", (ev) => {
+      ev.preventDefault();
       ev.stopPropagation();
       const open = panel.hidden;
       closeAll();
       panel.hidden = !open;
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    panel.addEventListener("click", (ev) => {
+      // Keep menu open when interacting inside; links/forms still work
+      ev.stopPropagation();
     });
   });
   document.addEventListener("click", () => closeAll());
