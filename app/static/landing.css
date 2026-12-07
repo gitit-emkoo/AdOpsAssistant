@@ -1,4 +1,12 @@
 /* AdPulse landing — conversion-first hero */
+@font-face {
+  font-family: "GeekbleMalrangiche";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302_01@1.0/GeekbleMalang2WOFF2.woff2")
+    format("woff2");
+  font-weight: normal;
+  font-display: swap;
+}
+
 :root {
   --lp-ink: #0e1218;
   --lp-ink-2: #2a3340;
@@ -15,7 +23,7 @@
   --lp-bg-b: #d9e6ea;
   --lp-bg-c: #f4f1eb;
   --lp-font: "Pretendard", "Pretendard Variable", "IBM Plex Sans KR", sans-serif;
-  --lp-display: "Sora", "Pretendard", sans-serif;
+  --lp-display: "GeekbleMalrangiche", "Pretendard", sans-serif;
   --lp-radius: 18px;
   --lp-max: 1120px;
 }
@@ -71,9 +79,9 @@ body.lp {
 }
 .lp-brand__name {
   font-family: var(--lp-display);
-  font-weight: 700;
-  font-size: 1.35rem;
-  letter-spacing: -0.04em;
+  font-weight: normal;
+  font-size: 1.45rem;
+  letter-spacing: -0.01em;
   line-height: 1;
 }
 .lp-brand__pill {
@@ -153,16 +161,18 @@ body.lp {
 }
 .lp-hero__title {
   margin: 0;
-  font-size: clamp(2.05rem, 4.4vw, 3.35rem);
-  line-height: 1.12;
-  letter-spacing: -0.045em;
-  font-weight: 780;
+  font-family: var(--lp-display);
+  font-size: clamp(2.15rem, 4.6vw, 3.45rem);
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  font-weight: normal;
 }
 .lp-hero__lead {
   margin: 0.85rem 0 0;
-  font-size: clamp(1.05rem, 1.7vw, 1.28rem);
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-family: var(--lp-display);
+  font-size: clamp(1.12rem, 1.8vw, 1.38rem);
+  font-weight: normal;
+  letter-spacing: -0.01em;
   color: var(--lp-ink-2);
 }
 .lp-hero__sub {
@@ -221,9 +231,9 @@ body.lp {
 .lp-mock__brand {
   color: #fff;
   font-family: var(--lp-display);
-  font-weight: 700;
-  font-size: 0.82rem;
-  letter-spacing: -0.03em;
+  font-weight: normal;
+  font-size: 0.9rem;
+  letter-spacing: -0.01em;
   margin-bottom: 0.35rem;
 }
 .lp-mock__nav {
