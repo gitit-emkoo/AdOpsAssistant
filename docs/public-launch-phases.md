@@ -1,0 +1,124 @@
+# AdOps Assistant 공개 출시 페이즈 (1~6)
+
+목표: 일반 사용자가 `https://kwccadops.duckdns.org`에서  
+**가입 → 광고 연동(경고 최소화) → 대시보드 사용**.  
+결제는 보류(오픈 베타).
+
+역할 분담
+
+| 역할 | 담당 |
+|------|------|
+| 앱 구현·배포·운영 체크 | AI(구현) |
+| 브랜딩(앱 이름 확정, 로고, 동의화면 문구, 데모 영상·콘솔 제출) | 운영자(사용자) |
+
+결정된 Phase 0
+
+- 가입: **누구나** (`ALLOW_REGISTER=true`)
+- 지원 메일: **cokwcc@gmail.com**
+- 약관/개인정보: kimlawtech 초안 참고 작성
+- 1차: **오픈 베타 · 무결제**
+- Google OAuth 검증: Phase 2에서 진행
+
+---
+
+## Phase 1 — 정책·공개 URL `[완료]`
+
+앱 측
+
+- [x] `/privacy` 개인정보 처리방침
+- [x] `/terms` 이용약관
+- [x] 로그인/가입/레일에 링크
+- [x] 지원 메일 노출 (`SUPPORT_EMAIL`)
+- [x] 공개 가입 오픈
+- [x] 가입 시 약관·개인정보 동의
+- [x] 커밋·푸시·Oracle 배포 (`5ff3e91`)
+
+공개 URL
+
+- https://kwccadops.duckdns.org/privacy
+- https://kwccadops.duckdns.org/terms
+
+브랜딩(운영자, 추후 교체 가능)
+
+- [ ] 최종 서비스명·로고를 약관/동의화면에 반영
+
+---
+
+## Phase 2 — Google Cloud 공개 설정 `[앱 준비 완료 · 콘솔/브랜딩 진행]`
+
+블로커에 가깝습니다. 코드만으로는 “테스트 중/확인되지 않은 앱” 경고를 없앨 수 없습니다.
+
+앱 측(구현)
+
+- [x] 검증 제출용 팩(문서·스크립트·공개 지원 페이지) 제공
+- [x] `/support` 공개
+- [x] Redirect URI / scope / 정책 URL 문서화·팩 출력 스크립트
+- [x] 연동 페이지에 검증 전 임시 안내
+- [x] 소유 도메인 전환 필요성 안내 (duckdns 공용 도메인 주의)
+
+운영자(브랜딩·콘솔) ← 지금 여기서 진행
+
+- [ ] OAuth 동의 화면: External + **In production**
+- [ ] 앱 이름·로고·홈·지원 메일·개인정보·약관 URL 입력
+- [ ] Authorized domains 소유 확인(가능하면 자체 도메인)
+- [ ] Redirect: `https://kwccadops.duckdns.org/oauth/google/callback`
+- [ ] Scope 등록: `https://www.googleapis.com/auth/adwords` (+ openid/email/profile)
+- [ ] **앱 검증(Verification)** 제출 + 데모 영상(비공개 YouTube)
+- [ ] Google Ads API 액세스 레벨 점검(Explorer → 필요 시 Basic)
+
+상세 체크리스트: [`docs/phase2-google-oauth.md`](./phase2-google-oauth.md)
+
+---
+
+## Phase 3 — 앱 공개 UX/기능 `[대기]`
+
+검증과 병렬 가능.
+
+- [ ] Google 토큰 만료 시 “연결됨”이 아니라 **재연결 필요** 명확화
+- [ ] 연동 페이지에 검증 전 임시 안내(“계속 진행” 가이드)
+- [ ] 온보딩: 가입 → 연동 → 수신자 흐름 고정
+- [ ] env 기본값 vs 실제 OAuth 성공 상태 구분
+- [ ] (선택) 랜딩/소개 페이지
+
+---
+
+## Phase 4 — Meta 공개 점검 `[대기]`
+
+- [ ] Meta 앱 Live / `ads_read` 등 검수 상태
+- [ ] 프로덕션 콜백만 노출
+- [ ] 장기 토큰 안내 유지
+
+---
+
+## Phase 5 — 보안·운영 `[대기]`
+
+- [ ] HTTPS·(가능하면) HSTS
+- [ ] 시크릿 로테이션, Git 시크릿 없음
+- [ ] SQLite 백업 cron 확인
+- [ ] 로그인/가입 rate limit
+- [ ] 이메일 인증·비번 재설정 실메일 스모크
+- [ ] 배포 규칙: 커밋 → 푸시 → Oracle
+
+---
+
+## Phase 6 — 출시 게이트 (Go / No-Go) `[대기]`
+
+- [ ] `/privacy`, `/terms` 공개 (Phase 1 완료)
+- [ ] Google OAuth Production + 검증 완료(또는 임시 오픈 정책 합의)
+- [ ] 신규 가입 → Google/Meta 연동 → 대시보드 데이터 1회 성공
+- [ ] 토큰 만료 재연결 UX
+- [ ] 백업·로그인·메일 리포트 스모크
+- [ ] 일반 계정에서 “테스트 중 앱” 경고 없음
+
+---
+
+## 실행 순서
+
+```
+Phase 1 완료
+→ Phase 2 (콘솔·검증) + 브랜딩 준비 병렬
+→ Phase 3 UX (검증 대기 중 병렬)
+→ Phase 4 Meta
+→ Phase 5 운영
+→ Phase 6 Go
+```

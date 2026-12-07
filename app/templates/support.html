@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>고객 지원 · {{ app_name }}</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207legal1" />
+</head>
+<body>
+  <main class="legal-wrap">
+    <article class="panel legal-doc">
+      <p class="eyebrow">{{ app_name }}</p>
+      <h1>고객 지원</h1>
+      <p class="muted legal-meta">오픈 베타 · 결제 없음</p>
+      <div class="legal-body">
+        <p>{{ app_name }} 이용 중 문제가 있으면 아래 이메일로 연락해 주세요. 계정·연동·리포트·개인정보 관련 요청을 받습니다.</p>
+        <ul>
+          <li>이메일: <a href="mailto:{{ support_email }}">{{ support_email }}</a></li>
+          <li>서비스 홈: <a href="{{ app_base_url }}">{{ app_base_url }}</a></li>
+        </ul>
+        <h2>자주 찾는 안내</h2>
+        <ul>
+          <li><a href="/terms">이용약관</a></li>
+          <li><a href="/privacy">개인정보 처리방침</a></li>
+          <li><a href="/login">로그인</a>{% if allow_register %} · <a href="/register">회원가입</a>{% endif %}</li>
+          <li><a href="/connections">광고 연동</a> (로그인 후)</li>
+        </ul>
+        <h2>Google 연동 안내</h2>
+        <p>오픈 베타 기간에는 Google 동의 화면에 “확인되지 않은 앱” 또는 “테스트 중” 안내가 보일 수 있습니다. 본인 계정으로 계속 진행하면 연동할 수 있으며, Google 앱 검증이 끝나면 경고가 사라집니다.</p>
+      </div>
+      <p class="muted legal-footer-nav">
+        <a href="/terms">이용약관</a>
+        ·
+        <a href="/privacy">개인정보 처리방침</a>
+        ·
+        <a href="mailto:{{ support_email }}">문의 {{ support_email }}</a>
+        ·
+        <a href="/login">로그인</a>
+      </p>
+    </article>
+  </main>
+</body>
+</html>

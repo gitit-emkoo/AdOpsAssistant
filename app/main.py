@@ -397,6 +397,21 @@ def terms_page(request: Request) -> HTMLResponse:
     )
 
 
+@app.get("/support", response_class=HTMLResponse)
+def support_page(request: Request) -> HTMLResponse:
+    settings = get_settings()
+    return templates.TemplateResponse(
+        request,
+        "support.html",
+        {
+            "app_name": settings.app_name,
+            "support_email": settings.support_email,
+            "app_base_url": settings.app_base_url.rstrip("/"),
+            "allow_register": settings.allow_register,
+        },
+    )
+
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page(
     request: Request,
