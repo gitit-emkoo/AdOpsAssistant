@@ -5,155 +5,176 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>광고 연동 · {{ app_name }}</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261119multilogin" />
+  <link rel="stylesheet" href="/static/style.css?v=20261206notify2" />
 </head>
 <body>
-  <header class="top">
-    <div>
-      <p class="eyebrow">{{ user.email }}</p>
-      <h1>광고 계정 연동</h1>
-      <p class="muted">서로 다른 Meta·Google 로그인을 여러 개 추가할 수 있습니다. 집행 중인 광고만 대시보드에 모입니다.</p>
-    </div>
-    <div class="status-lights">
-      <a class="ghost btn-sm" href="/" style="text-decoration:none;display:inline-flex;align-items:center">대시보드</a>
-      <a class="ghost btn-sm" href="/reports" style="text-decoration:none;display:inline-flex;align-items:center">리포트</a>
-      <form method="post" action="/logout" style="margin:0">
-        <button type="submit" class="ghost btn-sm">로그아웃</button>
-      </form>
-    </div>
-  </header>
+  <div class="shell">
+    {% set rail_active = 'connections' %}
+    {% set show_memo = false %}
+    {% include "_rail.html" %}
 
-  {% if flash %}
-  <div class="alerts">
-    <div class="alert {{ flash_level or 'ok' }}">
-      <div><strong>{{ flash }}</strong></div>
+    <div class="app-main">
+      <div class="page-head">
+        <div>
+          <h1>광고 계정 연동</h1>
+          <p class="muted">Meta·Google 로그인을 여러 개 추가할 수 있습니다. 집행 중인 광고만 대시보드에 모입니다.</p>
+        </div>
+      </div>
+
+      {% if onboarding %}
+      <div class="onboard-card" id="onboardCard">
+        <div class="onboard-card__head">
+          <strong>시작하기</strong>
+          <span class="muted">광고 계정을 연결하면 대시보드에 성과가 채워집니다.</span>
+        </div>
+        <ol class="onboard-steps">
+          <li class="{% if status.meta.connected %}is-done{% endif %}">Meta 로그인 추가{% if status.meta.connected %} · 완료{% endif %}</li>
+          <li class="{% if status.google_ads.connected %}is-done{% endif %}">Google Ads 로그인 추가{% if status.google_ads.connected %} · 완료{% endif %}</li>
+          <li>연결 후 <a href="/">대시보드</a>에서 성과·할 일 확인</li>
+        </ol>
+      </div>
+      {% endif %}
+
+      {% if flash %}
+      <script type="application/json" id="flashBootstrap">{{ {
+        "message": flash,
+        "level": flash_level or "ok",
+        "title": flash_title,
+        "action": flash_action
+      } | tojson }}</script>
+      {% endif %}
+
+      <main class="layout layout--two">
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Meta</h2>
+            {% if status.meta.connected %}
+              <span class="platform-badge meta">연결 {{ status.meta.connections|length }}개</span>
+            {% elif status.meta.status == 'pending_select' %}
+              <span class="platform-badge">계정 선택 필요</span>
+            {% elif status.meta.env_fallback %}
+              <span class="platform-badge">서버 기본값</span>
+            {% else %}
+              <span class="platform-badge">미연결</span>
+            {% endif %}
+          </div>
+
+          {% for conn in status.meta.connections %}
+          <section class="conn-block">
+            <div class="panel-head" style="margin-bottom:0.4rem">
+              <strong>{{ conn.label }}</strong>
+              <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
+            </div>
+            {% if conn.selected_accounts %}
+            <ul class="account-selected-list">
+              {% for acc in conn.selected_accounts %}
+              <li><strong>{{ acc.name }}</strong> <small>{{ acc.id }}</small></li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if conn.needs_select and conn.available_accounts %}
+            <form method="post" action="/oauth/meta/select" class="mini-form account-pick" style="margin-top:0.6rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <p class="muted" style="margin:0">이 로그인에서 쓸 광고계정</p>
+              <div class="account-check-list">
+                {% for acc in conn.available_accounts %}
+                <label class="account-check">
+                  <input type="checkbox" name="account_ids" value="{{ acc.id }}"
+                    {% if acc.id in conn.account_ids %}checked{% endif %} />
+                  <span>
+                    <strong>{{ acc.name or acc.id }}</strong>
+                    <small class="muted">{{ acc.id }}</small>
+                  </span>
+                </label>
+                {% endfor %}
+              </div>
+              <button type="submit">선택 저장</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/connections/meta/disconnect" style="margin-top:0.5rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <button type="submit" class="ghost btn-sm">이 Meta 로그인 해제</button>
+            </form>
+          </section>
+          {% else %}
+          <p class="muted">아직 연결된 Meta 로그인이 없습니다.</p>
+          {% endfor %}
+
+          <div class="form-actions" style="margin-top:1rem">
+            {% if status.meta_app_ready %}
+              <a class="btn-link-primary" href="/oauth/meta/start">Meta 로그인 추가</a>
+            {% else %}
+              <p class="hint-error">Meta 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+            {% endif %}
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>Google Ads</h2>
+            {% if status.google_ads.connected %}
+              <span class="platform-badge google">연결 {{ status.google_ads.connections|length }}개</span>
+            {% elif status.google_ads.status == 'pending_select' %}
+              <span class="platform-badge">계정 선택 필요</span>
+            {% elif status.google_ads.env_fallback %}
+              <span class="platform-badge">서버 기본값</span>
+            {% else %}
+              <span class="platform-badge">미연결</span>
+            {% endif %}
+          </div>
+
+          {% for conn in status.google_ads.connections %}
+          <section class="conn-block">
+            <div class="panel-head" style="margin-bottom:0.4rem">
+              <strong>{{ conn.label }}</strong>
+              <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
+            </div>
+            {% if conn.account_ids and conn.status == 'connected' %}
+            <p class="muted">수집 고객: {{ conn.account_ids | join(', ') }}</p>
+            {% endif %}
+            {% if conn.needs_select and conn.available_customers %}
+            <form method="post" action="/oauth/google/select" class="mini-form account-pick" style="margin-top:0.6rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <p class="muted" style="margin:0">이 Google 계정의 Ads 고객</p>
+              <div class="account-check-list">
+                {% for cid in conn.available_customers %}
+                <label class="account-check">
+                  <input type="checkbox" name="customer_ids" value="{{ cid }}"
+                    {% if cid in conn.account_ids %}checked{% endif %} />
+                  <span><strong>{{ cid }}</strong></span>
+                </label>
+                {% endfor %}
+              </div>
+              <label class="muted" for="login_customer_id_{{ conn.id }}">MCC Login Customer ID (선택)</label>
+              <input id="login_customer_id_{{ conn.id }}" name="login_customer_id" placeholder="없으면 비움" value="{{ conn.login_customer_id or '' }}" />
+              <button type="submit">선택 저장</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/connections/google/disconnect" style="margin-top:0.5rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <button type="submit" class="ghost btn-sm">이 Google 로그인 해제</button>
+            </form>
+          </section>
+          {% else %}
+          <p class="muted">아직 연결된 Google 로그인이 없습니다.</p>
+          {% endfor %}
+
+          <div class="form-actions" style="margin-top:1rem">
+            {% if status.google_oauth_ready %}
+              <a class="btn-link-primary" href="/oauth/google/start">Google 로그인 추가</a>
+            {% else %}
+              <p class="hint-error">Google Ads 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+            {% endif %}
+          </div>
+        </article>
+      </main>
     </div>
   </div>
-  {% endif %}
-
-  <main class="layout" style="grid-template-columns:1fr 1fr">
-    <article class="panel">
-      <div class="panel-head">
-        <h2>Meta</h2>
-        {% if status.meta.connected %}
-          <span class="platform-badge meta">연결 {{ status.meta.connections|length }}개</span>
-        {% elif status.meta.status == 'pending_select' %}
-          <span class="platform-badge">계정 선택 필요</span>
-        {% elif status.meta.env_fallback %}
-          <span class="platform-badge">.env 사용 중</span>
-        {% else %}
-          <span class="platform-badge">미연결</span>
-        {% endif %}
-      </div>
-
-      {% for conn in status.meta.connections %}
-      <section class="conn-block">
-        <div class="panel-head" style="margin-bottom:0.4rem">
-          <strong>{{ conn.label }}</strong>
-          <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
-        </div>
-        {% if conn.selected_accounts %}
-        <ul class="account-selected-list">
-          {% for acc in conn.selected_accounts %}
-          <li><strong>{{ acc.name }}</strong> <small>{{ acc.id }}</small></li>
-          {% endfor %}
-        </ul>
-        {% endif %}
-        {% if conn.needs_select and conn.available_accounts %}
-        <form method="post" action="/oauth/meta/select" class="mini-form account-pick" style="margin-top:0.6rem">
-          <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-          <p class="muted" style="margin:0">이 로그인에서 쓸 광고계정</p>
-          <div class="account-check-list">
-            {% for acc in conn.available_accounts %}
-            <label class="account-check">
-              <input type="checkbox" name="account_ids" value="{{ acc.id }}"
-                {% if acc.id in conn.account_ids %}checked{% endif %} />
-              <span>
-                <strong>{{ acc.name or acc.id }}</strong>
-                <small class="muted">{{ acc.id }}</small>
-              </span>
-            </label>
-            {% endfor %}
-          </div>
-          <button type="submit">선택 저장</button>
-        </form>
-        {% endif %}
-        <form method="post" action="/connections/meta/disconnect" style="margin-top:0.5rem">
-          <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-          <button type="submit" class="ghost btn-sm">이 Meta 로그인 해제</button>
-        </form>
-      </section>
-      {% else %}
-      <p class="muted">아직 연결된 Meta 로그인이 없습니다.</p>
-      {% endfor %}
-
-      <div class="form-actions" style="margin-top:1rem">
-        {% if status.meta_app_ready %}
-          <a class="btn-link-primary" href="/oauth/meta/start">Meta 로그인 추가</a>
-        {% else %}
-          <p class="hint-error">서버에 META_APP_ID / META_APP_SECRET 이 필요합니다.</p>
-        {% endif %}
-      </div>
-    </article>
-
-    <article class="panel">
-      <div class="panel-head">
-        <h2>Google Ads</h2>
-        {% if status.google_ads.connected %}
-          <span class="platform-badge google">연결 {{ status.google_ads.connections|length }}개</span>
-        {% elif status.google_ads.status == 'pending_select' %}
-          <span class="platform-badge">계정 선택 필요</span>
-        {% elif status.google_ads.env_fallback %}
-          <span class="platform-badge">.env 사용 중</span>
-        {% else %}
-          <span class="platform-badge">미연결</span>
-        {% endif %}
-      </div>
-
-      {% for conn in status.google_ads.connections %}
-      <section class="conn-block">
-        <div class="panel-head" style="margin-bottom:0.4rem">
-          <strong>{{ conn.label }}</strong>
-          <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
-        </div>
-        {% if conn.account_ids and conn.status == 'connected' %}
-        <p class="muted">수집 고객: {{ conn.account_ids | join(', ') }}</p>
-        {% endif %}
-        {% if conn.needs_select and conn.available_customers %}
-        <form method="post" action="/oauth/google/select" class="mini-form account-pick" style="margin-top:0.6rem">
-          <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-          <p class="muted" style="margin:0">이 Google 계정의 Ads 고객</p>
-          <div class="account-check-list">
-            {% for cid in conn.available_customers %}
-            <label class="account-check">
-              <input type="checkbox" name="customer_ids" value="{{ cid }}"
-                {% if cid in conn.account_ids %}checked{% endif %} />
-              <span><strong>{{ cid }}</strong></span>
-            </label>
-            {% endfor %}
-          </div>
-          <label class="muted" for="login_customer_id_{{ conn.id }}">MCC Login Customer ID (선택)</label>
-          <input id="login_customer_id_{{ conn.id }}" name="login_customer_id" placeholder="없으면 비움" value="{{ conn.login_customer_id or '' }}" />
-          <button type="submit">선택 저장</button>
-        </form>
-        {% endif %}
-        <form method="post" action="/connections/google/disconnect" style="margin-top:0.5rem">
-          <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-          <button type="submit" class="ghost btn-sm">이 Google 로그인 해제</button>
-        </form>
-      </section>
-      {% else %}
-      <p class="muted">아직 연결된 Google 로그인이 없습니다.</p>
-      {% endfor %}
-
-      <div class="form-actions" style="margin-top:1rem">
-        {% if status.google_oauth_ready %}
-          <a class="btn-link-primary" href="/oauth/google/start">Google 로그인 추가</a>
-        {% else %}
-          <p class="hint-error">서버에 GOOGLE_ADS_CLIENT_ID / SECRET 이 필요합니다.</p>
-        {% endif %}
-      </div>
-    </article>
-  </main>
+  {% include "_notify_modal.html" %}
+  <script src="/static/notify.js?v=20261207oauth1"></script>
 </body>
 </html>

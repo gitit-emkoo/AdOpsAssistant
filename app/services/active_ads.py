@@ -218,6 +218,7 @@ def get_active_ads(
 
     items = [i for i in items if _is_running_on(i, metric_date)]
     items.sort(key=lambda x: (-float(x.get("spend") or 0), x.get("name") or ""))
+    errors = _dedupe_errors(errors)
     payload = {
         "metric_date": metric_date,
         "items": items,
@@ -241,12 +242,26 @@ def get_active_ads(
             try:
                 stale = json.loads(row["payload_json"])
                 stale["source"] = "stale_cache"
-                stale["errors"] = errors + list(stale.get("errors") or [])
+                stale["errors"] = _dedupe_errors(
+                    list(errors) + list(stale.get("errors") or [])
+                )
                 return stale
             except json.JSONDecodeError:
                 pass
     _write_cache(payload, user_id)
     return payload
+
+
+def _dedupe_errors(notes: list[str] | None) -> list[str]:
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for note in notes or []:
+        key = str(note).strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        deduped.append(key)
+    return deduped
 
 
 def get_campaign_adsets(

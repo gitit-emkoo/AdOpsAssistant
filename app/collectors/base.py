@@ -87,16 +87,17 @@ def collect_platform_metrics(
     return items
 
 
-def save_metrics(metrics: AdMetrics) -> None:
+def save_metrics(metrics: AdMetrics, *, user_id: int = 0) -> None:
+    uid = int(user_id or 0)
     with get_conn() as conn:
         conn.execute(
             """
             INSERT INTO metric_snapshots (
-                platform, metric_date, entity_id, entity_name, entity_type, account_id,
+                user_id, platform, metric_date, entity_id, entity_name, entity_type, account_id,
                 spend, impressions, clicks, installs,
                 conversions, conversion_value, raw_json, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(platform, metric_date, entity_id) DO UPDATE SET
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(user_id, platform, metric_date, entity_id) DO UPDATE SET
                 entity_name=excluded.entity_name,
                 entity_type=excluded.entity_type,
                 account_id=excluded.account_id,
@@ -110,6 +111,7 @@ def save_metrics(metrics: AdMetrics) -> None:
                 created_at=excluded.created_at
             """,
             (
+                uid,
                 metrics.platform,
                 metrics.metric_date,
                 metrics.entity_id or "",
@@ -129,13 +131,21 @@ def save_metrics(metrics: AdMetrics) -> None:
 
 
 def replace_platform_day_metrics(
-    platform: str, metric_date: str, items: list[AdMetrics]
+    platform: str,
+    metric_date: str,
+    items: list[AdMetrics],
+    *,
+    user_id: int = 0,
 ) -> None:
     """Replace all rows for a platform/day with campaign-level items."""
+    uid = int(user_id or 0)
     with get_conn() as conn:
         conn.execute(
-            "DELETE FROM metric_snapshots WHERE platform = ? AND metric_date = ?",
-            (platform, metric_date),
+            """
+            DELETE FROM metric_snapshots
+            WHERE user_id = ? AND platform = ? AND metric_date = ?
+            """,
+            (uid, platform, metric_date),
         )
     if not items:
         # Keep a marker so fill_missing_only won't retry forever.
@@ -154,11 +164,12 @@ def replace_platform_day_metrics(
                 entity_name="(캠페인 없음)",
                 entity_type="campaign",
                 account_id="",
-            )
+            ),
+            user_id=uid,
         )
         return
     for item in items:
-        save_metrics(item)
+        save_metrics(item, user_id=uid)
 
 
 class CollectResult(list):
@@ -184,66 +195,83 @@ def collect_all_metrics(
             items = collect_platform_metrics(
                 platform, metric_date, user_id=user_id
             )
-            replace_platform_day_metrics(platform, day, items)
+            replace_platform_day_metrics(
+                platform, day, items, user_id=int(user_id or 0)
+            )
             results.extend(items)
         except Exception as exc:  # noqa: BLE001 — 채널 독립 수집
             errors.append(f"{platform}: {exc}")
     return CollectResult(results, errors)
 
 
-def get_recent_metrics(days: int = 7) -> list[dict[str, Any]]:
-    with get_conn() as conn:
-        rows = conn.execute(
-            """
-            SELECT * FROM metric_snapshots
-            WHERE COALESCE(entity_id, '') != '__empty__'
-            ORDER BY metric_date DESC, platform ASC, spend DESC
-            LIMIT ?
-            """,
-            (max(days * 40, 40),),
-        ).fetchall()
-    return [dict(r) for r in rows]
+def get_recent_metrics(
+    days: int = 7, *, user_id: int | None = None
+) -> list[dict[str, Any]]:
+    """어제 기준 최근 N일(달력) 성과만 반환. 행 개수 LIMIT가 아님."""
+    end_day = date.today() - timedelta(days=1)
+    start_day = end_day - timedelta(days=max(int(days), 1) - 1)
+    return get_metrics_between(
+        start_day.isoformat(), end_day.isoformat(), user_id=user_id
+    )
 
 
-def get_metrics_by_date(metric_date: str) -> list[dict[str, Any]]:
+def get_metrics_by_date(
+    metric_date: str, *, user_id: int | None = None
+) -> list[dict[str, Any]]:
+    params: list[Any] = [metric_date]
+    user_clause = ""
+    if user_id is not None:
+        user_clause = "AND user_id = ?"
+        params.append(int(user_id))
     with get_conn() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT * FROM metric_snapshots
             WHERE metric_date = ?
+              {user_clause}
               AND COALESCE(entity_id, '') != '__empty__'
             ORDER BY platform ASC, spend DESC, entity_name ASC
             """,
-            (metric_date,),
+            params,
         ).fetchall()
     return [dict(r) for r in rows]
 
 
-def get_metrics_between(start_date: str, end_date: str) -> list[dict[str, Any]]:
+def get_metrics_between(
+    start_date: str, end_date: str, *, user_id: int | None = None
+) -> list[dict[str, Any]]:
+    params: list[Any] = [start_date, end_date]
+    user_clause = ""
+    if user_id is not None:
+        user_clause = "AND user_id = ?"
+        params.append(int(user_id))
     with get_conn() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT * FROM metric_snapshots
             WHERE metric_date >= ?
               AND metric_date <= ?
+              {user_clause}
               AND COALESCE(entity_id, '') != '__empty__'
             ORDER BY metric_date ASC, platform ASC, spend DESC, entity_name ASC
             """,
-            (start_date, end_date),
+            params,
         ).fetchall()
     return [dict(r) for r in rows]
 
 
-def _has_campaign_rows(platform: str, metric_date: str) -> bool:
+def _has_campaign_rows(
+    platform: str, metric_date: str, *, user_id: int = 0
+) -> bool:
     with get_conn() as conn:
         row = conn.execute(
             """
             SELECT 1 FROM metric_snapshots
-            WHERE platform = ? AND metric_date = ?
+            WHERE user_id = ? AND platform = ? AND metric_date = ?
               AND COALESCE(entity_type, 'campaign') = 'campaign'
             LIMIT 1
             """,
-            (platform, metric_date),
+            (int(user_id or 0), platform, metric_date),
         ).fetchone()
     return row is not None
 
@@ -262,6 +290,7 @@ def collect_metrics_range(
     if (end - start).days > 30:
         start = end - timedelta(days=30)
 
+    uid = int(user_id or 0)
     results: list[AdMetrics] = []
     errors: list[str] = []
     cursor = start
@@ -270,13 +299,17 @@ def collect_metrics_range(
         day_date = date.fromisoformat(day)
         cursor += timedelta(days=1)
         for platform in platforms:
-            if fill_missing_only and _has_campaign_rows(platform, day):
+            if fill_missing_only and _has_campaign_rows(
+                platform, day, user_id=uid
+            ):
                 continue
             try:
                 items = collect_platform_metrics(
                     platform, day_date, user_id=user_id
                 )
-                replace_platform_day_metrics(platform, day, items)
+                replace_platform_day_metrics(
+                    platform, day, items, user_id=uid
+                )
                 results.extend(items)
             except Exception as exc:  # noqa: BLE001
                 errors.append(f"{day} {platform}: {exc}")

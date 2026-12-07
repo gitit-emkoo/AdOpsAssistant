@@ -6,11 +6,12 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.collectors import (
     collect_all_metrics,
@@ -38,6 +39,7 @@ from app.services.connections import (
     list_connections,
     save_oauth_state,
     consume_oauth_state,
+    recent_platform_connection,
     settings_for_user,
 )
 from app.services.integrations import (
@@ -61,26 +63,161 @@ from app.services.report import (
     run_daily_report,
     run_monthly_report,
 )
+from app.services.categories import (
+    create_category,
+    delete_category,
+    ensure_default_categories,
+    update_category,
+)
+from app.services.report_recipients import (
+    add_recipient as add_report_recipient,
+    delete_recipient as delete_report_recipient,
+    list_recipients as list_report_recipients,
+)
+from app.services.teams import (
+    create_team,
+    get_active_team,
+    join_team,
+    leave_team,
+    set_active_team,
+    team_overview,
+)
+from app.services.csrf import (
+    CSRF_COOKIE,
+    CSRF_EXEMPT_PATHS,
+    CSRF_FORM_FIELD,
+    CSRF_HEADER,
+    new_csrf_token,
+    set_csrf_cookie,
+    should_check_csrf,
+    tokens_match,
+)
+from app.services.onboarding import dismiss_onboarding, onboarding_state
+from app.services.auth_tokens import (
+    consume_auth_token,
+    get_user_by_email,
+    is_email_verified,
+    mark_email_verified,
+    peek_auth_token,
+    send_password_reset_email,
+    send_verify_email,
+    set_password,
+)
+from app.services.stickies import (
+    create_note as create_sticky_note,
+    delete_note as delete_sticky_note,
+    ensure_default_sticky,
+    list_notes as list_sticky_notes,
+    update_note as update_sticky_note,
+)
 from app.services.tasks import (
     add_expense,
     calendar_month,
     complete_task,
     create_task,
     delete_task,
-    ensure_recurring_defaults,
+    ensure_user_task_defaults,
     get_task,
     list_expenses,
     list_tasks,
     monthly_expense_summary,
     seed_default_tasks_if_empty,
+    set_task_done,
     update_task,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+class CsrfJinjaTemplates(Jinja2Templates):
+    def TemplateResponse(self, request: Request, name: str, context: dict | None = None, **kwargs):
+        ctx = dict(context or {})
+        token = request.cookies.get(CSRF_COOKIE) or new_csrf_token()
+        ctx.setdefault("csrf_token", token)
+        ctx.setdefault("allow_register", get_settings().allow_register)
+        response = super().TemplateResponse(request, name, ctx, **kwargs)
+        if not request.cookies.get(CSRF_COOKIE):
+            set_csrf_cookie(response, token)
+        return response
+
+
+templates = CsrfJinjaTemplates(directory=str(BASE_DIR / "templates"))
 
 app = FastAPI(title="AdOps Assistant")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+
+class CsrfMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        if should_check_csrf(request):
+            cookie = request.cookies.get(CSRF_COOKIE)
+            provided = request.headers.get(CSRF_HEADER)
+            if not provided:
+                content_type = (request.headers.get("content-type") or "").lower()
+                if "application/x-www-form-urlencoded" in content_type:
+                    body = await request.body()
+
+                    async def receive():
+                        return {
+                            "type": "http.request",
+                            "body": body,
+                            "more_body": False,
+                        }
+
+                    request = Request(request.scope, receive)
+                    from urllib.parse import parse_qs
+
+                    form_map = parse_qs(body.decode("utf-8", errors="ignore"))
+                    values = form_map.get(CSRF_FORM_FIELD) or []
+                    provided = values[0] if values else None
+            if not tokens_match(cookie, provided):
+                if request.url.path.startswith("/api/"):
+                    return JSONResponse(
+                        {"detail": "CSRF 검증에 실패했습니다. 새로고침 후 다시 시도하세요."},
+                        status_code=403,
+                    )
+                accept = request.headers.get("accept", "")
+                if "text/html" in accept or "application/json" not in accept:
+                    return templates.TemplateResponse(
+                        request,
+                        "403.html",
+                        {
+                            "app_name": get_settings().app_name,
+                            "message": "요청 검증에 실패했습니다. 새로고침 후 다시 시도하세요.",
+                        },
+                        status_code=403,
+                    )
+                return JSONResponse(
+                    {"detail": "CSRF 검증에 실패했습니다. 새로고침 후 다시 시도하세요."},
+                    status_code=403,
+                )
+        response = await call_next(request)
+        if (
+            isinstance(response, Response)
+            and not request.cookies.get(CSRF_COOKIE)
+            and not request.url.path.startswith("/static/")
+        ):
+            set_csrf_cookie(response)
+        return response
+
+
+app.add_middleware(CsrfMiddleware)
+
+
+def _forbidden_page(
+    request: Request,
+    message: str | None = None,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request,
+        "403.html",
+        {
+            "app_name": get_settings().app_name,
+            "message": message
+            or "이 페이지에 대한 권한이 없거나, 지금은 이용할 수 없습니다.",
+        },
+        status_code=403,
+    )
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -94,6 +231,14 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
             {"app_name": get_settings().app_name},
             status_code=404,
         )
+    if exc.status_code == 403:
+        if request.url.path.startswith("/api/"):
+            return JSONResponse({"detail": exc.detail}, status_code=403)
+        accept = request.headers.get("accept", "")
+        if "text/html" in accept or "text/html" not in accept and "*/*" in accept:
+            detail = exc.detail if isinstance(exc.detail, str) else None
+            return _forbidden_page(request, detail)
+        return JSONResponse({"detail": exc.detail}, status_code=403)
     if exc.status_code == 401 and "text/html" in request.headers.get("accept", ""):
         return RedirectResponse("/login", status_code=303)
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
@@ -104,7 +249,6 @@ def on_startup() -> None:
     init_db()
     ensure_integration_table()
     seed_default_tasks_if_empty()
-    ensure_recurring_defaults()
     # Ensure at least one demo snapshot exists for the UI.
     # Collection failures must not prevent the web app from starting.
     if not get_recent_metrics(1):
@@ -121,16 +265,56 @@ class ChatRequest(BaseModel):
 
 class TaskRequest(BaseModel):
     title: str
-    category: str = "general"
+    category: str = "schedule"
     due_date: str | None = None
     amount: float | None = None
     notes: str | None = None
     recurrence: str = "none"
     recur_day: int | None = None
+    recur_weekday: int | None = None
+    recur_weekdays: list[int] | None = None
+    active_from: str | None = None
+    active_until: str | None = None
+    visibility: str = "personal"
+
+
+class TeamCreateRequest(BaseModel):
+    name: str = Field(default="우리 팀", max_length=40)
+
+
+class TeamJoinRequest(BaseModel):
+    invite_code: str = Field(min_length=4, max_length=16)
 
 
 class TaskCompleteRequest(BaseModel):
     occurrence_date: str | None = None
+
+
+class TaskToggleRequest(BaseModel):
+    occurrence_date: str | None = None
+    done: bool = True
+
+
+class TaskTitleRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class StickyCreateRequest(BaseModel):
+    body: str = ""
+    color: str = "yellow"
+
+
+class StickyUpdateRequest(BaseModel):
+    body: str | None = None
+    color: str | None = None
+
+
+class CategoryCreateRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=40)
+
+
+class CategoryUpdateRequest(BaseModel):
+    label: str = Field(min_length=1, max_length=40)
 
 
 class ExpenseRequest(BaseModel):
@@ -166,7 +350,11 @@ def _html_user_or_redirect(request: Request):
 
 
 @app.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, error: str | None = None) -> HTMLResponse:
+def login_page(
+    request: Request,
+    error: str | None = None,
+    message: str | None = None,
+) -> HTMLResponse:
     if current_user(request):
         return RedirectResponse("/", status_code=303)
     settings = get_settings()
@@ -180,6 +368,7 @@ def login_page(request: Request, error: str | None = None) -> HTMLResponse:
             "form_action": "/login",
             "submit_label": "로그인",
             "error": error,
+            "message": message,
             "email": "",
         },
     )
@@ -210,6 +399,7 @@ def login_submit(
     token = create_session(int(user["id"]))
     resp = RedirectResponse("/", status_code=303)
     set_session_cookie(resp, token)
+    set_csrf_cookie(resp)
     return resp
 
 
@@ -218,6 +408,11 @@ def register_page(request: Request) -> HTMLResponse:
     if current_user(request):
         return RedirectResponse("/", status_code=303)
     settings = get_settings()
+    if not settings.allow_register:
+        return _forbidden_page(
+            request,
+            "현재 신규 가입이 닫혀 있습니다. 관리자에게 계정을 요청하세요.",
+        )
     return templates.TemplateResponse(
         request,
         "auth.html",
@@ -239,6 +434,11 @@ def register_submit(
     email: str = Form(...),
     password: str = Form(...),
 ):
+    if not get_settings().allow_register:
+        return _forbidden_page(
+            request,
+            "현재 신규 가입이 닫혀 있습니다. 관리자에게 계정을 요청하세요.",
+        )
     try:
         user = create_user(email, password)
     except ValueError as exc:
@@ -256,10 +456,137 @@ def register_submit(
             },
             status_code=400,
         )
+    ensure_user_task_defaults(int(user["id"]))
+    try:
+        send_verify_email(user_id=int(user["id"]), email=user["email"])
+    except Exception:  # noqa: BLE001
+        pass
     token = create_session(int(user["id"]))
-    resp = RedirectResponse("/connections", status_code=303)
+    resp = RedirectResponse("/connections?onboarding=1", status_code=303)
     set_session_cookie(resp, token)
+    set_csrf_cookie(resp)
     return resp
+
+
+@app.get("/forgot-password", response_class=HTMLResponse)
+def forgot_password_page(request: Request):
+    if current_user(request):
+        return RedirectResponse("/", status_code=303)
+    return templates.TemplateResponse(
+        request,
+        "forgot_password.html",
+        {"app_name": get_settings().app_name, "error": None, "message": None, "email": ""},
+    )
+
+
+@app.post("/forgot-password")
+def forgot_password_submit(request: Request, email: str = Form(...)):
+    user = get_user_by_email(email)
+    # 계정 존재 여부를 드러내지 않음
+    message = "해당 이메일이 가입되어 있다면 재설정 메일을 보냈습니다."
+    if user:
+        try:
+            send_password_reset_email(user_id=int(user["id"]), email=user["email"])
+        except Exception:  # noqa: BLE001
+            pass
+    return templates.TemplateResponse(
+        request,
+        "forgot_password.html",
+        {
+            "app_name": get_settings().app_name,
+            "error": None,
+            "message": message,
+            "email": email,
+        },
+    )
+
+
+@app.get("/reset-password", response_class=HTMLResponse)
+def reset_password_page(request: Request, token: str = ""):
+    uid = peek_auth_token(token, purpose="reset") if token else None
+    return templates.TemplateResponse(
+        request,
+        "reset_password.html",
+        {
+            "app_name": get_settings().app_name,
+            "token": token,
+            "invalid": not bool(uid),
+            "error": None,
+        },
+    )
+
+
+@app.post("/reset-password")
+def reset_password_submit(
+    request: Request,
+    token: str = Form(...),
+    password: str = Form(...),
+    password2: str = Form(...),
+):
+    if password != password2:
+        return templates.TemplateResponse(
+            request,
+            "reset_password.html",
+            {
+                "app_name": get_settings().app_name,
+                "token": token,
+                "invalid": False,
+                "error": "비밀번호가 서로 다릅니다.",
+            },
+            status_code=400,
+        )
+    uid = consume_auth_token(token, purpose="reset")
+    if not uid:
+        return templates.TemplateResponse(
+            request,
+            "reset_password.html",
+            {
+                "app_name": get_settings().app_name,
+                "token": token,
+                "invalid": True,
+                "error": None,
+            },
+            status_code=400,
+        )
+    try:
+        set_password(uid, password)
+    except ValueError as exc:
+        return templates.TemplateResponse(
+            request,
+            "reset_password.html",
+            {
+                "app_name": get_settings().app_name,
+                "token": token,
+                "invalid": False,
+                "error": str(exc),
+            },
+            status_code=400,
+        )
+    mark_email_verified(uid)
+    return RedirectResponse(
+        "/login?message=" + quote("비밀번호를 변경했습니다. 다시 로그인해 주세요."),
+        status_code=303,
+    )
+
+
+@app.get("/verify-email", response_class=HTMLResponse)
+def verify_email_page(request: Request, token: str = ""):
+    uid = consume_auth_token(token, purpose="verify") if token else None
+    if uid:
+        mark_email_verified(uid)
+        msg = "이메일 인증이 완료되었습니다. 로그인해 주세요."
+        if current_user(request):
+            return RedirectResponse("/", status_code=303)
+        return RedirectResponse("/login?message=" + quote(msg), status_code=303)
+    return _forbidden_page(request, "인증 링크가 만료되었거나 올바르지 않습니다.")
+
+
+@app.post("/api/verify-email/resend")
+def api_resend_verify(user: dict = Depends(_require_user)) -> dict:
+    if is_email_verified(int(user["id"])):
+        return {"ok": True, "already": True}
+    result = send_verify_email(user_id=int(user["id"]), email=user["email"])
+    return {"ok": bool(result.get("ok")), "email": result}
 
 
 @app.post("/logout")
@@ -283,10 +610,12 @@ def home(request: Request):
     metrics_end = selected_date
     metrics_start = metrics_end - timedelta(days=2)
     selected_metrics = enrich_metrics_rows(
-        get_metrics_between(metrics_start.isoformat(), metrics_end.isoformat())
+        get_metrics_between(
+            metrics_start.isoformat(),
+            metrics_end.isoformat(),
+            user_id=int(user["id"]),
+        )
     )
-    if not selected_metrics:
-        selected_metrics = enrich_metrics_rows(get_recent_metrics(3))
     metrics_kpi = {
         "spend": sum(float(m.get("spend") or 0) for m in selected_metrics),
         "clicks": sum(int(m.get("clicks") or 0) for m in selected_metrics),
@@ -297,9 +626,15 @@ def home(request: Request):
         metrics_kpi["spend"] / installs if installs else None
     )
     today = date.today()
-    task_calendar = calendar_month(today.year, today.month)
-    active_ads = get_active_ads(user_id=int(user["id"]))
-    conn_status = connection_status_summary(int(user["id"]))
+    uid = int(user["id"])
+    ensure_user_task_defaults(uid)
+    task_calendar = calendar_month(today.year, today.month, user_id=uid)
+    active_ads = get_active_ads(user_id=uid)
+    conn_status = connection_status_summary(uid)
+    stickies = ensure_default_sticky(user_id=uid)
+    categories = ensure_default_categories(user_id=uid)
+    team_info = team_overview(user_id=uid)
+    board = onboarding_state(uid)
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -313,10 +648,15 @@ def home(request: Request):
             "metrics_start": metrics_start.isoformat(),
             "metrics_end": metrics_end.isoformat(),
             "active_ads": active_ads,
-            "tasks": list_tasks("open"),
+            "tasks": list_tasks("open", user_id=uid),
             "task_calendar": task_calendar,
-            "expenses": monthly_expense_summary(),
-            "chat": recent_chat(12),
+            "stickies": stickies,
+            "categories": categories,
+            "team": team_info,
+            "onboarding": board,
+            "email_verified": is_email_verified(uid),
+            "expenses": monthly_expense_summary(user_id=uid),
+            "chat": recent_chat(12, user_id=uid),
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
             "google_ready": settings.google_ads_configured,
@@ -382,7 +722,7 @@ def api_meta_extend(
     user: dict = Depends(_require_user),
 ) -> dict:
     short = payload.short_token if payload else None
-    return extend_meta_token(short)
+    return extend_meta_token(short, user_id=int(user["id"]))
 
 
 @app.post("/api/chat")
@@ -398,8 +738,37 @@ def api_chat(
 
 
 @app.post("/api/report/run")
-def api_run_report(send: bool = False) -> dict:
-    return run_daily_report(send=send)
+def api_run_report(
+    send: bool = False,
+    user: dict = Depends(_require_user),
+) -> dict:
+    return run_daily_report(send=send, user_id=int(user["id"]))
+
+
+@app.get("/ads-library", response_class=HTMLResponse)
+def ads_library_page(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    uid = int(user["id"])
+    settings = settings_for_user(uid)
+    integrations = integration_overview()
+    return templates.TemplateResponse(
+        request,
+        "ads_library.html",
+        {
+            "app_name": get_settings().app_name,
+            "user": user,
+            "team": team_overview(user_id=uid),
+            "demo_mode": settings.demo_mode,
+            "llm_ready": get_settings().llm_configured,
+            "email_ready": get_settings().email_configured,
+            "google_ready": settings.google_ads_configured,
+            "meta_ready": settings.meta_configured,
+            "integrations": integrations,
+            "meta_status": integrations["meta"],
+        },
+    )
 
 
 @app.get("/reports", response_class=HTMLResponse)
@@ -428,6 +797,10 @@ def reports_page(
         next_year, next_month = year + 1, 1
     else:
         next_year, next_month = year, month + 1
+    uid = int(user["id"])
+    recipients = list_report_recipients(user_id=uid)
+    settings = settings_for_user(uid)
+    integrations = integration_overview()
     return templates.TemplateResponse(
         request,
         "reports.html",
@@ -442,6 +815,16 @@ def reports_page(
             "next_month": next_month,
             "flash": flash,
             "flash_level": level or "ok",
+            "report_recipients": recipients,
+            "smtp_ready": get_settings().smtp_configured,
+            "team": team_overview(user_id=uid),
+            "demo_mode": settings.demo_mode,
+            "llm_ready": get_settings().llm_configured,
+            "email_ready": get_settings().email_configured,
+            "google_ready": settings.google_ads_configured,
+            "meta_ready": settings.meta_configured,
+            "integrations": integrations,
+            "meta_status": integrations["meta"],
         },
     )
 
@@ -512,11 +895,57 @@ def reports_email(
     )
     email = result.get("email") or {}
     if email.get("ok"):
-        msg = "월간 리포트 메일을 보냈습니다"
+        n = len(email.get("recipients") or [])
+        msg = f"월간 리포트 메일을 보냈습니다 ({n}명)"
         level = "ok"
     else:
         msg = f"메일 실패: {email.get('reason') or email.get('error') or 'unknown'}"[:120]
         level = "danger"
+    return RedirectResponse(
+        f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
+        status_code=303,
+    )
+
+
+@app.post("/reports/recipients/add")
+def reports_recipients_add(
+    request: Request,
+    email: str = Form(...),
+    year: int = Form(...),
+    month: int = Form(...),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    try:
+        add_report_recipient(user_id=int(user["id"]), email=email)
+        msg = "수신자를 추가했습니다"
+        level = "ok"
+    except ValueError as exc:
+        msg = str(exc)
+        level = "danger"
+    except Exception:
+        msg = "이미 등록된 이메일이거나 추가에 실패했습니다"
+        level = "danger"
+    return RedirectResponse(
+        f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
+        status_code=303,
+    )
+
+
+@app.post("/reports/recipients/delete")
+def reports_recipients_delete(
+    request: Request,
+    recipient_id: int = Form(...),
+    year: int = Form(...),
+    month: int = Form(...),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    ok = delete_report_recipient(user_id=int(user["id"]), recipient_id=int(recipient_id))
+    msg = "수신자를 삭제했습니다" if ok else "삭제할 수신자를 찾지 못했습니다"
+    level = "ok" if ok else "danger"
     return RedirectResponse(
         f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
         status_code=303,
@@ -547,13 +976,16 @@ def api_metrics(
     days: int = Query(default=3, ge=1, le=90),
     user: dict = Depends(_require_user),
 ) -> dict:
+    uid = int(user["id"])
     if start and end:
         start_day = _parse_metric_date(start)
         end_day = _parse_metric_date(end)
         if end_day < start_day:
             start_day, end_day = end_day, start_day
         items = enrich_metrics_rows(
-            get_metrics_between(start_day.isoformat(), end_day.isoformat())
+            get_metrics_between(
+                start_day.isoformat(), end_day.isoformat(), user_id=uid
+            )
         )
         return {
             "mode": "range",
@@ -565,7 +997,9 @@ def api_metrics(
         }
     if metric_date:
         day = _parse_metric_date(metric_date)
-        items = enrich_metrics_rows(get_metrics_by_date(day.isoformat()))
+        items = enrich_metrics_rows(
+            get_metrics_by_date(day.isoformat(), user_id=uid)
+        )
         return {
             "mode": "day",
             "metric_date": day.isoformat(),
@@ -577,7 +1011,9 @@ def api_metrics(
     end_day = date.today() - timedelta(days=1)
     start_day = end_day - timedelta(days=days - 1)
     items = enrich_metrics_rows(
-        get_metrics_between(start_day.isoformat(), end_day.isoformat())
+        get_metrics_between(
+            start_day.isoformat(), end_day.isoformat(), user_id=uid
+        )
     )
     return {
         "mode": "recent",
@@ -617,7 +1053,9 @@ def api_metrics_refresh(
                 any_ok = True
             cursor += timedelta(days=1)
         cached = enrich_metrics_rows(
-            get_metrics_between(start_day.isoformat(), end_day.isoformat())
+            get_metrics_between(
+                start_day.isoformat(), end_day.isoformat(), user_id=uid
+            )
         )
         return {
             "mode": "range",
@@ -633,7 +1071,9 @@ def api_metrics_refresh(
     day = _parse_metric_date(metric_date)
     items = collect_all_metrics(day, user_id=uid)
     errors = list(getattr(items, "errors", []) or [])
-    cached = enrich_metrics_rows(get_metrics_by_date(day.isoformat()))
+    cached = enrich_metrics_rows(
+        get_metrics_by_date(day.isoformat(), user_id=uid)
+    )
     return {
         "mode": "day",
         "metric_date": day.isoformat(),
@@ -647,44 +1087,26 @@ def api_metrics_refresh(
 
 
 @app.get("/api/tasks")
-def api_tasks() -> dict:
-    return {"items": list_tasks("open")}
+def api_tasks(user: dict = Depends(_require_user)) -> dict:
+    return {"items": list_tasks("open", user_id=int(user["id"]))}
 
 
 @app.get("/api/tasks/calendar")
 def api_tasks_calendar(
     year: int | None = None,
     month: int | None = None,
+    user: dict = Depends(_require_user),
 ) -> dict:
-    return calendar_month(year, month)
+    return calendar_month(year, month, user_id=int(user["id"]))
 
 
 @app.post("/api/tasks")
-def api_create_task(payload: TaskRequest) -> dict:
-    return create_task(
-        title=payload.title,
-        category=payload.category,
-        due_date=payload.due_date,
-        amount=payload.amount,
-        notes=payload.notes,
-        recurrence=payload.recurrence,
-        recur_day=payload.recur_day,
-    )
-
-
-@app.get("/api/tasks/{task_id}")
-def api_get_task(task_id: int) -> dict:
-    task = get_task(task_id)
-    if not task:
-        return {"ok": False, "error": "할 일을 찾을 수 없습니다."}
-    return {"ok": True, "item": task}
-
-
-@app.put("/api/tasks/{task_id}")
-def api_update_task(task_id: int, payload: TaskRequest) -> dict:
+def api_create_task(
+    payload: TaskRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
     try:
-        task = update_task(
-            task_id,
+        task = create_task(
             title=payload.title,
             category=payload.category,
             due_date=payload.due_date,
@@ -692,6 +1114,48 @@ def api_update_task(task_id: int, payload: TaskRequest) -> dict:
             notes=payload.notes,
             recurrence=payload.recurrence,
             recur_day=payload.recur_day,
+            recur_weekday=payload.recur_weekday,
+            recur_weekdays=payload.recur_weekdays,
+            active_from=payload.active_from,
+            active_until=payload.active_until,
+            visibility=payload.visibility,
+            user_id=int(user["id"]),
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return task
+
+
+@app.get("/api/tasks/{task_id}")
+def api_get_task(task_id: int, user: dict = Depends(_require_user)) -> dict:
+    task = get_task(task_id, user_id=int(user["id"]))
+    if not task:
+        return {"ok": False, "error": "할 일을 찾을 수 없습니다."}
+    return {"ok": True, "item": task}
+
+
+@app.put("/api/tasks/{task_id}")
+def api_update_task(
+    task_id: int,
+    payload: TaskRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    try:
+        task = update_task(
+            task_id,
+            user_id=int(user["id"]),
+            title=payload.title,
+            category=payload.category,
+            due_date=payload.due_date,
+            amount=payload.amount,
+            notes=payload.notes,
+            recurrence=payload.recurrence,
+            recur_day=payload.recur_day,
+            recur_weekday=payload.recur_weekday,
+            recur_weekdays=payload.recur_weekdays,
+            active_from=payload.active_from,
+            active_until=payload.active_until,
+            visibility=payload.visibility,
         )
     except ValueError as exc:
         return {"ok": False, "error": str(exc)}
@@ -701,34 +1165,224 @@ def api_update_task(task_id: int, payload: TaskRequest) -> dict:
 
 
 @app.delete("/api/tasks/{task_id}")
-def api_delete_task(task_id: int) -> dict:
-    ok = delete_task(task_id)
+def api_delete_task(task_id: int, user: dict = Depends(_require_user)) -> dict:
+    ok = delete_task(task_id, user_id=int(user["id"]))
     return {"ok": ok}
 
 
 @app.post("/api/tasks/{task_id}/done")
-def api_complete_task(task_id: int, payload: TaskCompleteRequest | None = None) -> dict:
+def api_complete_task(
+    task_id: int,
+    payload: TaskCompleteRequest | None = None,
+    user: dict = Depends(_require_user),
+) -> dict:
     occurrence = payload.occurrence_date if payload else None
-    task = complete_task(task_id, occurrence_date=occurrence)
-    return {"item": task}
+    try:
+        task = complete_task(
+            task_id,
+            occurrence_date=occurrence,
+            user_id=int(user["id"]),
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "item": task}
+
+
+@app.post("/api/tasks/{task_id}/toggle")
+def api_toggle_task(
+    task_id: int,
+    payload: TaskToggleRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    try:
+        task = set_task_done(
+            task_id,
+            done=bool(payload.done),
+            occurrence_date=payload.occurrence_date,
+            user_id=int(user["id"]),
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    if not task:
+        return {"ok": False, "error": "할 일을 찾을 수 없습니다."}
+    return {"ok": True, "item": task}
+
+
+@app.patch("/api/tasks/{task_id}/title")
+def api_patch_task_title(
+    task_id: int,
+    payload: TaskTitleRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    title = payload.title.strip()
+    if not title:
+        return {"ok": False, "error": "제목을 입력하세요."}
+    try:
+        task = update_task(task_id, user_id=int(user["id"]), title=title)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    if not task:
+        return {"ok": False, "error": "할 일을 찾을 수 없습니다."}
+    return {"ok": True, "item": task}
+
+
+@app.get("/api/stickies")
+def api_list_stickies(user: dict = Depends(_require_user)) -> dict:
+    return {"ok": True, "items": list_sticky_notes(user_id=int(user["id"]))}
+
+
+@app.post("/api/stickies")
+def api_create_sticky(
+    payload: StickyCreateRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    note = create_sticky_note(
+        user_id=int(user["id"]),
+        body=payload.body,
+        color=payload.color,
+    )
+    return {"ok": True, "item": note}
+
+
+@app.patch("/api/stickies/{note_id}")
+def api_update_sticky(
+    note_id: int,
+    payload: StickyUpdateRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    note = update_sticky_note(
+        note_id,
+        user_id=int(user["id"]),
+        body=payload.body,
+        color=payload.color,
+    )
+    if not note:
+        return {"ok": False, "error": "메모를 찾을 수 없습니다."}
+    return {"ok": True, "item": note}
+
+
+@app.delete("/api/stickies/{note_id}")
+def api_delete_sticky(note_id: int, user: dict = Depends(_require_user)) -> dict:
+    ok = delete_sticky_note(note_id, user_id=int(user["id"]))
+    return {"ok": ok}
+
+
+@app.get("/api/team")
+def api_team(user: dict = Depends(_require_user)) -> dict:
+    return {"ok": True, **team_overview(user_id=int(user["id"]))}
+
+
+@app.post("/api/team")
+def api_create_team_endpoint(
+    payload: TeamCreateRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    try:
+        team = create_team(user_id=int(user["id"]), name=payload.name)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "team": team, **team_overview(user_id=int(user["id"]))}
+
+
+@app.post("/api/team/join")
+def api_join_team_endpoint(
+    payload: TeamJoinRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    try:
+        team = join_team(user_id=int(user["id"]), invite_code=payload.invite_code)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "team": team, **team_overview(user_id=int(user["id"]))}
+
+
+@app.post("/api/team/leave")
+def api_leave_team_endpoint(user: dict = Depends(_require_user)) -> dict:
+    active = get_active_team(user_id=int(user["id"]))
+    if not active:
+        return {"ok": False, "error": "참가 중인 팀이 없습니다."}
+    ok = leave_team(user_id=int(user["id"]), team_id=int(active["id"]))
+    return {"ok": ok, **team_overview(user_id=int(user["id"]))}
+
+
+@app.post("/api/team/activate/{team_id}")
+def api_activate_team(team_id: int, user: dict = Depends(_require_user)) -> dict:
+    try:
+        set_active_team(user_id=int(user["id"]), team_id=team_id)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, **team_overview(user_id=int(user["id"]))}
+
+
+@app.get("/api/categories")
+def api_list_categories(user: dict = Depends(_require_user)) -> dict:
+    return {"ok": True, "items": ensure_default_categories(user_id=int(user["id"]))}
+
+
+@app.post("/api/categories")
+def api_create_category(
+    payload: CategoryCreateRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    try:
+        item = create_category(user_id=int(user["id"]), label=payload.label)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": True, "item": item}
+
+
+@app.patch("/api/categories/{category_id}")
+def api_update_category(
+    category_id: int,
+    payload: CategoryUpdateRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    try:
+        item = update_category(
+            category_id, user_id=int(user["id"]), label=payload.label
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    if not item:
+        return {"ok": False, "error": "카테고리를 찾을 수 없습니다."}
+    return {"ok": True, "item": item}
+
+
+@app.delete("/api/categories/{category_id}")
+def api_delete_category(
+    category_id: int, user: dict = Depends(_require_user)
+) -> dict:
+    try:
+        ok = delete_category(category_id, user_id=int(user["id"]))
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return {"ok": ok}
 
 
 @app.get("/api/expenses")
-def api_expenses(year_month: str | None = None) -> dict:
+def api_expenses(
+    year_month: str | None = None,
+    user: dict = Depends(_require_user),
+) -> dict:
+    uid = int(user["id"])
     return {
-        "summary": monthly_expense_summary(year_month),
-        "items": list_expenses(year_month),
+        "summary": monthly_expense_summary(year_month, user_id=uid),
+        "items": list_expenses(year_month, user_id=uid),
     }
 
 
 @app.post("/api/expenses")
-def api_add_expense(payload: ExpenseRequest) -> dict:
+def api_add_expense(
+    payload: ExpenseRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
     return add_expense(
         amount=payload.amount,
         category=payload.category,
         vendor=payload.vendor,
         notes=payload.notes,
         spent_on=payload.spent_on,
+        user_id=int(user["id"]),
     )
 
 
@@ -736,22 +1390,33 @@ def api_add_expense(payload: ExpenseRequest) -> dict:
 def ui_create_task(
     request: Request,
     title: str = Form(...),
-    category: str = Form("general"),
+    category: str = Form("schedule"),
     due_date: str | None = Form(None),
     recurrence: str = Form("none"),
     recur_day: str | None = Form(None),
+    recur_weekday: str | None = Form(None),
+    active_from: str | None = Form(None),
+    active_until: str | None = Form(None),
 ):
-    if not current_user(request):
+    user = current_user(request)
+    if not user:
         return RedirectResponse("/login", status_code=303)
     day_val = None
     if recur_day and str(recur_day).strip():
         day_val = int(recur_day)
+    weekday_val = None
+    if recur_weekday is not None and str(recur_weekday).strip() != "":
+        weekday_val = int(recur_weekday)
     create_task(
         title=title,
         category=category,
         due_date=due_date or None,
         recurrence=recurrence or "none",
         recur_day=day_val,
+        recur_weekday=weekday_val,
+        active_from=active_from or None,
+        active_until=active_until or None,
+        user_id=int(user["id"]),
     )
     return RedirectResponse("/", status_code=303)
 
@@ -764,14 +1429,51 @@ def ui_add_expense(
     vendor: str | None = Form(None),
     notes: str | None = Form(None),
 ):
-    if not current_user(request):
+    user = current_user(request)
+    if not user:
         return RedirectResponse("/login", status_code=303)
-    add_expense(amount=amount, category=category, vendor=vendor, notes=notes)
+    add_expense(
+        amount=amount,
+        category=category,
+        vendor=vendor,
+        notes=notes,
+        user_id=int(user["id"]),
+    )
     return RedirectResponse("/", status_code=303)
 
 
+def _request_oauth_base_url(request: Request) -> str:
+    """로컬에서 연동하면 localhost로 콜백되게 함. 배포 주소와 섞이면 state 만료/연동 불일치가 남."""
+    host = (request.headers.get("host") or "").lower()
+    if "localhost" in host or host.startswith("127.0.0.1"):
+        scheme = request.url.scheme or "http"
+        return f"{scheme}://{request.headers.get('host')}".rstrip("/")
+    return (get_settings().app_base_url or "http://localhost:8000").rstrip("/")
+
+
+def _oauth_state_expired_flash(provider: str) -> str:
+    label = "Google" if provider == "google" else "Meta"
+    return (
+        f"{label} 로그인 세션(OAuth state)이 만료되었거나 이미 사용되었습니다.\n\n"
+        "동의·권한 화면에서 오래 머물렀거나, 완료 후 뒤로가기/새로고침을 한 경우 "
+        "자주 발생합니다.\n\n"
+        "해결 방법\n"
+        f"1. 이 화면에서 ‘{label} 로그인 추가’를 다시 누르세요.\n"
+        "2. 동의·광고 계정 허용은 바로 진행하세요.\n"
+        "3. 시크릿 창·다른 기기에서 시작했다면, 같은 브라우저에서 다시 시도하세요.\n"
+        "4. 연동을 시작한 주소와 돌아오는 주소가 같은지 확인하세요 "
+        "(로컬↔배포 주소를 섞으면 실패합니다)."
+    )
+
+
 @app.get("/connections", response_class=HTMLResponse)
-def connections_page(request: Request, flash: str | None = None, level: str | None = None):
+def connections_page(
+    request: Request,
+    flash: str | None = None,
+    level: str | None = None,
+    onboarding: int | None = None,
+    retry: str | None = None,
+):
     user = current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
@@ -781,6 +1483,22 @@ def connections_page(request: Request, flash: str | None = None, level: str | No
     except Exception:  # noqa: BLE001
         pass
     status = connection_status_summary(uid)
+    settings = settings_for_user(uid)
+    integrations = integration_overview()
+    board = onboarding_state(uid)
+    flash_title = None
+    flash_action = None
+    if flash and ("OAuth state" in flash or "OAuth 로그인 세션" in flash or "로그인 세션(OAuth state)" in flash):
+        flash_title = "연동 세션 만료"
+        if retry in ("/oauth/google/start", "/oauth/meta/start"):
+            flash_action = {
+                "label": "다시 연결하기",
+                "href": retry,
+            }
+        elif "Google" in flash:
+            flash_action = {"label": "Google 다시 연결", "href": "/oauth/google/start"}
+        elif "Meta" in flash:
+            flash_action = {"label": "Meta 다시 연결", "href": "/oauth/meta/start"}
     return templates.TemplateResponse(
         request,
         "connections.html",
@@ -790,8 +1508,25 @@ def connections_page(request: Request, flash: str | None = None, level: str | No
             "status": status,
             "flash": flash,
             "flash_level": level or "ok",
+            "flash_title": flash_title,
+            "flash_action": flash_action,
+            "onboarding": bool(onboarding) or board.get("show"),
+            "team": team_overview(user_id=uid),
+            "demo_mode": settings.demo_mode,
+            "llm_ready": get_settings().llm_configured,
+            "email_ready": get_settings().email_configured,
+            "google_ready": settings.google_ads_configured,
+            "meta_ready": settings.meta_configured,
+            "integrations": integrations,
+            "meta_status": integrations["meta"],
         },
     )
+
+
+@app.post("/api/onboarding/dismiss")
+def api_onboarding_dismiss(user: dict = Depends(_require_user)) -> dict:
+    dismiss_onboarding(int(user["id"]))
+    return {"ok": True}
 
 
 @app.post("/connections/meta/disconnect")
@@ -835,9 +1570,12 @@ def oauth_meta_start(request: Request):
             "/connections?flash=META_APP_ID/SECRET%20필요&level=danger",
             status_code=303,
         )
-    state = save_oauth_state(int(user["id"]), "meta", {"mode": "add"})
+    base_url = _request_oauth_base_url(request)
+    state = save_oauth_state(
+        int(user["id"]), "meta", {"mode": "add", "base_url": base_url}
+    )
     try:
-        url = meta_authorize_url(state, settings)
+        url = meta_authorize_url(state, settings, base_url=base_url)
     except Exception as exc:  # noqa: BLE001
         return RedirectResponse(
             f"/connections?flash={quote(str(exc)[:120])}&level=danger",
@@ -865,13 +1603,28 @@ def oauth_meta_callback(
         )
     consumed = consume_oauth_state(state, "meta")
     if not consumed:
+        # 브라우저/구글이 콜백을 두 번 치면 state는 이미 소비됨 → 방금 저장된 연결이면 성공 처리
+        user = current_user(request)
+        uid = int(user["id"]) if user else None
+        if recent_platform_connection("meta", user_id=uid):
+            return RedirectResponse(
+                "/connections?flash="
+                + quote("Meta 로그인이 이미 반영되었습니다. 광고계정을 확인하세요.")
+                + "&level=ok",
+                status_code=303,
+            )
         return RedirectResponse(
-            "/connections?flash=OAuth%20state%20만료&level=danger",
+            "/connections?flash="
+            + quote(_oauth_state_expired_flash("meta"))
+            + "&level=danger&retry="
+            + quote("/oauth/meta/start"),
             status_code=303,
         )
-    user_id, _payload = consumed
+    user_id, oauth_payload = consumed
     try:
-        payload = exchange_meta_code(code)
+        payload = exchange_meta_code(
+            code, base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request)
+        )
         conn = save_meta_connection(user_id, payload)
     except Exception as exc:  # noqa: BLE001
         return RedirectResponse(
@@ -944,9 +1697,12 @@ def oauth_google_start(request: Request):
             "/connections?flash=GOOGLE_ADS_CLIENT_ID/SECRET%20필요&level=danger",
             status_code=303,
         )
-    state = save_oauth_state(int(user["id"]), "google_ads", {"mode": "add"})
+    base_url = _request_oauth_base_url(request)
+    state = save_oauth_state(
+        int(user["id"]), "google_ads", {"mode": "add", "base_url": base_url}
+    )
     try:
-        url = google_authorize_url(state, settings)
+        url = google_authorize_url(state, settings, base_url=base_url)
     except Exception as exc:  # noqa: BLE001
         return RedirectResponse(
             f"/connections?flash={quote(str(exc)[:120])}&level=danger",
@@ -957,6 +1713,7 @@ def oauth_google_start(request: Request):
 
 @app.get("/oauth/google/callback")
 def oauth_google_callback(
+    request: Request,
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
@@ -973,13 +1730,29 @@ def oauth_google_callback(
         )
     consumed = consume_oauth_state(state, "google_ads")
     if not consumed:
+        # 첫 콜백은 성공했는데 같은 URL이 한 번 더 열리면 state 만료로 보임
+        user = current_user(request)
+        uid = int(user["id"]) if user else None
+        if recent_platform_connection("google_ads", user_id=uid):
+            return RedirectResponse(
+                "/connections?flash="
+                + quote("Google 로그인이 이미 반영되었습니다. Ads 고객을 확인하세요.")
+                + "&level=ok",
+                status_code=303,
+            )
         return RedirectResponse(
-            "/connections?flash=OAuth%20state%20만료&level=danger",
+            "/connections?flash="
+            + quote(_oauth_state_expired_flash("google"))
+            + "&level=danger&retry="
+            + quote("/oauth/google/start"),
             status_code=303,
         )
-    user_id, _payload = consumed
+    user_id, oauth_payload = consumed
     try:
-        payload = exchange_google_code(code)
+        payload = exchange_google_code(
+            code,
+            base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request),
+        )
         save_google_connection(user_id, payload)
     except Exception as exc:  # noqa: BLE001
         return RedirectResponse(

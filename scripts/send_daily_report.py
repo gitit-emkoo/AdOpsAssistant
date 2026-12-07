@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app.db import init_db
-from app.services.report import run_daily_report
+from app.services.report import run_daily_report_all_users
 from app.services.tasks import seed_default_tasks_if_empty
 
 
@@ -32,12 +32,9 @@ def main() -> int:
 
     init_db()
     seed_default_tasks_if_empty()
-    result = run_daily_report(send=not args.no_send)
+    result = run_daily_report_all_users(send=not args.no_send)
     print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
-    email = result.get("email") or {}
-    if email.get("ok") or email.get("skipped"):
-        return 0
-    return 1
+    return 0 if result.get("ok") else 1
 
 
 if __name__ == "__main__":

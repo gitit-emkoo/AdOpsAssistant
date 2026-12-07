@@ -1,0 +1,27 @@
+---
+description: 기능 작업 후 커밋·푸시·Oracle 배포를 기본으로 수행
+alwaysApply: true
+---
+
+# 커밋 · 푸시 · 배포 (기본 워크플로)
+
+이 프로젝트에서는 기능/수정 작업을 마치면 **커밋 → GitHub 푸시 → Oracle 배포**까지 기본으로 진행한다.
+사용자가 “배포만”, “커밋만”처럼 **범위를 제한하지 않는 한** SCP만 하고 git을 건너뛰지 않는다.
+
+## 완료 시 체크리스트
+
+1. **커밋**: 관련 변경만 stage. `.env`, 키, 토큰, 비밀번호는 절대 포함하지 않는다.
+2. **푸시**: `git push -u origin HEAD` (또는 현재 브랜치 remote).
+3. **배포**: `ssh-key-2026-11-17.key`로 `ubuntu@161.33.43.244`에 필요한 파일 scp 후 `scripts/oracle_deploy_*.sh` 실행(또는 동등한 remote 적용).
+4. **검증**: `systemctl is-active adops`, `curl`로 `/login` 등 핵심 경로 확인 후 사용자에게 커밋 해시·푸시·배포 결과를 짧게 보고.
+
+## 커밋 메시지
+
+- 저장소 기존 스타일: 짧은 영어 한 줄, why 중심도 가능.
+- 예: `Add Meta Ads Library launcher and calendar quick-add UX.`
+
+## 예외
+
+- 사용자가 명시적으로 커밋/푸시/배포를 보류·금지한 경우.
+- 조사·질문만 하고 코드 변경이 없는 경우.
+- 시크릿/자격증명만 바뀐 경우 → 커밋하지 말고 배포/서버 env만 안내.

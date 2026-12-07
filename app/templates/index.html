@@ -5,59 +5,163 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ app_name }}</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261118oauth" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207weekday1" />
+  <style id="cal-day-pop-critical">
+    #taskCalendar { position: relative; overflow: visible; }
+    #calPopover.cal-day-pop {
+      position: absolute !important;
+      z-index: 9999 !important;
+      box-sizing: border-box !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0.4rem;
+      padding: 0.55rem 0.6rem;
+      margin: 0 !important;
+      background: #fff !important;
+      border: 2px solid #1e3a5f !important;
+      border-radius: 10px !important;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.28) !important;
+      overflow: visible !important;
+      height: auto !important;
+      max-height: none !important;
+      color: #0f172a !important;
+      font-size: 0.8rem !important;
+      line-height: 1.35 !important;
+    }
+    #calPopover.cal-day-pop.is-hidden { display: none !important; }
+    #calPopover .cal-day-pop__head { display: flex; justify-content: space-between; gap: 0.4rem; flex-shrink: 0; }
+    #calPopover .cal-day-pop__title { font-size: 0.88rem; font-weight: 700; }
+    #calPopover .cal-day-pop__sub { font-size: 0.72rem; color: #667085; }
+    #calPopover .cal-day-pop__head-actions { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
+    #calPopover .cal-day-pop__add {
+      border: 1px solid #d0d5dd; background: #fff; border-radius: 6px;
+      width: 1.55rem; height: 1.55rem; padding: 0; font-size: 1rem; line-height: 1;
+      cursor: pointer; color: #1e3a5f; font-weight: 600;
+    }
+    #calPopover .cal-day-pop__add:hover { background: #f2f4f7; }
+    #calPopover .cal-day-pop__close {
+      border: 1px solid #d0d5dd; background: #fff; border-radius: 6px;
+      padding: 0.2rem 0.45rem; font-size: 0.72rem; cursor: pointer;
+    }
+    #calPopover .cal-day-pop__body { overflow: visible; flex: 0 0 auto; min-height: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+    #calPopover .cal-day-pop__quick-add {
+      display: flex; gap: 0.35rem; align-items: center; margin-top: 0.15rem;
+      padding-top: 0.4rem; border-top: 1px solid #e4e7ec;
+    }
+    #calPopover .cal-day-pop__quick-add[hidden] { display: none !important; }
+    #calPopover .cal-day-pop__quick-add input {
+      flex: 1; min-width: 0; border: 1px solid #d0d5dd; border-radius: 6px;
+      padding: 0.35rem 0.5rem; font: inherit; font-size: 0.8rem;
+    }
+    #calPopover .cal-day-pop__detail {
+      display: grid; gap: 0.45rem; margin-top: 0.2rem;
+      padding-top: 0.45rem; border-top: 1px solid #e4e7ec;
+    }
+    #calPopover .cal-day-pop__detail[hidden] { display: none !important; }
+    #calPopover .cal-day-pop__detail-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.35rem;
+    }
+    #calPopover .cal-day-pop__detail-head strong { font-size: 0.8rem; }
+    #calPopover .weekly-fields {
+      padding: 0.4rem 0.45rem; border: 1px solid #e4e7ec; border-radius: 8px; background: #f7f8fa;
+    }
+    #calPopover .weekly-fields.is-active { background: #fff; border-color: #c5ccd6; }
+    #calPopover .weekday-picks { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+    #calPopover .weekday-chip {
+      position: relative; display: inline-flex; align-items: center; justify-content: center;
+      min-width: 2rem; height: 2rem; padding: 0 0.45rem; border: 1px solid #d0d5dd;
+      border-radius: 999px; font-size: 0.78rem; font-weight: 650; background: #fff; cursor: pointer;
+    }
+    #calPopover .weekday-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    #calPopover .weekday-chip:has(input:checked) { background: #14181f; border-color: #14181f; color: #fff; }
+    #calPopover .cal-day-pop__item {
+      display: grid; grid-template-columns: auto 1fr auto auto; align-items: start;
+      gap: 0.35rem 0.4rem; padding: 0.28rem 0.2rem; border-radius: 6px; background: transparent; border: 0;
+    }
+    #calPopover .cal-day-pop__item:hover { background: #f2f4f7; }
+    #calPopover .cal-day-pop__check { position: relative; width: 1.05rem; height: 1.05rem; margin-top: 0.12rem; cursor: pointer; }
+    #calPopover .cal-day-pop__check input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    #calPopover .cal-day-pop__box {
+      display: block; width: 1.05rem; height: 1.05rem; border: 1.5px solid #98a2b3;
+      border-radius: 4px; background: #fff; box-sizing: border-box;
+    }
+    #calPopover .cal-day-pop__check input:checked + .cal-day-pop__box {
+      background: #1e3a5f; border-color: #1e3a5f;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 4.8 8.5 9.5 3.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-size: 0.72rem; background-repeat: no-repeat; background-position: center;
+    }
+    #calPopover .cal-day-pop__item-title {
+      font-size: 0.8rem; font-weight: 550; word-break: break-word; outline: none;
+      border-radius: 4px; padding: 0.05rem 0.15rem; line-height: 1.35;
+    }
+    #calPopover .cal-day-pop__item-title:focus { background: #fff; box-shadow: 0 0 0 1.5px #98a2b3; }
+    #calPopover .cal-day-pop__item-meta { font-size: 0.66rem; color: #98a2b3; padding: 0.05rem 0.15rem 0; }
+    #calPopover .cal-day-pop__delete,
+    #calPopover .cal-day-pop__more {
+      opacity: 0; border: 0; background: transparent; color: #667085; cursor: pointer;
+      width: 1.35rem; height: 1.35rem; border-radius: 5px; font-size: 0.95rem; line-height: 1; padding: 0;
+    }
+    #calPopover .cal-day-pop__item:hover .cal-day-pop__delete,
+    #calPopover .cal-day-pop__item:hover .cal-day-pop__more,
+    #calPopover .cal-day-pop__item:focus-within .cal-day-pop__delete,
+    #calPopover .cal-day-pop__item:focus-within .cal-day-pop__more { opacity: 1; }
+    #calPopover .cal-day-pop__item.is-done .cal-day-pop__item-title { text-decoration: line-through; opacity: 0.55; color: #667085; }
+    #taskForm[hidden] { display: none !important; }
+  </style>
 </head>
 <body>
-  <header class="top">
-    <div>
-      <p class="eyebrow">모바일 질의 · 매일 메일 리포트{% if user %} · {{ user.email }}{% endif %}</p>
-      <h1>{{ app_name }}</h1>
-    </div>
-    <div class="status-lights" title="연동 상태">
-      <a class="light-item" href="/reports" style="text-decoration:none;color:inherit">리포트</a>
-      <a class="light-item" href="/connections" style="text-decoration:none;color:inherit">광고 연동</a>
-      <form method="post" action="/logout" style="margin:0">
-        <button type="submit" class="light-item">로그아웃</button>
-      </form>
-      <button type="button" class="light-item" id="openTokenGuide" aria-label="토큰 안내">
-        <span class="light {% if demo_mode %}amber{% else %}green{% endif %}"></span>
-        <span>LIVE</span>
-      </button>
-      <span class="light-item" title="{{ 'Gemini 연결됨' if llm_ready else 'Gemini 미연결' }}">
-        <span class="light {% if llm_ready %}green{% else %}red{% endif %}"></span>
-        <span>Gemini</span>
-      </span>
-      <span class="light-item" title="{{ 'Email 연결됨' if email_ready else 'Email 미연결' }}">
-        <span class="light {% if email_ready %}green{% else %}red{% endif %}"></span>
-        <span>Email</span>
-      </span>
-      <span class="light-item" title="{{ integrations.google_ads.title }}">
-        <span class="light {% if google_ready %}green{% else %}red{% endif %}"></span>
-        <span>Google</span>
-      </span>
-      <span class="light-item" title="{{ meta_status.title }} — {{ meta_status.message }}">
-        <span class="light {% if not meta_ready or meta_status.level == 'danger' %}red{% elif meta_status.level == 'warn' or meta_status.status == 'expiring_soon' %}amber{% else %}green{% endif %}"></span>
-        <span>Meta{% if meta_status.days_left is not none and meta_status.days_left <= 7 %} {{ meta_status.days_left }}d{% endif %}</span>
-      </span>
-    </div>
-  </header>
+  <div class="shell">
+  {% set rail_active = 'home' %}
+  {% set show_memo = true %}
+  {% include "_rail.html" %}
 
-  {% if integrations.alerts %}
-  <div class="alerts">
-    {% for alert in integrations.alerts %}
-    <div class="alert {{ alert.level }}" data-provider="{{ alert.provider }}" data-alert-key="{{ alert.provider }}-{{ alert.status }}">
+  <div class="app-main">
+  {% if not email_verified %}
+  <div class="onboard-card" id="verifyBanner">
+    <div class="onboard-card__head">
       <div>
-        <strong>{{ alert.title }}</strong>
-        <p>{{ alert.message }}</p>
+        <strong>이메일 인증이 필요합니다</strong>
+        <p class="muted" style="margin:0.2rem 0 0">가입 메일로 보낸 링크를 확인해 주세요.</p>
       </div>
-      <div class="alert-actions">
-        <button type="button" class="ghost open-guide" data-focus="{{ alert.provider }}">해결 방법</button>
-        <button type="button" class="ghost" data-dismiss-alert>닫기</button>
-      </div>
+      <button type="button" class="ghost btn-sm" id="resendVerifyBtn">인증 메일 다시 보내기</button>
     </div>
+  </div>
+  {% endif %}
+  {% if onboarding and onboarding.show %}
+  <div class="onboard-card" id="onboardCard">
+    <div class="onboard-card__head">
+      <div>
+        <strong>시작하기</strong>
+        <p class="muted" style="margin:0.2rem 0 0">광고 연동만 하면 대시보드·리포트가 채워집니다.</p>
+      </div>
+      <button type="button" class="ghost btn-sm" id="onboardDismiss">나중에</button>
+    </div>
+    <ol class="onboard-steps">
+      <li class="{% if onboarding.ads_ready %}is-done{% endif %}">
+        <a href="/connections">광고 계정 연동</a>
+        {% if onboarding.ads_ready %} · 완료{% else %} · Meta 또는 Google{% endif %}
+      </li>
+      <li class="{% if onboarding.has_team %}is-done{% endif %}">
+        왼쪽에서 팀 만들기/참가
+        {% if onboarding.has_team %} · 완료{% else %} · 선택{% endif %}
+      </li>
+      <li class="{% if onboarding.has_recipients %}is-done{% endif %}">
+        <a href="/reports">리포트 메일 수신자</a>
+        {% if onboarding.has_recipients %} · 완료{% else %} · 선택{% endif %}
+      </li>
+    </ol>
+  </div>
+  {% endif %}
+  {% if integrations.alerts %}
+  <script type="application/json" id="integrationAlertsBootstrap">{{ integrations.alerts | tojson }}</script>
+  <div class="alerts" hidden aria-hidden="true">
+    {% for alert in integrations.alerts %}
+    <button type="button" class="open-guide" data-focus="{{ alert.provider }}" hidden>guide</button>
     {% endfor %}
   </div>
   {% endif %}
+
+  <script type="application/json" id="stickiesBootstrap">{{ stickies | default([]) | tojson }}</script>
 
   <section class="active-ads" id="activeAdsBoard"
            data-metric-date="{{ active_ads.metric_date if active_ads else '' }}">
@@ -124,18 +228,25 @@
     </div>
     {% if active_ads and active_ads['errors'] %}
     <div class="active-ads-error" id="activeAdsErrors">
-      {% set ns = namespace(has_meta=false, has_google=false) %}
+      {% set ns = namespace(has_meta=false, has_google=false, other=[]) %}
       {% for err in active_ads['errors'] %}
         {% set low = err|lower %}
-        {% if 'google' in low or 'oauth2.googleapis.com' in low %}
+        {% if 'google' in low or 'oauth2.googleapis.com' in low or 'invalid_grant' in low %}
           {% set ns.has_google = true %}
-          <p class="hint-error">Google Ads 연동 오류: Refresh Token이 만료·폐기됐을 수 있습니다. google_ads_oauth.py로 다시 발급하세요.</p>
         {% elif 'Session has expired' in err or 'access token' in low or 'oauthexception' in low or 'meta' in low %}
           {% set ns.has_meta = true %}
-          <p class="hint-error">Meta 토큰이 만료되어 Meta 캠페인을 못 불러왔습니다.</p>
         {% else %}
-          <p class="hint-error">{{ err[:180] }}</p>
+          {% if err[:180] not in ns.other %}{% set _ = ns.other.append(err[:180]) %}{% endif %}
         {% endif %}
+      {% endfor %}
+      {% if ns.has_google %}
+      <p class="hint-error">Google Ads 연동이 끊겼습니다. 광고 연동에서 Google 로그인을 다시 연결해 주세요.</p>
+      {% endif %}
+      {% if ns.has_meta %}
+      <p class="hint-error">Meta 토큰이 만료되어 Meta 캠페인을 못 불러왔습니다.</p>
+      {% endif %}
+      {% for msg in ns.other %}
+      <p class="hint-error">{{ msg }}</p>
       {% endfor %}
       <div class="active-ads-error-actions">
         {% if ns.has_meta %}
@@ -166,7 +277,7 @@
         </div>
         {% else %}
         <div class="bubble assistant">
-          <div class="content">예: “이번주 광고 성과 알려줘”, “지난달 구글 CPI”, “2026-11-01~2026-11-10 메타 지출”</div>
+          <div class="content">예: “오늘 할 일 알려줘”, “내일 카드뉴스 검수 할 일 추가해줘”, “이번주 광고 성과”</div>
         </div>
         {% endfor %}
       </div>
@@ -209,25 +320,11 @@
           </div>
         </div>
 
-        <div class="kpi-strip" id="metricsKpis">
-          <div class="kpi">
-            <span class="kpi-label">지출</span>
-            <strong id="kpiSpend">{{ '{:,.0f}'.format(metrics_kpi.spend) }}</strong>
-          </div>
-          <div class="kpi">
-            <span class="kpi-label">클릭</span>
-            <strong id="kpiClicks">{{ '{:,.0f}'.format(metrics_kpi.clicks) }}</strong>
-          </div>
-          <div class="kpi">
-            <span class="kpi-label">설치</span>
-            <strong id="kpiInstalls">{{ '{:,.0f}'.format(metrics_kpi.installs) }}</strong>
-          </div>
-          <div class="kpi">
-            <span class="kpi-label">평균 CPI</span>
-            <strong id="kpiCpi">
-              {% if metrics_kpi.cpi %}{{ '{:,.0f}'.format(metrics_kpi.cpi) }}{% else %}—{% endif %}
-            </strong>
-          </div>
+        <div class="line-metric" id="metricsKpis">
+          <span>지출 <b id="kpiSpend">{{ '{:,.0f}'.format(metrics_kpi.spend) }}</b></span>
+          <span>클릭 <b id="kpiClicks">{{ '{:,.0f}'.format(metrics_kpi.clicks) }}</b></span>
+          <span>설치 <b id="kpiInstalls">{{ '{:,.0f}'.format(metrics_kpi.installs) }}</b></span>
+          <span>평균 CPI <b id="kpiCpi">{% if metrics_kpi.cpi %}{{ '{:,.0f}'.format(metrics_kpi.cpi) }}{% else %}—{% endif %}</b></span>
         </div>
 
         <div class="table-wrap">
@@ -282,7 +379,7 @@
               </tr>
               {% else %}
               <tr>
-                <td colspan="7" class="empty-row">선택한 날짜 데이터가 없습니다. 새로고침을 눌러보세요.</td>
+                <td colspan="8" class="empty-row">해당 기간 데이터가 없습니다. API 새로고침으로 수집해 보세요.</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -303,7 +400,7 @@
              data-year="{{ task_calendar.year }}"
              data-month="{{ task_calendar.month }}">
           <div class="cal-weekdays">
-            <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
           </div>
           <div class="cal-grid" id="calGrid">
             {% for cell in task_calendar.cells %}
@@ -313,7 +410,7 @@
                       data-date="{{ cell.date }}">
                 <span class="cal-day">{{ cell.day }}</span>
                 {% for ev in cell.events[:2] %}
-                <span class="cal-chip cat-{{ ev.category or 'general' }} {% if ev.completed %}done{% endif %} {% if ev.is_recurring %}recur{% endif %}">{{ ev.title }}</span>
+                <span class="cal-chip cat-{{ ev.category or 'schedule' }} {% if ev.completed %}done{% endif %} {% if ev.is_recurring %}recur{% endif %}">{{ ev.title }}</span>
                 {% endfor %}
                 {% if cell.events|length > 2 %}
                 <span class="cal-more">+{{ cell.events|length - 2 }}</span>
@@ -324,38 +421,91 @@
               {% endif %}
             {% endfor %}
           </div>
+          <div class="cal-day-pop is-hidden" id="calPopover" role="dialog" aria-modal="false" aria-labelledby="calPopoverTitle">
+            <div class="cal-day-pop__head">
+              <div>
+                <div class="cal-day-pop__title" id="calPopoverTitle">날짜</div>
+                <div class="cal-day-pop__sub" id="calPopoverSub"></div>
+              </div>
+              <div class="cal-day-pop__head-actions">
+                <button type="button" class="cal-day-pop__add" id="calPopoverAdd" title="할 일 추가" aria-label="할 일 추가">+</button>
+                <button type="button" class="cal-day-pop__close" id="calPopoverClose" aria-label="닫기">닫기</button>
+              </div>
+            </div>
+            <div class="cal-day-pop__body" id="calPopoverList"></div>
+            <form class="cal-day-pop__quick-add" id="calPopoverAddForm" hidden>
+              <input
+                type="text"
+                id="calPopoverAddInput"
+                maxlength="200"
+                placeholder="할 일 입력 후 Enter"
+                autocomplete="off"
+              />
+              <button type="button" class="ghost btn-sm" id="calPopoverAddOptions">옵션</button>
+              <button type="submit" class="ghost btn-sm">추가</button>
+            </form>
+            <form class="mini-form cal-day-pop__detail" id="taskForm" hidden>
+              <div class="cal-day-pop__detail-head">
+                <strong id="taskDetailHeading">할 일 옵션</strong>
+                <button type="button" class="ghost btn-sm" id="taskCancelEdit">닫기</button>
+              </div>
+              <input type="hidden" id="taskEditId" value="" />
+              <input name="title" id="taskTitle" placeholder="할 일 (예: 카드뉴스 검수)" required />
+              <div class="category-row">
+                <select name="category" id="taskCategory"></select>
+                <button type="button" class="ghost" id="categoryManageBtn" title="카테고리 관리">카테고리</button>
+              </div>
+              <div class="category-manage" id="categoryManage" hidden>
+                <div class="category-manage__list" id="categoryManageList"></div>
+                <div class="category-manage__add">
+                  <input type="text" id="categoryNewLabel" maxlength="40" placeholder="새 카테고리 이름" />
+                  <button type="button" id="categoryAddBtn">추가</button>
+                </div>
+              </div>
+              <script type="application/json" id="categoriesBootstrap">{{ categories | default([]) | tojson }}</script>
+              <label class="field-label" for="taskRecurrence">반복</label>
+              <select name="recurrence" id="taskRecurrence">
+                <option value="none">없음 (하루)</option>
+                <option value="monthly">매달</option>
+                <option value="weekly">매주</option>
+                <option value="daily">매일</option>
+              </select>
+              <div id="oneTimeFields">
+                <input name="due_date" id="taskDueDate" type="date" />
+              </div>
+              <div id="monthlyFields" hidden>
+                <input name="recur_day" id="taskRecurDay" type="number" min="1" max="31" placeholder="매달 며칠? (예: 10)" />
+              </div>
+              <div id="weeklyFields" class="weekly-fields">
+                <label class="field-label" for="taskWeekdayPicks">요일 선택 <span class="muted">(매주 반복)</span></label>
+                <div class="weekday-picks" id="taskWeekdayPicks">
+                  <label class="weekday-chip"><input type="checkbox" value="0" />월</label>
+                  <label class="weekday-chip"><input type="checkbox" value="1" />화</label>
+                  <label class="weekday-chip"><input type="checkbox" value="2" />수</label>
+                  <label class="weekday-chip"><input type="checkbox" value="3" />목</label>
+                  <label class="weekday-chip"><input type="checkbox" value="4" />금</label>
+                  <label class="weekday-chip"><input type="checkbox" value="5" />토</label>
+                  <label class="weekday-chip"><input type="checkbox" value="6" />일</label>
+                </div>
+              </div>
+              <div class="active-window" id="activeWindowFields">
+                <label class="field-label">노출 기간 (비우면 계속 표시)</label>
+                <div class="date-row">
+                  <input name="active_from" id="taskActiveFrom" type="date" title="시작일" aria-label="노출 시작일" />
+                  <span class="muted">~</span>
+                  <input name="active_until" id="taskActiveUntil" type="date" title="종료일" aria-label="노출 종료일" />
+                </div>
+              </div>
+              <label class="team-share-row" id="taskShareRow" {% if not team or not team.has_team %}hidden{% endif %}>
+                <input type="checkbox" id="taskShareTeam" {% if team and team.has_team %}checked{% endif %} />
+                <span>팀에 공유 (팀원이 달력에서 같이 봄)</span>
+              </label>
+              <div class="form-actions">
+                <button type="submit" id="taskSubmitBtn">저장</button>
+              </div>
+            </form>
+          </div>
         </div>
-        <div class="day-events" id="dayEvents">
-          <h3 id="dayEventsTitle">날짜를 선택하세요</h3>
-          <ul class="list" id="dayEventsList">
-            <li class="muted">달력에서 날짜를 누르면 할 일이 표시됩니다.</li>
-          </ul>
-        </div>
-        <form class="mini-form" id="taskForm">
-          <input type="hidden" id="taskEditId" value="" />
-          <input name="title" id="taskTitle" placeholder="할 일 (예: 보험료 납부)" required />
-          <select name="category" id="taskCategory">
-            <option value="finance">재무</option>
-            <option value="tax">세무</option>
-            <option value="ads">광고</option>
-            <option value="general">일반</option>
-          </select>
-          <label class="check-row">
-            <input type="checkbox" id="monthlyToggle" />
-            매달 반복 (예: 매달 10일)
-          </label>
-          <input type="hidden" name="recurrence" id="taskRecurrence" value="none" />
-          <div id="oneTimeFields">
-            <input name="due_date" id="taskDueDate" type="date" />
-          </div>
-          <div id="monthlyFields" hidden>
-            <input name="recur_day" id="taskRecurDay" type="number" min="1" max="31" placeholder="매달 며칠? (예: 10)" />
-          </div>
-          <div class="form-actions">
-            <button type="submit" id="taskSubmitBtn">추가</button>
-            <button type="button" class="ghost" id="taskCancelEdit" hidden>수정 취소</button>
-          </div>
-        </form>
       </article>
 
       <article class="panel">
@@ -365,6 +515,7 @@
           · {{ expenses.count }}건
         </p>
         <form method="post" action="/ui/expenses" class="mini-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
           <input name="amount" type="number" step="1" placeholder="금액" required />
           <input name="category" placeholder="분류 (예: tax)" value="misc" />
           <input name="vendor" placeholder="사용처" />
@@ -373,6 +524,46 @@
       </article>
     </section>
   </main>
+  </div><!-- .app-main -->
+  </div><!-- .shell -->
+
+  <div class="modal-backdrop" id="teamModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="teamModalTitle">
+      <div class="modal-head">
+        <h2 id="teamModalTitle">팀</h2>
+        <button type="button" class="ghost" id="teamModalClose">닫기</button>
+      </div>
+      <div class="modal-body">
+        <div id="teamModalCreatePane">
+          <label class="muted" for="teamModalName">팀 이름</label>
+          <input id="teamModalName" type="text" placeholder="우리 팀" value="우리 팀" />
+          <div class="modal-actions">
+            <button type="button" id="teamModalCreateSubmit">만들기</button>
+          </div>
+        </div>
+        <div id="teamModalJoinPane" hidden>
+          <label class="muted" for="teamModalCode">초대 코드</label>
+          <input id="teamModalCode" type="text" placeholder="초대 코드" />
+          <div class="modal-actions">
+            <button type="button" id="teamModalJoinSubmit">참가</button>
+          </div>
+        </div>
+        <p class="status-line" id="teamModalStatus" hidden></p>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="sticky-fab" id="stickyFab" aria-expanded="false" aria-controls="stickyDrawer">메모</button>
+  <div class="sticky-drawer is-hidden" id="stickyDrawer" role="dialog" aria-label="메모">
+    <div class="sticky-drawer__head">
+      <strong>메모 · 개인</strong>
+      <div class="sticky-drawer__actions">
+        <button type="button" class="sticky-add" id="stickyAddDrawer" title="메모 추가">+</button>
+        <button type="button" class="ghost" id="stickyDrawerClose">닫기</button>
+      </div>
+    </div>
+    <div class="sticky-drawer__list" id="stickyDrawerList"></div>
+  </div>
 
   <div class="modal-backdrop" id="tokenModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tokenModalTitle">
@@ -410,7 +601,7 @@
             {% if meta_app_ready %}
               App ID/Secret: 설정됨
             {% else %}
-              App ID/Secret: 아직 없음 (.env에 META_APP_ID, META_APP_SECRET 필요)
+              App ID/Secret: 아직 없음 (관리자 설정 필요)
             {% endif %}
           </p>
         </section>
@@ -422,14 +613,14 @@
             <p>1) Graph API Explorer에서 <em>새 짧은 토큰</em>을 받습니다.</p>
             <p>2) 그 토큰을 아래 칸에 붙여넣습니다.</p>
             <p>3) <em>장기 토큰으로 교환</em>을 누릅니다.</p>
-            <p class="muted" style="margin-top:0.45rem">토큰이 아직 유효하고 .env에만 넣어 둔 경우에만, 칸을 비우고 눌러도 됩니다.</p>
+            <p class="muted" style="margin-top:0.45rem">이미 연동된 토큰이 유효하면 칸을 비우고 눌러도 됩니다.</p>
           </div>
           <label class="muted" for="shortTokenInput">새 짧은 토큰 붙여넣기</label>
           <textarea id="shortTokenInput" rows="3" placeholder="여기에 Graph Explorer에서 방금 받은 짧은 토큰을 붙여넣으세요"></textarea>
           <div class="modal-actions">
             <button type="button" id="extendTokenBtn">장기 토큰으로 교환</button>
           </div>
-          <p class="muted">성공하면 .env의 META_ACCESS_TOKEN이 장기 토큰으로 자동 저장됩니다. (보통 약 60일)</p>
+          <p class="muted">성공하면 내 Meta 연동에 장기 토큰이 저장됩니다. (보통 약 60일)</p>
           <p class="status-line" id="extendResult"></p>
         </section>
 
@@ -445,6 +636,8 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=20261118oauth"></script>
+  {% include "_notify_modal.html" %}
+  <script src="/static/notify.js?v=20261206notify2"></script>
+  <script src="/static/app.js?v=20261207weekday1"></script>
 </body>
 </html>

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>모형 C — Split Console</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    :root {
+      --rail: #14181f;
+      --rail-text: #c5ccd6;
+      --ink: #12151a;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --bg: #eef1f5;
+      --panel: #fff;
+      --accent: #2563eb;
+      --font: Pretendard, "IBM Plex Sans KR", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 14px; }
+    .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+    @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } .rail { position: sticky; top: 0; z-index: 3; } }
+
+    .rail {
+      background: var(--rail); color: var(--rail-text); padding: 1rem 0.85rem 1.5rem;
+      display: flex; flex-direction: column; gap: 1rem;
+    }
+    .rail .brand { color: #fff; font-weight: 750; letter-spacing: -0.02em; font-size: 0.95rem; }
+    .rail h3 { margin: 0 0 0.4rem; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: #8b95a5; }
+    .rail .box {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 0.55rem 0.6rem; font-size: 0.78rem; line-height: 1.45;
+    }
+    .rail code { color: #fff; background: rgba(255,255,255,0.08); padding: 0.05rem 0.3rem; border-radius: 3px; }
+    .rail button, .rail a.btn {
+      display: block; width: 100%; text-align: left; margin-top: 0.35rem;
+      border: 1px solid rgba(255,255,255,0.14); background: transparent; color: #fff;
+      border-radius: 6px; padding: 0.35rem 0.5rem; font-size: 0.75rem; cursor: pointer; text-decoration: none;
+    }
+    .status-row { display: flex; justify-content: space-between; gap: 0.4rem; font-size: 0.75rem; padding: 0.25rem 0; }
+    .ok { color: #34d399; }
+    .warn { color: #fbbf24; }
+    .memo {
+      min-height: 4.5rem; background: #fde68a; color: #44403c; border-radius: 2px;
+      padding: 0.5rem; font-size: 0.78rem; transform: rotate(-1deg);
+    }
+
+    .main { padding: 0.85rem 1rem 2.5rem; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem;
+    }
+    .top h1 { margin: 0; font-size: 1.05rem; letter-spacing: -0.02em; }
+    .ghost {
+      border: 1px solid var(--line); background: #fff; border-radius: 6px;
+      padding: 0.3rem 0.55rem; font-size: 0.75rem; color: var(--muted); cursor: pointer;
+    }
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.75rem 0.85rem; margin-bottom: 0.75rem;
+    }
+    .panel h2 { margin: 0 0 0.5rem; font-size: 0.86rem; }
+    .line-metric {
+      display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.82rem; color: var(--muted);
+      padding-bottom: 0.55rem; margin-bottom: 0.55rem; border-bottom: 1px solid var(--line);
+    }
+    .line-metric b { color: var(--ink); font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { padding: 0.4rem 0.3rem; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--muted); font-size: 0.7rem; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .two { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 0.75rem; }
+    @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cell { min-height: 58px; border: 1px solid var(--line); background: #fafbfc; padding: 0.25rem; font-size: 0.68rem; }
+    .chip { margin-top: 0.15rem; background: #eff6ff; color: #1d4ed8; border-radius: 3px; padding: 0.08rem 0.2rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .chat { color: var(--muted); font-size: 0.8rem; min-height: 120px; }
+    .note { font-size: 0.76rem; color: var(--muted); margin-top: 0.5rem; }
+    .back { color: #93c5fd; text-decoration: none; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <div>
+        <a class="back" href="./index.html">← 모형 목록</a>
+        <div class="brand" style="margin-top:0.55rem">AdOps Assistant</div>
+      </div>
+
+      <div>
+        <h3>Team</h3>
+        <div class="box">
+          <div><b style="color:#fff">KWCC 마케팅</b></div>
+          <div>코드 <code>4A93UX4T</code> · 3명</div>
+          <div style="opacity:0.85;margin-top:0.25rem">할 일·광고 공유 / 메모 개인</div>
+          <button type="button">코드 복사</button>
+          <button type="button">팀 나가기</button>
+        </div>
+      </div>
+
+      <div>
+        <h3>Connections</h3>
+        <div class="box">
+          <div class="status-row"><span>Google Ads</span><span class="ok">연결</span></div>
+          <div class="status-row"><span>Meta</span><span class="warn">6일</span></div>
+          <a class="btn" href="#">광고 연동 관리</a>
+        </div>
+      </div>
+
+      <div>
+        <h3>Memo (개인)</h3>
+        <div class="memo">여기에 메모를 입력하세요</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <div class="top">
+        <h1>작업면</h1>
+        <button class="ghost" type="button">리포트</button>
+      </div>
+
+      <section class="panel">
+        <h2>최근 성과 · 팀 합산</h2>
+        <div class="line-metric">
+          <span>지출 <b>204,789</b></span>
+          <span>클릭 <b>980</b></span>
+          <span>설치 <b>286</b></span>
+          <span>CPI <b>716</b></span>
+        </div>
+        <table>
+          <thead><tr><th>채널</th><th>캠페인</th><th class="num">지출</th><th class="num">CPI</th></tr></thead>
+          <tbody>
+            <tr><td>Google</td><td>바다야 UA</td><td class="num">92,100</td><td class="num">658</td></tr>
+            <tr><td>Meta</td><td>배달의경제 ASC</td><td class="num">71,400</td><td class="num">811</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <div class="two">
+        <section class="panel">
+          <h2>질의</h2>
+          <div class="chat">팀 성과·할 일을 같이 물을 수 있음</div>
+        </section>
+        <section class="panel">
+          <h2>달력</h2>
+          <div class="cal">
+            <div class="cell">1<div class="chip">월세</div></div>
+            <div class="cell">2</div>
+            <div class="cell">3<div class="chip">팀 · 포스트</div></div>
+            <div class="cell">4</div>
+            <div class="cell">5</div>
+            <div class="cell">6</div>
+            <div class="cell">7</div>
+          </div>
+        </section>
+      </div>
+      <p class="note">모형 C: 좌측=팀·연동·개인메모, 우측=공유 작업면. “연동이 달력에만 있는 것처럼” 보이는 문제를 구조로 해결.</p>
+    </div>
+  </div>
+</body>
+</html>

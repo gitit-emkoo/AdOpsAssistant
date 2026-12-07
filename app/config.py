@@ -17,7 +17,8 @@ class Settings(BaseSettings):
 
     app_name: str = "AdOps Assistant"
     app_base_url: str = "http://localhost:8000"
-    demo_mode: bool = True
+    demo_mode: bool = False
+    allow_register: bool = False
     timezone: str = "Asia/Seoul"
     database_path: Path = DATA_DIR / "assistant.db"
 
@@ -99,13 +100,17 @@ class Settings(BaseSettings):
         return bool(self.meta_app_id and self.meta_app_secret)
 
     @property
-    def email_configured(self) -> bool:
+    def smtp_configured(self) -> bool:
         return bool(
             self.smtp_user
             and self.smtp_password
             and (self.email_from or self.smtp_user)
-            and self.email_recipients
         )
+
+    @property
+    def email_configured(self) -> bool:
+        # 대시보드 표시용: SMTP + (전역 EMAIL_TO 또는 SMTP만 있어도 연결로 봄)
+        return self.smtp_configured
 
     @property
     def llm_configured(self) -> bool:

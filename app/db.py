@@ -9,6 +9,9 @@ from app.config import get_settings
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
+    team_id INTEGER,
+    visibility TEXT NOT NULL DEFAULT 'personal',
     title TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'general',
     due_date TEXT,
@@ -17,6 +20,10 @@ CREATE TABLE IF NOT EXISTS tasks (
     status TEXT NOT NULL DEFAULT 'open',
     recurrence TEXT NOT NULL DEFAULT 'none',
     recur_day INTEGER,
+    recur_weekday INTEGER,
+    recur_weekdays TEXT,
+    active_from TEXT,
+    active_until TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -31,6 +38,7 @@ CREATE TABLE IF NOT EXISTS task_completions (
 
 CREATE TABLE IF NOT EXISTS expenses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
     spent_on TEXT NOT NULL,
     category TEXT NOT NULL DEFAULT 'misc',
     vendor TEXT,
@@ -42,6 +50,7 @@ CREATE TABLE IF NOT EXISTS expenses (
 
 CREATE TABLE IF NOT EXISTS metric_snapshots (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
     platform TEXT NOT NULL,
     metric_date TEXT NOT NULL,
     entity_id TEXT NOT NULL DEFAULT '',
@@ -56,11 +65,12 @@ CREATE TABLE IF NOT EXISTS metric_snapshots (
     conversion_value REAL NOT NULL DEFAULT 0,
     raw_json TEXT,
     created_at TEXT NOT NULL,
-    UNIQUE(platform, metric_date, entity_id)
+    UNIQUE(user_id, platform, metric_date, entity_id)
 );
 
 CREATE TABLE IF NOT EXISTS chat_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL DEFAULT 0,
     role TEXT NOT NULL,
     content TEXT NOT NULL,
     created_at TEXT NOT NULL
@@ -70,7 +80,19 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
+    active_team_id INTEGER,
+    onboarding_done INTEGER NOT NULL DEFAULT 0,
+    email_verified INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    purpose TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
@@ -120,6 +142,59 @@ CREATE TABLE IF NOT EXISTS monthly_reports (
     emailed_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sticky_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    body TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT 'yellow',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS task_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    slug TEXT NOT NULL,
+    label TEXT NOT NULL,
+    color_key TEXT NOT NULL DEFAULT 'general',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(user_id, slug),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS teams (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    invite_code TEXT NOT NULL UNIQUE,
+    created_by INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(created_by) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS team_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    team_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL DEFAULT 'member',
+    joined_at TEXT NOT NULL,
+    UNIQUE(team_id, user_id),
+    FOREIGN KEY(team_id) REFERENCES teams(id),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS report_email_recipients (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    email TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    UNIQUE(user_id, email),
+    FOREIGN KEY(user_id) REFERENCES users(id)
 );
 """
 
@@ -279,6 +354,138 @@ def _migrate_ad_connections(conn: sqlite3.Connection) -> None:
     _ensure_column(conn, "oauth_states", "payload", "payload TEXT NOT NULL DEFAULT '{}'")
 
 
+def _migrate_tasks_user_id(conn: sqlite3.Connection) -> None:
+    """Assign orphaned tasks (user_id=0) to the first registered user."""
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()}
+    if "user_id" not in cols:
+        return
+    first = conn.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1").fetchone()
+    if not first:
+        return
+    conn.execute(
+        "UPDATE tasks SET user_id = ? WHERE user_id IS NULL OR user_id = 0",
+        (int(first["id"]),),
+    )
+
+
+def _migrate_tasks_weekdays(conn: sqlite3.Connection) -> None:
+    """Copy single recur_weekday into recur_weekdays CSV when empty."""
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(tasks)").fetchall()}
+    if "recur_weekdays" not in cols:
+        return
+    conn.execute(
+        """
+        UPDATE tasks
+        SET recur_weekdays = CAST(recur_weekday AS TEXT)
+        WHERE recurrence = 'weekly'
+          AND recur_weekday IS NOT NULL
+          AND (recur_weekdays IS NULL OR trim(recur_weekdays) = '')
+        """
+    )
+
+
+def _migrate_assign_user_id(conn: sqlite3.Connection, table: str) -> None:
+    """Assign orphaned rows (user_id=0/NULL) to the first registered user."""
+    cols = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if "user_id" not in cols:
+        return
+    first = conn.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1").fetchone()
+    if not first:
+        return
+    conn.execute(
+        f"UPDATE {table} SET user_id = ? WHERE user_id IS NULL OR user_id = 0",
+        (int(first["id"]),),
+    )
+
+
+def _migrate_metric_snapshots_user_id(conn: sqlite3.Connection) -> None:
+    """Rebuild metric_snapshots with per-user unique key."""
+    cols = {
+        row["name"] for row in conn.execute("PRAGMA table_info(metric_snapshots)").fetchall()
+    }
+    if not cols:
+        return
+    sql = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='metric_snapshots'"
+    ).fetchone()
+    create_sql = (sql["sql"] if sql else "") or ""
+    if "user_id" in cols and "UNIQUE(user_id, platform, metric_date, entity_id)" in create_sql.replace(
+        " ", ""
+    ).replace("\n", ""):
+        return
+    # Normalize spacing check
+    compact = "".join(create_sql.split())
+    if "user_id" in cols and "UNIQUE(user_id,platform,metric_date,entity_id)" in compact:
+        return
+
+    conn.execute(
+        """
+        CREATE TABLE metric_snapshots_uid (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL DEFAULT 0,
+            platform TEXT NOT NULL,
+            metric_date TEXT NOT NULL,
+            entity_id TEXT NOT NULL DEFAULT '',
+            entity_name TEXT NOT NULL DEFAULT '',
+            entity_type TEXT NOT NULL DEFAULT 'campaign',
+            account_id TEXT NOT NULL DEFAULT '',
+            spend REAL NOT NULL DEFAULT 0,
+            impressions INTEGER NOT NULL DEFAULT 0,
+            clicks INTEGER NOT NULL DEFAULT 0,
+            installs REAL NOT NULL DEFAULT 0,
+            conversions REAL NOT NULL DEFAULT 0,
+            conversion_value REAL NOT NULL DEFAULT 0,
+            raw_json TEXT,
+            created_at TEXT NOT NULL,
+            UNIQUE(user_id, platform, metric_date, entity_id)
+        )
+        """
+    )
+    has_user = "user_id" in cols
+    user_expr = "user_id" if has_user else "0"
+    conn.execute(
+        f"""
+        INSERT OR IGNORE INTO metric_snapshots_uid (
+            user_id, platform, metric_date, entity_id, entity_name, entity_type, account_id,
+            spend, impressions, clicks, installs, conversions, conversion_value, raw_json, created_at
+        )
+        SELECT
+            {user_expr}, platform, metric_date, entity_id, entity_name, entity_type, account_id,
+            spend, impressions, clicks, installs, conversions, conversion_value, raw_json, created_at
+        FROM metric_snapshots
+        """
+    )
+    conn.execute("DROP TABLE metric_snapshots")
+    conn.execute("ALTER TABLE metric_snapshots_uid RENAME TO metric_snapshots")
+
+
+def _migrate_maptotable_rename(conn: sqlite3.Connection) -> None:
+    """맵투테이블 → 맵투히어 (category slug + title)."""
+    conn.execute(
+        "UPDATE tasks SET category = 'maptohere' WHERE category = 'maptotable'"
+    )
+    conn.execute(
+        """
+        UPDATE tasks
+        SET title = REPLACE(title, '맵투테이블', '맵투히어')
+        WHERE title LIKE '%맵투테이블%'
+        """
+    )
+    tables = {
+        row["name"] for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).fetchall()
+    }
+    if "task_categories" in tables:
+        conn.execute(
+            """
+            UPDATE task_categories
+            SET slug = 'maptohere', label = '맵투히어', color_key = 'maptohere'
+            WHERE slug = 'maptotable'
+            """
+        )
+
+
 def init_db() -> None:
     with get_conn() as conn:
         conn.executescript(SCHEMA)
@@ -287,6 +494,26 @@ def init_db() -> None:
         _migrate_ad_connections(conn)
         _ensure_column(conn, "tasks", "recurrence", "recurrence TEXT NOT NULL DEFAULT 'none'")
         _ensure_column(conn, "tasks", "recur_day", "recur_day INTEGER")
+        _ensure_column(conn, "tasks", "recur_weekday", "recur_weekday INTEGER")
+        _ensure_column(conn, "tasks", "recur_weekdays", "recur_weekdays TEXT")
+        _ensure_column(conn, "tasks", "active_from", "active_from TEXT")
+        _ensure_column(conn, "tasks", "active_until", "active_until TEXT")
+        _ensure_column(conn, "tasks", "user_id", "user_id INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "tasks", "team_id", "team_id INTEGER")
+        _ensure_column(conn, "tasks", "visibility", "visibility TEXT NOT NULL DEFAULT 'personal'")
+        _ensure_column(conn, "users", "active_team_id", "active_team_id INTEGER")
+        _ensure_column(conn, "users", "onboarding_done", "onboarding_done INTEGER NOT NULL DEFAULT 0")
+        # 기존 행은 DEFAULT 1로 채워짐. 신규 가입은 create_user에서 0으로 넣음.
+        _ensure_column(conn, "users", "email_verified", "email_verified INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "expenses", "user_id", "user_id INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "chat_messages", "user_id", "user_id INTEGER NOT NULL DEFAULT 0")
+        _migrate_metric_snapshots_user_id(conn)
+        _migrate_tasks_user_id(conn)
+        _migrate_assign_user_id(conn, "expenses")
+        _migrate_assign_user_id(conn, "chat_messages")
+        _migrate_assign_user_id(conn, "metric_snapshots")
+        _migrate_tasks_weekdays(conn)
+        _migrate_maptotable_rename(conn)
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

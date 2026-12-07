@@ -5,31 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ title }} · {{ app_name }}</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261118oauth" />
+  <link rel="stylesheet" href="/static/style.css?v=20261206notify2" />
 </head>
 <body>
   <main class="auth-wrap">
     <article class="panel auth-card">
       <p class="eyebrow">{{ app_name }}</p>
       <h1>{{ title }}</h1>
+      {% if mode == 'login' %}
+      <p class="muted" style="margin:0 0 0.85rem">광고 성과·할 일·리포트를 한곳에서 운영하세요.</p>
+      {% endif %}
       {% if error %}
-      <p class="hint-error">{{ error }}</p>
+      <script type="application/json" id="flashBootstrap">{{ {"message": error, "level": "danger", "title": "오류"} | tojson }}</script>
+      {% elif message %}
+      <script type="application/json" id="flashBootstrap">{{ {"message": message, "level": "ok", "title": "완료"} | tojson }}</script>
       {% endif %}
       <form method="post" class="mini-form" action="{{ form_action }}">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
         <label class="muted" for="email">이메일</label>
         <input id="email" name="email" type="email" required autocomplete="username" value="{{ email or '' }}" />
         <label class="muted" for="password">비밀번호</label>
         <input id="password" name="password" type="password" required autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" minlength="8" />
         <button type="submit">{{ submit_label }}</button>
       </form>
+      {% if mode == 'login' %}
+      <p class="muted auth-switch"><a href="/forgot-password">비밀번호를 잊으셨나요?</a></p>
+      {% endif %}
       <p class="muted auth-switch">
         {% if mode == 'login' %}
-          계정이 없나요? <a href="/register">회원가입</a>
+          {% if allow_register %}계정이 없나요? <a href="/register">회원가입</a>{% else %}신규 가입은 관리자 초대제로 운영됩니다.{% endif %}
         {% else %}
           이미 계정이 있나요? <a href="/login">로그인</a>
         {% endif %}
       </p>
     </article>
   </main>
+  {% include "_notify_modal.html" %}
+  <script src="/static/notify.js?v=20261206notify2"></script>
 </body>
 </html>

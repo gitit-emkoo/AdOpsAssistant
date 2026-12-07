@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AdOps UI 모형 선택</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    :root { --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#fafafa; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Pretendard, "IBM Plex Sans KR", sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width: 920px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    h1 { font-size: 1.5rem; letter-spacing: -0.03em; margin: 0 0 0.4rem; }
+    p { color: var(--muted); margin: 0 0 1.5rem; line-height: 1.55; }
+    .grid { display: grid; gap: 1rem; }
+    a.card {
+      display: block; text-decoration: none; color: inherit;
+      border: 1px solid var(--line); background: #fff; border-radius: 10px;
+      padding: 1.1rem 1.2rem; transition: border-color .15s, transform .15s;
+    }
+    a.card:hover { border-color: #111827; transform: translateY(-1px); }
+    .code { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; color: #2563eb; }
+    .name { font-size: 1.05rem; font-weight: 700; margin: 0.25rem 0; }
+    .refs { font-size: 0.82rem; color: var(--muted); }
+    .note { margin-top: 2rem; font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>AdOps Assistant UI 모형</h1>
+    <p>
+      실제 앱은 손대지 않았습니다. 아래 3개를 열어보고 <strong>A / B / C</strong> 중 하나만 골라 주세요.
+      고르시면 그때 프로덕션에 반영합니다. 연동·팀은 세 모형 모두 <strong>최상단</strong>에 있습니다.
+    </p>
+    <div class="grid">
+      <a class="card" href="./a-ops-strip.html">
+        <div class="code">MODEL A</div>
+        <div class="name">Ops Strip</div>
+        <div class="refs">참조: Stripe · Vercel · Ramp — 상단 팀/연동 스트립 + 광고 표 우선</div>
+      </a>
+      <a class="card" href="./b-calendar-stage.html">
+        <div class="code">MODEL B</div>
+        <div class="name">Calendar Stage</div>
+        <div class="refs">참조: Notion Calendar · Cal.com · Linear — 달력이 주인공, 성과는 접힘</div>
+      </a>
+      <a class="card" href="./c-split-console.html">
+        <div class="code">MODEL C</div>
+        <div class="name">Split Console</div>
+        <div class="refs">참조: Resend(라이트) · Attio · Linear — 좌측 레일(팀·연동·메모) + 우측 작업면</div>
+      </a>
+    </div>
+    <p class="note">자세한 참조 분석은 저장소 루트 <code>DESIGN.md</code>를 보세요.</p>
+  </main>
+</body>
+</html>

@@ -61,11 +61,14 @@ def create_user(email: str, password: str) -> dict[str, Any]:
         if existing:
             raise ValueError("이미 가입된 이메일입니다.")
         cur = conn.execute(
-            "INSERT INTO users (email, password_hash, created_at) VALUES (?, ?, ?)",
+            """
+            INSERT INTO users (email, password_hash, email_verified, created_at)
+            VALUES (?, ?, 0, ?)
+            """,
             (email_norm, password_hash, now),
         )
         user_id = int(cur.lastrowid)
-    return {"id": user_id, "email": email_norm}
+    return {"id": user_id, "email": email_norm, "email_verified": 0}
 
 
 def authenticate(email: str, password: str) -> dict[str, Any] | None:
@@ -79,7 +82,11 @@ def authenticate(email: str, password: str) -> dict[str, Any] | None:
         return None
     if not _verify_password(password, user["password_hash"]):
         return None
-    return {"id": user["id"], "email": user["email"]}
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "email_verified": bool(user.get("email_verified", 1)),
+    }
 
 
 def create_session(user_id: int) -> str:
@@ -111,7 +118,7 @@ def get_user_by_session(token: str | None) -> dict[str, Any] | None:
     with get_conn() as conn:
         row = conn.execute(
             """
-            SELECT u.id, u.email, s.expires_at
+            SELECT u.id, u.email, u.email_verified, s.expires_at
             FROM sessions s
             JOIN users u ON u.id = s.user_id
             WHERE s.token = ?
@@ -123,7 +130,13 @@ def get_user_by_session(token: str | None) -> dict[str, Any] | None:
         if str(row["expires_at"]) < now:
             conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
             return None
-    return {"id": int(row["id"]), "email": row["email"]}
+    return {
+        "id": int(row["id"]),
+        "email": row["email"],
+        "email_verified": bool(row["email_verified"])
+        if "email_verified" in row.keys()
+        else True,
+    }
 
 
 def current_user(request: Request) -> dict[str, Any] | None:
@@ -151,11 +164,15 @@ def login_redirect_if_anonymous(request: Request) -> RedirectResponse | None:
 
 
 def set_session_cookie(response: RedirectResponse | Any, token: str) -> None:
+    from app.config import get_settings
+
+    secure = (get_settings().app_base_url or "").lower().startswith("https")
     response.set_cookie(
         SESSION_COOKIE,
         token,
         httponly=True,
         samesite="lax",
+        secure=secure,
         max_age=SESSION_DAYS * 24 * 3600,
         path="/",
     )

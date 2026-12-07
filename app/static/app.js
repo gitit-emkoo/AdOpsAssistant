@@ -1,4 +1,4 @@
-﻿const chatForm = document.getElementById("chatForm");
+const chatForm = document.getElementById("chatForm");
 const chatLog = document.getElementById("chatLog");
 const questionEl = document.getElementById("question");
 const refreshMetricsEl = document.getElementById("refreshMetrics");
@@ -25,14 +25,61 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function readCookie(name) {
+  const prefix = `${name}=`;
+  const parts = document.cookie.split(";").map((p) => p.trim());
+  for (const part of parts) {
+    if (part.startsWith(prefix)) return decodeURIComponent(part.slice(prefix.length));
+  }
+  return "";
+}
+
+function ensureCsrfForms() {
+  const token = readCookie("adops_csrf");
+  if (!token) return;
+  document.querySelectorAll('form[method="post"], form[method="POST"]').forEach((form) => {
+    if (form.querySelector('input[name="csrf_token"]')) return;
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "csrf_token";
+    input.value = token;
+    form.appendChild(input);
+  });
+}
+
 async function apiFetch(url, options) {
-  const res = await fetch(url, options);
+  const opts = options ? { ...options } : {};
+  const headers = new Headers(opts.headers || {});
+  const csrf = readCookie("adops_csrf");
+  if (csrf && !headers.has("X-CSRF-Token")) {
+    headers.set("X-CSRF-Token", csrf);
+  }
+  opts.headers = headers;
+  const res = await fetch(url, opts);
   if (res.status === 401) {
     window.location.href = "/login";
     throw new Error("login required");
   }
   return res;
 }
+
+function notify(message, level = "info", title) {
+  if (typeof window.showNotify === "function") {
+    window.showNotify({ message, level, title });
+    return;
+  }
+  window.alert(message);
+}
+
+function notifyError(message) {
+  notify(message, "danger", "오류");
+}
+
+function notifyOk(message) {
+  notify(message, "ok", "완료");
+}
+
+document.addEventListener("DOMContentLoaded", ensureCsrfForms);
 
 function formatCollectErrors(errors) {
   if (!errors || !errors.length) return "";
@@ -102,7 +149,7 @@ function renderMetrics(items, meta = {}) {
   updateMetricsKpis(items);
   if (!items || !items.length) {
     body.innerHTML =
-      '<tr><td colspan="8" class="empty-row">선택한 날짜 데이터가 없습니다. 새로고침을 눌러보세요.</td></tr>';
+      '<tr><td colspan="8" class="empty-row">해당 기간 데이터가 없습니다. API 새로고침으로 수집해 보세요.</td></tr>';
   } else {
     body.innerHTML = items
       .map((m) => {
@@ -441,21 +488,120 @@ extendTokenBtn?.addEventListener("click", async () => {
 
 // 모달은 자동으로 열지 않음. 상단 알림/토큰 안내 버튼에서만 연다.
 
-const TASK_CATEGORY_LABELS = {
-  finance: "재무",
-  tax: "세무",
-  ads: "광고",
-  general: "일반",
+const RECURRENCE_BADGES = {
+  none: "하루",
+  monthly: "매달",
+  weekly: "매주",
+  daily: "매일",
 };
 
+const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"];
+
+let taskCategories = [];
+try {
+  const catBoot = document.getElementById("categoriesBootstrap");
+  taskCategories = catBoot ? JSON.parse(catBoot.textContent || "[]") : [];
+  if (!Array.isArray(taskCategories)) taskCategories = [];
+} catch {
+  taskCategories = [];
+}
+
+function categoryBySlug(slug) {
+  const key = (slug || "schedule").toLowerCase();
+  return taskCategories.find((c) => String(c.slug).toLowerCase() === key) || null;
+}
+
 function categoryLabel(category) {
-  const key = (category || "general").toLowerCase();
-  return TASK_CATEGORY_LABELS[key] || category || "일반";
+  const found = categoryBySlug(category);
+  if (found) return found.label;
+  return category || "일정";
 }
 
 function categoryClass(category) {
-  const key = (category || "general").toLowerCase();
-  return TASK_CATEGORY_LABELS[key] ? `cat-${key}` : "cat-general";
+  const found = categoryBySlug(category);
+  const colorKey = (found?.color_key || category || "schedule").toLowerCase();
+  if (found) return `cat-${colorKey}`;
+  // 알 수 없는 slug도 색 클래스 시도 (구 maptotable 등)
+  return `cat-${(category || "schedule").toLowerCase()}`;
+}
+
+function fillCategorySelect(selected) {
+  if (!taskCategory) return;
+  const current = selected || taskCategory.value || "schedule";
+  taskCategory.innerHTML = taskCategories
+    .map(
+      (c) =>
+        `<option value="${escapeHtml(c.slug)}" ${
+          c.slug === current ? "selected" : ""
+        }>${escapeHtml(c.label)}</option>`
+    )
+    .join("");
+  if (![...taskCategory.options].some((o) => o.value === current) && current) {
+    const opt = document.createElement("option");
+    opt.value = current;
+    opt.textContent = categoryLabel(current);
+    opt.selected = true;
+    taskCategory.appendChild(opt);
+  }
+}
+
+function renderCategoryManageList() {
+  const list = document.getElementById("categoryManageList");
+  if (!list) return;
+  list.innerHTML = taskCategories
+    .map((c) => {
+      const locked = c.slug === "schedule";
+      return `<div class="category-manage__row" data-cat-id="${c.id}">
+        <input type="text" maxlength="40" value="${escapeHtml(c.label)}" data-cat-label="${c.id}" aria-label="카테고리 이름" />
+        <button type="button" data-cat-delete="${c.id}" ${locked ? "disabled title=\"일정은 삭제 불가\"" : ""}>×</button>
+      </div>`;
+    })
+    .join("");
+}
+
+async function reloadCategories({ keepSelected } = {}) {
+  const selected = keepSelected || taskCategory?.value || "schedule";
+  const res = await apiFetch("/api/categories");
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) return;
+  taskCategories = data.items || [];
+  fillCategorySelect(selected);
+  renderCategoryManageList();
+}
+
+function recurrenceBadge(ev) {
+  const key = (ev.recurrence || (ev.is_recurring ? "monthly" : "none")).toLowerCase();
+  return RECURRENCE_BADGES[key] || "하루";
+}
+
+function parseWeekdays(task) {
+  if (Array.isArray(task?.recur_weekdays)) {
+    return task.recur_weekdays.map(Number).filter((n) => n >= 0 && n <= 6);
+  }
+  if (typeof task?.recur_weekdays === "string" && task.recur_weekdays.trim()) {
+    return task.recur_weekdays
+      .split(",")
+      .map((p) => Number(p.trim()))
+      .filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
+  }
+  if (task?.recur_weekday != null && task.recur_weekday !== "") {
+    const n = Number(task.recur_weekday);
+    return Number.isInteger(n) && n >= 0 && n <= 6 ? [n] : [];
+  }
+  return [];
+}
+
+function weekdaySummary(task) {
+  const days = parseWeekdays(task);
+  if (!days.length) return "";
+  return days.map((d) => WEEKDAY_LABELS[d]).join("");
+}
+
+function periodSummary(task) {
+  const from = task?.active_from || "";
+  const until = task?.active_until || "";
+  if (!from && !until) return "";
+  return `${from || "시작 없음"} ~ ${until || "종료 없음"}`;
 }
 
 const taskCalendar = document.getElementById("taskCalendar");
@@ -463,21 +609,346 @@ const calGrid = document.getElementById("calGrid");
 const calLabel = document.getElementById("calLabel");
 const calPrev = document.getElementById("calPrev");
 const calNext = document.getElementById("calNext");
-const dayEventsTitle = document.getElementById("dayEventsTitle");
-const dayEventsList = document.getElementById("dayEventsList");
-const monthlyToggle = document.getElementById("monthlyToggle");
+const calPopover = document.getElementById("calPopover");
+const calPopoverTitle = document.getElementById("calPopoverTitle");
+const calPopoverSub = document.getElementById("calPopoverSub");
+const calPopoverList = document.getElementById("calPopoverList");
+const calPopoverClose = document.getElementById("calPopoverClose");
+const calPopoverAdd = document.getElementById("calPopoverAdd");
+const calPopoverAddForm = document.getElementById("calPopoverAddForm");
+const calPopoverAddInput = document.getElementById("calPopoverAddInput");
+const calPopoverAddOptions = document.getElementById("calPopoverAddOptions");
 const oneTimeFields = document.getElementById("oneTimeFields");
 const monthlyFields = document.getElementById("monthlyFields");
+const weeklyFields = document.getElementById("weeklyFields");
 const taskRecurrence = document.getElementById("taskRecurrence");
 const taskDueDate = document.getElementById("taskDueDate");
 const taskRecurDay = document.getElementById("taskRecurDay");
+const taskWeekdayPicks = document.getElementById("taskWeekdayPicks");
+const taskActiveFrom = document.getElementById("taskActiveFrom");
+const taskActiveUntil = document.getElementById("taskActiveUntil");
+
+function selectedWeekdays() {
+  if (!taskWeekdayPicks) return [];
+  return [...taskWeekdayPicks.querySelectorAll("input[type=checkbox]:checked")].map((el) =>
+    Number(el.value)
+  );
+}
+
+function setSelectedWeekdays(days) {
+  if (!taskWeekdayPicks) return;
+  const set = new Set((days || []).map(Number));
+  taskWeekdayPicks.querySelectorAll("input[type=checkbox]").forEach((el) => {
+    el.checked = set.has(Number(el.value));
+  });
+}
+const taskForm = document.getElementById("taskForm");
+const taskEditId = document.getElementById("taskEditId");
+const taskTitle = document.getElementById("taskTitle");
+const taskCategory = document.getElementById("taskCategory");
+const taskSubmitBtn = document.getElementById("taskSubmitBtn");
+const taskCancelEdit = document.getElementById("taskCancelEdit");
+const taskDetailHeading = document.getElementById("taskDetailHeading");
+const categoryManageBtn = document.getElementById("categoryManageBtn");
+const categoryManage = document.getElementById("categoryManage");
+const categoryAddBtn = document.getElementById("categoryAddBtn");
+const categoryNewLabel = document.getElementById("categoryNewLabel");
+const categoryManageList = document.getElementById("categoryManageList");
+
+fillCategorySelect("schedule");
+renderCategoryManageList();
+
+categoryManageBtn?.addEventListener("click", () => {
+  if (!categoryManage) return;
+  categoryManage.hidden = !categoryManage.hidden;
+  if (!categoryManage.hidden) renderCategoryManageList();
+});
+
+categoryAddBtn?.addEventListener("click", async () => {
+  const label = (categoryNewLabel?.value || "").trim();
+  if (!label) {
+    notifyError("카테고리 이름을 입력하세요.");
+    return;
+  }
+  const res = await apiFetch("/api/categories", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    notifyError(data?.error || "카테고리 추가에 실패했습니다.");
+    return;
+  }
+  if (categoryNewLabel) categoryNewLabel.value = "";
+  taskCategories.push(data.item);
+  fillCategorySelect(data.item.slug);
+  renderCategoryManageList();
+});
+
+categoryManageList?.addEventListener("focusout", async (event) => {
+  const input = event.target.closest?.("[data-cat-label]");
+  if (!input) return;
+  const id = input.dataset.catLabel;
+  const next = (input.value || "").trim();
+  const prev = taskCategories.find((c) => String(c.id) === String(id));
+  if (!prev || !next || next === prev.label) {
+    if (prev && !next) input.value = prev.label;
+    return;
+  }
+  const res = await apiFetch(`/api/categories/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ label: next }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    input.value = prev.label;
+    notifyError(data?.error || "이름 수정에 실패했습니다.");
+    return;
+  }
+  const idx = taskCategories.findIndex((c) => String(c.id) === String(id));
+  if (idx >= 0) taskCategories[idx] = data.item;
+  fillCategorySelect(taskCategory?.value);
+  renderCategoryManageList();
+  if (calendarState.data) renderCalendar(calendarState.data);
+});
+
+categoryManageList?.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-cat-delete]");
+  if (!btn || btn.disabled) return;
+  const id = btn.dataset.catDelete;
+  if (!confirm("이 카테고리를 삭제할까요? 해당 할 일은 일반으로 바뀝니다.")) return;
+  const res = await apiFetch(`/api/categories/${id}`, { method: "DELETE" });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    notifyError(data?.error || "삭제에 실패했습니다.");
+    return;
+  }
+  taskCategories = taskCategories.filter((c) => String(c.id) !== String(id));
+  fillCategorySelect("schedule");
+  renderCategoryManageList();
+  await loadCalendar(calendarState.year, calendarState.month);
+});
 
 let calendarState = {
   year: Number(taskCalendar?.dataset.year || new Date().getFullYear()),
   month: Number(taskCalendar?.dataset.month || new Date().getMonth() + 1),
   selectedDate: null,
+  popoverOpen: true,
   data: null,
 };
+
+function localTodayIso() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function eventsForDate(dateStr) {
+  return (calendarState.data?.events || []).filter((e) => e.occurrence_date === dateStr);
+}
+
+function ensureSelectedDate(cells) {
+  const dates = new Set(cells.filter((c) => c.date).map((c) => c.date));
+  if (calendarState.selectedDate && dates.has(calendarState.selectedDate)) return;
+  const today = cells.find((c) => c.is_today && c.date);
+  calendarState.selectedDate = today?.date || cells.find((c) => c.date)?.date || null;
+}
+
+function renderPopoverEvents(dateStr) {
+  const events = eventsForDate(dateStr);
+  if (!events.length) {
+    return '<div class="cal-day-pop__empty">이 날짜 할 일이 없습니다.</div>';
+  }
+  return events
+    .map((ev) => {
+      const badge = recurrenceBadge(ev);
+      const weekText = (ev.recurrence || "") === "weekly" ? weekdaySummary(ev) : "";
+      const periodText = periodSummary(ev);
+      const isTeam = (ev.visibility || "personal") === "team";
+      const metaBits = [
+        categoryLabel(ev.category),
+        badge,
+        weekText ? `요일 ${weekText}` : "",
+        periodText,
+        isTeam ? "팀 공유" : "",
+        isTeam && ev.owner_label ? ev.owner_label : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const checked = ev.completed ? "checked" : "";
+      return `<div class="cal-day-pop__item ${ev.completed ? "is-done" : ""} ${isTeam ? "is-team" : ""}" data-task-id="${ev.id}">
+        <label class="cal-day-pop__check">
+          <input type="checkbox" data-toggle-id="${ev.id}" data-occurrence="${ev.occurrence_date || dateStr}" ${checked} />
+          <span class="cal-day-pop__box" aria-hidden="true"></span>
+        </label>
+        <div class="cal-day-pop__main">
+          <div
+            class="cal-day-pop__item-title"
+            contenteditable="true"
+            spellcheck="false"
+            data-title-id="${ev.id}"
+            data-original="${escapeHtml(ev.title)}"
+            role="textbox"
+            aria-label="할 일 제목"
+          >${escapeHtml(ev.title)}</div>
+          ${metaBits ? `<div class="cal-day-pop__item-meta">${escapeHtml(metaBits)}</div>` : ""}
+        </div>
+        <button type="button" class="cal-day-pop__delete" data-delete-id="${ev.id}" title="삭제" aria-label="삭제">×</button>
+        <button type="button" class="cal-day-pop__more" data-edit-id="${ev.id}" title="상세 수정" aria-label="상세 수정">⋯</button>
+      </div>`;
+    })
+    .join("");
+}
+
+async function saveTaskTitle(id, titleEl) {
+  const next = (titleEl.textContent || "").replace(/\s+/g, " ").trim();
+  const prev = (titleEl.dataset.original || "").trim();
+  if (!next) {
+    titleEl.textContent = prev;
+    return;
+  }
+  if (next === prev) return;
+  const res = await apiFetch(`/api/tasks/${id}/title`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title: next }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    titleEl.textContent = prev;
+    notifyError(data?.error || "제목 저장에 실패했습니다.");
+    return;
+  }
+  titleEl.dataset.original = next;
+  await loadCalendar(calendarState.year, calendarState.month);
+}
+
+function hideCalQuickAdd() {
+  if (!calPopoverAddForm) return;
+  calPopoverAddForm.hidden = true;
+  if (calPopoverAddInput) calPopoverAddInput.value = "";
+}
+
+function showCalQuickAdd() {
+  if (!calPopoverAddForm || !calPopoverAddInput) return;
+  hideTaskDetail();
+  calPopoverAddForm.hidden = false;
+  calPopoverAddInput.value = "";
+  requestAnimationFrame(() => {
+    calPopoverAddInput.focus();
+    placeCalPopoverOnCell(calendarState.selectedDate);
+  });
+}
+
+function isTaskDetailOpen() {
+  return Boolean(taskForm && !taskForm.hidden);
+}
+
+function setTaskDetailOpen(open) {
+  if (!taskForm) return;
+  taskForm.hidden = !open;
+  if (!open && categoryManage) categoryManage.hidden = true;
+  requestAnimationFrame(() => placeCalPopoverOnCell(calendarState.selectedDate));
+}
+
+function hideTaskDetail() {
+  setTaskDetailOpen(false);
+}
+
+function closeCalPopover() {
+  calendarState.popoverOpen = false;
+  hideCalQuickAdd();
+  resetTaskForm();
+  if (!calPopover) return;
+  calPopover.classList.add("is-hidden");
+  calPopover.style.display = "none";
+}
+
+function placeCalPopoverOnCell(dateStr) {
+  if (!calPopover || !calGrid || !taskCalendar) return;
+  const cell = calGrid.querySelector(`.cal-cell[data-date="${dateStr}"]`);
+  if (!cell) return;
+
+  if (calPopover.parentElement !== taskCalendar) {
+    taskCalendar.appendChild(calPopover);
+  }
+
+  const calRect = taskCalendar.getBoundingClientRect();
+  const cellRect = cell.getBoundingClientRect();
+  const gap = 1;
+  // 가로는 ~4칸, 세로는 할 일 수만큼 아래로 늘어남 (내부 스크롤 없음)
+  const maxW = Math.max(calRect.width - 16, cellRect.width);
+  const width = Math.min(cellRect.width * 4 + gap * 3, maxW);
+  let left = cellRect.left - calRect.left;
+  let top = cellRect.top - calRect.top;
+
+  if (left + width > calRect.width) {
+    left = Math.max(0, calRect.width - width);
+  }
+  left = Math.max(0, left);
+  top = Math.max(0, top);
+
+  // Inline styles so cached CSS cannot break positioning again.
+  Object.assign(calPopover.style, {
+    position: "absolute",
+    zIndex: "9999",
+    display: "flex",
+    flexDirection: "column",
+    boxSizing: "border-box",
+    left: `${Math.round(left)}px`,
+    top: `${Math.round(top)}px`,
+    width: `${Math.round(width)}px`,
+    height: "auto",
+    minHeight: `${Math.round(cellRect.height * 2 + gap)}px`,
+    maxHeight: "none",
+    background: "#ffffff",
+    border: "2px solid #1e3a5f",
+    borderRadius: "10px",
+    boxShadow: "0 14px 36px rgba(15, 23, 42, 0.28)",
+    overflow: "visible",
+    margin: "0",
+    padding: "0.7rem 0.75rem",
+  });
+
+  // 화면 아래로 넘치면 위로 살짝 올려 한 화면에 다 보이게
+  const popRect = calPopover.getBoundingClientRect();
+  const pad = 16;
+  if (popRect.bottom > window.innerHeight - pad) {
+    const shift = popRect.bottom - (window.innerHeight - pad);
+    top = Math.max(0, top - shift);
+    calPopover.style.top = `${Math.round(top)}px`;
+  }
+}
+
+function openCalPopover(dateStr) {
+  if (!calPopover || !dateStr) return;
+  const dateChanged = calendarState.selectedDate !== dateStr;
+  calendarState.popoverOpen = true;
+  calendarState.selectedDate = dateStr;
+  if (dateChanged) {
+    hideCalQuickAdd();
+    resetTaskForm();
+  }
+  if (calPopoverTitle) {
+    const day = String(Number(dateStr.slice(-2)));
+    calPopoverTitle.textContent = `${dateStr} (${day}일)`;
+  }
+  if (calPopoverSub) {
+    const n = eventsForDate(dateStr).length;
+    calPopoverSub.textContent = n ? `할 일 ${n}건` : "할 일 없음";
+  }
+  if (calPopoverList) calPopoverList.innerHTML = renderPopoverEvents(dateStr);
+
+  calPopover.classList.remove("is-hidden");
+  calPopover.style.display = "flex";
+  // Place immediately, then once more after layout settles.
+  placeCalPopoverOnCell(dateStr);
+  requestAnimationFrame(() => placeCalPopoverOnCell(dateStr));
+}
 
 function renderCalendar(data) {
   calendarState.data = data;
@@ -485,9 +956,14 @@ function renderCalendar(data) {
   calendarState.month = data.month;
   if (calLabel) calLabel.textContent = data.label;
   if (!calGrid) return;
-  calGrid.innerHTML = data.cells
+
+  const cells = data.cells || [];
+  ensureSelectedDate(cells);
+
+  calGrid.innerHTML = cells
     .map((cell) => {
       if (!cell.date) return '<div class="cal-cell empty"></div>';
+      const selected = calendarState.selectedDate === cell.date ? "is-selected" : "";
       const chips = (cell.events || [])
         .slice(0, 2)
         .map((ev) => {
@@ -496,160 +972,168 @@ function renderCalendar(data) {
             categoryClass(ev.category),
             ev.completed ? "done" : "",
             ev.is_recurring ? "recur" : "",
+            (ev.visibility || "personal") === "team" ? "is-team" : "",
           ]
             .filter(Boolean)
             .join(" ");
-          return `<span class="${cls}">${ev.title}</span>`;
+          return `<span class="${cls}">${escapeHtml(ev.title)}</span>`;
         })
         .join("");
       const more =
         (cell.events || []).length > 2
           ? `<span class="cal-more">+${cell.events.length - 2}</span>`
           : "";
-      const selected = calendarState.selectedDate === cell.date ? "selected" : "";
-      return `<button type="button" class="cal-cell ${cell.is_today ? "today" : ""} ${
+      return `<div class="cal-cell ${cell.is_today ? "today" : ""} ${
         cell.events?.length ? "has-events" : ""
-      } ${selected}" data-date="${cell.date}">
+      } ${selected}" data-date="${cell.date}" role="button" tabindex="0">
         <span class="cal-day">${cell.day}</span>
         ${chips}${more}
-      </button>`;
+      </div>`;
     })
     .join("");
-}
 
-function showDayEvents(dateStr) {
-  calendarState.selectedDate = dateStr;
-  const events =
-    (calendarState.data?.events || []).filter((e) => e.occurrence_date === dateStr) ||
-    [];
-  if (dayEventsTitle) dayEventsTitle.textContent = `${dateStr} 할 일`;
-  if (!dayEventsList) return;
-  if (!events.length) {
-    dayEventsList.innerHTML = '<li class="muted">이 날짜 할 일이 없습니다.</li>';
-    return;
+  if (calendarState.popoverOpen && calendarState.selectedDate) {
+    openCalPopover(calendarState.selectedDate);
+  } else {
+    closeCalPopover();
   }
-  dayEventsList.innerHTML = events
-    .map((ev) => {
-      const badge = ev.is_recurring ? "매달" : "하루";
-      const done = ev.completed
-        ? '<span class="muted">완료됨</span>'
-        : `<button type="button" class="btn-sm" data-complete-id="${ev.id}" data-occurrence="${ev.occurrence_date}">완료</button>`;
-      return `<li class="event-row ${ev.completed ? "is-done" : ""}">
-        <div>
-          <span class="cat-badge ${categoryClass(ev.category)}">${categoryLabel(ev.category)}</span>
-          <strong>${ev.title}</strong>
-          <span class="muted">${badge}</span>
-        </div>
-        <div class="event-actions">
-          ${done}
-          <button type="button" class="ghost btn-sm" data-edit-id="${ev.id}">수정</button>
-          <button type="button" class="ghost btn-sm" data-delete-id="${ev.id}">삭제</button>
-        </div>
-      </li>`;
-    })
-    .join("");
 }
 
-async function loadCalendar(year, month) {
+function selectCalendarDate(dateStr) {
+  if (!dateStr) return;
+  calendarState.selectedDate = dateStr;
+  calendarState.popoverOpen = true;
+  if (calendarState.data) renderCalendar(calendarState.data);
+}
+
+async function loadCalendar(year, month, { preferToday = false } = {}) {
   const res = await apiFetch(`/api/tasks/calendar?year=${year}&month=${month}`);
   const data = await res.json();
+  if (!data || !Array.isArray(data.cells)) {
+    console.error("calendar load failed", data);
+    return;
+  }
+  const prevSelected = calendarState.selectedDate;
+  const dates = new Set((data.cells || []).filter((c) => c.date).map((c) => c.date));
+  const todayIso = localTodayIso();
+  if (preferToday && dates.has(todayIso)) {
+    calendarState.selectedDate = todayIso;
+  } else if (prevSelected && dates.has(prevSelected)) {
+    calendarState.selectedDate = prevSelected;
+  } else if (dates.has(todayIso)) {
+    calendarState.selectedDate = todayIso;
+  } else {
+    const todayCell = (data.cells || []).find((c) => c.is_today && c.date);
+    calendarState.selectedDate =
+      todayCell?.date || dates.values().next().value || null;
+  }
+  calendarState.popoverOpen = Boolean(calendarState.selectedDate);
   renderCalendar(data);
-  if (calendarState.selectedDate) showDayEvents(calendarState.selectedDate);
 }
 
 calPrev?.addEventListener("click", () => {
   const prev = calendarState.data?.prev;
   if (!prev) return;
-  loadCalendar(prev.year, prev.month);
+  calendarState.selectedDate = null;
+  loadCalendar(prev.year, prev.month, { preferToday: true });
 });
 
 calNext?.addEventListener("click", () => {
   const next = calendarState.data?.next;
   if (!next) return;
-  loadCalendar(next.year, next.month);
+  calendarState.selectedDate = null;
+  loadCalendar(next.year, next.month, { preferToday: true });
 });
 
-calGrid?.addEventListener("click", (event) => {
-  const cell = event.target.closest("[data-date]");
-  if (!cell) return;
-  showDayEvents(cell.dataset.date);
-  calGrid.querySelectorAll(".cal-cell.selected").forEach((el) => el.classList.remove("selected"));
-  cell.classList.add("selected");
+calPopoverClose?.addEventListener("click", (event) => {
+  event.preventDefault();
+  closeCalPopover();
+  calGrid?.querySelectorAll(".cal-cell.is-selected").forEach((el) => {
+    el.classList.remove("is-selected");
+  });
 });
 
-const taskForm = document.getElementById("taskForm");
-const taskEditId = document.getElementById("taskEditId");
-const taskTitle = document.getElementById("taskTitle");
-const taskCategory = document.getElementById("taskCategory");
-const taskSubmitBtn = document.getElementById("taskSubmitBtn");
-const taskCancelEdit = document.getElementById("taskCancelEdit");
-
-function setMonthlyMode(monthly) {
-  if (monthlyToggle) monthlyToggle.checked = monthly;
-  if (oneTimeFields) oneTimeFields.hidden = monthly;
-  if (monthlyFields) monthlyFields.hidden = !monthly;
-  if (taskRecurrence) taskRecurrence.value = monthly ? "monthly" : "none";
-}
-
-function resetTaskForm() {
-  if (taskEditId) taskEditId.value = "";
-  if (taskTitle) taskTitle.value = "";
-  if (taskCategory) taskCategory.value = "finance";
-  if (taskDueDate) taskDueDate.value = "";
-  if (taskRecurDay) taskRecurDay.value = "";
-  setMonthlyMode(false);
-  if (taskSubmitBtn) taskSubmitBtn.textContent = "추가";
-  if (taskCancelEdit) taskCancelEdit.hidden = true;
-}
-
-async function fillTaskForm(taskId) {
-  const res = await apiFetch(`/api/tasks/${taskId}`);
-  const data = await res.json();
-  if (!data.ok || !data.item) {
-    alert(data.error || "할 일을 불러오지 못했습니다.");
+calPopoverAdd?.addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  if (isTaskDetailOpen()) {
+    resetTaskForm();
+    placeCalPopoverOnCell(calendarState.selectedDate);
     return;
   }
-  const task = data.item;
-  if (taskEditId) taskEditId.value = String(task.id);
-  if (taskTitle) taskTitle.value = task.title || "";
-  if (taskCategory) taskCategory.value = task.category || "general";
-  const monthly = (task.recurrence || "none") === "monthly";
-  setMonthlyMode(monthly);
-  if (monthly) {
-    if (taskRecurDay) taskRecurDay.value = task.recur_day || "";
-    if (taskDueDate) taskDueDate.value = "";
-  } else {
-    if (taskDueDate) taskDueDate.value = task.due_date || "";
-    if (taskRecurDay) taskRecurDay.value = "";
-  }
-  if (taskSubmitBtn) taskSubmitBtn.textContent = "수정 저장";
-  if (taskCancelEdit) taskCancelEdit.hidden = false;
-  taskTitle?.focus();
-}
-
-dayEventsList?.addEventListener("click", async (event) => {
-  const completeBtn = event.target.closest("[data-complete-id]");
-  if (completeBtn) {
-    const id = completeBtn.dataset.completeId;
-    const occurrence = completeBtn.dataset.occurrence;
-    await apiFetch(`/api/tasks/${id}/done`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ occurrence_date: occurrence }),
-    });
-    await loadCalendar(calendarState.year, calendarState.month);
-    if (calendarState.selectedDate) showDayEvents(calendarState.selectedDate);
+  if (calPopoverAddForm && !calPopoverAddForm.hidden) {
+    hideCalQuickAdd();
+    placeCalPopoverOnCell(calendarState.selectedDate);
     return;
   }
+  showCalQuickAdd();
+});
 
+async function createQuickTask(title) {
+  const dueDate = calendarState.selectedDate;
+  if (!dueDate) {
+    notifyError("날짜를 선택하세요.");
+    return false;
+  }
+  const res = await apiFetch("/api/tasks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title,
+      category: "schedule",
+      due_date: dueDate,
+      recurrence: "none",
+      visibility: "personal",
+    }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false || data?.error) {
+    notifyError(data?.error || "할 일 추가에 실패했습니다.");
+    return false;
+  }
+  return true;
+}
+
+calPopoverAddForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const title = (calPopoverAddInput?.value || "").trim();
+  if (!title) {
+    calPopoverAddInput?.focus();
+    return;
+  }
+  const ok = await createQuickTask(title);
+  if (!ok) return;
+  hideCalQuickAdd();
+  await loadCalendar(calendarState.year, calendarState.month);
+});
+
+calPopoverAddOptions?.addEventListener("click", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const title = (calPopoverAddInput?.value || "").trim();
+  openTaskDetailCreate(title);
+});
+
+calPopoverAddInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    hideCalQuickAdd();
+    placeCalPopoverOnCell(calendarState.selectedDate);
+  }
+});
+
+calPopover?.addEventListener("click", async (event) => {
   const editBtn = event.target.closest("[data-edit-id]");
   if (editBtn) {
+    event.stopPropagation();
     await fillTaskForm(editBtn.dataset.editId);
     return;
   }
 
   const deleteBtn = event.target.closest("[data-delete-id]");
   if (deleteBtn) {
+    event.stopPropagation();
     const id = deleteBtn.dataset.deleteId;
     if (!confirm("이 할 일을 삭제할까요? (반복 일정이면 앞으로 일정도 함께 삭제됩니다)")) {
       return;
@@ -657,38 +1141,237 @@ dayEventsList?.addEventListener("click", async (event) => {
     await apiFetch(`/api/tasks/${id}`, { method: "DELETE" });
     if (taskEditId?.value === String(id)) resetTaskForm();
     await loadCalendar(calendarState.year, calendarState.month);
-    if (calendarState.selectedDate) showDayEvents(calendarState.selectedDate);
   }
 });
 
-monthlyToggle?.addEventListener("change", () => {
-  const monthly = Boolean(monthlyToggle.checked);
-  setMonthlyMode(monthly);
-  if (monthly) {
+calPopover?.addEventListener("change", async (event) => {
+  const toggle = event.target.closest("[data-toggle-id]");
+  if (!toggle) return;
+  event.stopPropagation();
+  const id = toggle.dataset.toggleId;
+  const occurrence = toggle.dataset.occurrence;
+  const done = Boolean(toggle.checked);
+  const row = toggle.closest(".cal-day-pop__item");
+  row?.classList.toggle("is-done", done);
+  const res = await apiFetch(`/api/tasks/${id}/toggle`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ occurrence_date: occurrence, done }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    toggle.checked = !done;
+    row?.classList.toggle("is-done", !done);
+    notifyError(data?.error || "완료 상태 변경에 실패했습니다.");
+    return;
+  }
+  await loadCalendar(calendarState.year, calendarState.month);
+});
+
+calPopover?.addEventListener("keydown", async (event) => {
+  const titleEl = event.target.closest("[data-title-id]");
+  if (!titleEl) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    titleEl.blur();
+    return;
+  }
+  if (event.key === "Escape") {
+    event.preventDefault();
+    titleEl.textContent = titleEl.dataset.original || "";
+    titleEl.blur();
+  }
+});
+
+calPopover?.addEventListener("focusout", async (event) => {
+  const titleEl = event.target.closest?.("[data-title-id]");
+  if (!titleEl) return;
+  // relatedTarget may still be inside same editable when clicking format UI; save on leave
+  if (titleEl.contains(event.relatedTarget)) return;
+  await saveTaskTitle(titleEl.dataset.titleId, titleEl);
+});
+
+calGrid?.addEventListener("click", (event) => {
+  const cell = event.target.closest(".cal-cell[data-date]");
+  if (!cell) return;
+  selectCalendarDate(cell.dataset.date);
+});
+
+calGrid?.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" && event.key !== " ") return;
+  const cell = event.target.closest(".cal-cell[data-date]");
+  if (!cell) return;
+  event.preventDefault();
+  selectCalendarDate(cell.dataset.date);
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (!calendarState.popoverOpen) return;
+  if (event.target.closest("#calPopover")) return;
+  if (event.target.closest("#calGrid .cal-cell[data-date]")) return;
+  closeCalPopover();
+});
+
+window.addEventListener("resize", () => {
+  if (calendarState.popoverOpen && calendarState.selectedDate) {
+    placeCalPopoverOnCell(calendarState.selectedDate);
+  }
+});
+
+window.addEventListener("scroll", () => {
+  if (calendarState.popoverOpen && calendarState.selectedDate) {
+    placeCalPopoverOnCell(calendarState.selectedDate);
+  }
+}, true);
+
+function weekdayIndexFromDate(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const dt = new Date(`${dateStr}T12:00:00`);
+  if (Number.isNaN(dt.getTime())) return null;
+  // JS: 0=Sun..6=Sat → app: 0=Mon..6=Sun
+  return (dt.getDay() + 6) % 7;
+}
+
+function setRecurrenceMode(recurrence) {
+  const mode = (recurrence || "none").toLowerCase();
+  if (taskRecurrence) taskRecurrence.value = mode;
+  if (oneTimeFields) oneTimeFields.hidden = mode !== "none";
+  if (monthlyFields) monthlyFields.hidden = mode !== "monthly";
+  if (weeklyFields) {
+    weeklyFields.hidden = false;
+    weeklyFields.classList.toggle("is-active", mode === "weekly");
+  }
+}
+
+function defaultShareChecked() {
+  const shareEl = document.getElementById("taskShareTeam");
+  const shareRow = document.getElementById("taskShareRow");
+  if (!shareEl || !shareRow || shareRow.hidden) return;
+  shareEl.checked = true;
+}
+
+function resetTaskForm() {
+  if (taskEditId) taskEditId.value = "";
+  if (taskTitle) taskTitle.value = "";
+  fillCategorySelect("schedule");
+  if (taskDueDate) taskDueDate.value = "";
+  if (taskRecurDay) taskRecurDay.value = "";
+  setSelectedWeekdays([]);
+  if (taskActiveFrom) taskActiveFrom.value = "";
+  if (taskActiveUntil) taskActiveUntil.value = "";
+  setRecurrenceMode("none");
+  if (taskSubmitBtn) taskSubmitBtn.textContent = "저장";
+  if (taskDetailHeading) taskDetailHeading.textContent = "할 일 옵션";
+  defaultShareChecked();
+  hideTaskDetail();
+}
+
+function openTaskDetailCreate(title = "") {
+  hideCalQuickAdd();
+  if (taskEditId) taskEditId.value = "";
+  if (taskTitle) taskTitle.value = title || "";
+  fillCategorySelect("schedule");
+  setRecurrenceMode("none");
+  if (taskDueDate) taskDueDate.value = calendarState.selectedDate || "";
+  if (taskRecurDay) taskRecurDay.value = "";
+  setSelectedWeekdays([]);
+  if (taskActiveFrom) taskActiveFrom.value = "";
+  if (taskActiveUntil) taskActiveUntil.value = "";
+  defaultShareChecked();
+  if (taskSubmitBtn) taskSubmitBtn.textContent = "추가";
+  if (taskDetailHeading) taskDetailHeading.textContent = "새 할 일";
+  setTaskDetailOpen(true);
+  taskTitle?.focus();
+}
+
+async function fillTaskForm(taskId) {
+  const res = await apiFetch(`/api/tasks/${taskId}`);
+  const data = await res.json();
+  if (!data.ok || !data.item) {
+    notifyError(data.error || "할 일을 불러오지 못했습니다.");
+    return;
+  }
+  const task = data.item;
+  hideCalQuickAdd();
+  if (taskEditId) taskEditId.value = String(task.id);
+  if (taskTitle) taskTitle.value = task.title || "";
+  fillCategorySelect(task.category || "schedule");
+  const recurrence = (task.recurrence || "none").toLowerCase();
+  setRecurrenceMode(recurrence);
+  if (taskDueDate) taskDueDate.value = recurrence === "none" ? task.due_date || "" : "";
+  if (taskRecurDay) taskRecurDay.value = recurrence === "monthly" ? task.recur_day || "" : "";
+  setSelectedWeekdays(recurrence === "weekly" ? parseWeekdays(task) : []);
+  if (taskActiveFrom) taskActiveFrom.value = task.active_from || "";
+  if (taskActiveUntil) taskActiveUntil.value = task.active_until || "";
+  const shareEl = document.getElementById("taskShareTeam");
+  const shareRow = document.getElementById("taskShareRow");
+  if (shareEl && shareRow && !shareRow.hidden) {
+    shareEl.checked = (task.visibility || "personal") === "team";
+  }
+  if (taskSubmitBtn) taskSubmitBtn.textContent = "수정 저장";
+  if (taskDetailHeading) taskDetailHeading.textContent = "할 일 수정";
+  setTaskDetailOpen(true);
+  taskTitle?.focus();
+}
+
+taskRecurrence?.addEventListener("change", () => {
+  setRecurrenceMode(taskRecurrence.value);
+  if (taskRecurrence.value !== "none" && taskDueDate) taskDueDate.value = "";
+  if (taskRecurrence.value === "none" && taskDueDate && !taskDueDate.value) {
+    taskDueDate.value = calendarState.selectedDate || "";
+  }
+  if (taskRecurrence.value !== "monthly" && taskRecurDay) taskRecurDay.value = "";
+  if (taskRecurrence.value === "weekly" && !selectedWeekdays().length) {
+    const idx = weekdayIndexFromDate(calendarState.selectedDate);
+    if (idx != null) setSelectedWeekdays([idx]);
+  }
+  placeCalPopoverOnCell(calendarState.selectedDate);
+});
+
+taskWeekdayPicks?.addEventListener("change", () => {
+  if (!selectedWeekdays().length) return;
+  if ((taskRecurrence?.value || "none") !== "weekly") {
+    setRecurrenceMode("weekly");
     if (taskDueDate) taskDueDate.value = "";
-  } else if (taskRecurDay) {
-    taskRecurDay.value = "";
+    placeCalPopoverOnCell(calendarState.selectedDate);
   }
 });
 
 taskCancelEdit?.addEventListener("click", () => {
   resetTaskForm();
+  placeCalPopoverOnCell(calendarState.selectedDate);
 });
 
 taskForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const title = taskTitle?.value.trim();
   if (!title) return;
-  const monthly = Boolean(monthlyToggle?.checked);
+  const recurrence = (taskRecurrence?.value || "none").toLowerCase();
+  const weekdays = selectedWeekdays();
+  const shareEl = document.getElementById("taskShareTeam");
+  const shareRow = document.getElementById("taskShareRow");
   const payload = {
     title,
-    category: taskCategory?.value || "general",
-    recurrence: monthly ? "monthly" : "none",
-    due_date: monthly ? null : taskDueDate?.value || null,
-    recur_day: monthly ? Number(taskRecurDay?.value || 0) || null : null,
+    category: taskCategory?.value || "schedule",
+    recurrence,
+    due_date:
+      recurrence === "none"
+        ? taskDueDate?.value || calendarState.selectedDate || null
+        : null,
+    recur_day: recurrence === "monthly" ? Number(taskRecurDay?.value || 0) || null : null,
+    recur_weekday: recurrence === "weekly" && weekdays.length ? weekdays[0] : null,
+    recur_weekdays: recurrence === "weekly" ? weekdays : null,
+    active_from: taskActiveFrom?.value || null,
+    active_until: taskActiveUntil?.value || null,
+    visibility:
+      shareEl && shareRow && !shareRow.hidden && shareEl.checked ? "team" : "personal",
   };
-  if (monthly && !payload.recur_day) {
-    alert("매달 반복이면 날짜(1-31)를 입력하세요.");
+  if (recurrence === "monthly" && !payload.recur_day) {
+    notifyError("매달 반복이면 날짜(1-31)를 입력하세요.");
+    return;
+  }
+  if (recurrence === "weekly" && !weekdays.length) {
+    notifyError("매주 반복이면 요일을 하나 이상 선택하세요.");
     return;
   }
 
@@ -700,16 +1383,17 @@ taskForm?.addEventListener("submit", async (event) => {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) {
-    alert(data.error || "저장에 실패했습니다.");
+    notifyError(data.error || "저장에 실패했습니다.");
     return;
   }
   resetTaskForm();
   await loadCalendar(calendarState.year, calendarState.month);
-  if (calendarState.selectedDate) showDayEvents(calendarState.selectedDate);
 });
 
+if (taskForm) hideTaskDetail();
+
 if (taskCalendar) {
-  loadCalendar(calendarState.year, calendarState.month);
+  loadCalendar(calendarState.year, calendarState.month, { preferToday: true });
 }
 
 function classifyAdsError(note) {
@@ -1007,5 +1691,331 @@ document.getElementById("activeAdsRefresh")?.addEventListener("click", async () 
       btn.disabled = false;
       btn.textContent = "새로고침";
     }
+  }
+});
+/* ---- Sticky notes (side rail / narrow drawer) ---- */
+const STICKY_COLORS = ["yellow", "pink", "blue"];
+const stickyRailList = document.getElementById("stickyRailList");
+const stickyDrawerList = document.getElementById("stickyDrawerList");
+const stickyDrawer = document.getElementById("stickyDrawer");
+const stickyFab = document.getElementById("stickyFab");
+const stickyDrawerClose = document.getElementById("stickyDrawerClose");
+const stickyAddRail = document.getElementById("stickyAddRail");
+const stickyAddDrawer = document.getElementById("stickyAddDrawer");
+
+let stickyNotes = [];
+try {
+  const boot = document.getElementById("stickiesBootstrap");
+  stickyNotes = boot ? JSON.parse(boot.textContent || "[]") : [];
+  if (!Array.isArray(stickyNotes)) stickyNotes = [];
+} catch {
+  stickyNotes = [];
+}
+
+function stickyNoteHtml(note) {
+  const color = STICKY_COLORS.includes(note.color) ? note.color : "yellow";
+  const body = escapeHtml(note.body || "");
+  return `<article class="sticky-note is-${color}" data-sticky-id="${note.id}">
+    <div class="sticky-note__body" contenteditable="true" spellcheck="false" data-sticky-body="${note.id}" data-original="${body}" data-placeholder="여기에 메모를 입력하세요" role="textbox">${body}</div>
+    <div class="sticky-note__bar">
+      <button type="button" data-sticky-color="${note.id}" title="색 변경">색</button>
+      <button type="button" data-sticky-delete="${note.id}" title="삭제">×</button>
+    </div>
+  </article>`;
+}
+
+function renderStickyLists() {
+  const html = stickyNotes.map(stickyNoteHtml).join("");
+  if (stickyRailList) stickyRailList.innerHTML = html;
+  if (stickyDrawerList) stickyDrawerList.innerHTML = html;
+}
+
+async function createStickyNote(color = "yellow") {
+  const res = await apiFetch("/api/stickies", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body: "", color }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    notifyError(data?.error || "메모 추가에 실패했습니다.");
+    return;
+  }
+  stickyNotes.push(data.item);
+  renderStickyLists();
+  const el = document.querySelector(`[data-sticky-body="${data.item.id}"]`);
+  if (el) el.focus();
+}
+
+async function saveStickyBody(id, bodyEl) {
+  const next = (bodyEl.textContent || "").replace(/\s+/g, " ").trim();
+  const prev = (bodyEl.dataset.original || "").trim();
+  if (next === prev) return;
+  // contenteditable이 빈 줄만 남기면 placeholder가 안 보이므로 정리
+  if (!next) bodyEl.textContent = "";
+  const res = await apiFetch(`/api/stickies/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body: next }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    bodyEl.textContent = prev;
+    notifyError(data?.error || "메모 저장에 실패했습니다.");
+    return;
+  }
+  bodyEl.dataset.original = next;
+  const idx = stickyNotes.findIndex((n) => String(n.id) === String(id));
+  if (idx >= 0) stickyNotes[idx] = data.item;
+}
+
+async function cycleStickyColor(id) {
+  const note = stickyNotes.find((n) => String(n.id) === String(id));
+  if (!note) return;
+  const cur = STICKY_COLORS.indexOf(note.color);
+  const next = STICKY_COLORS[(cur + 1) % STICKY_COLORS.length];
+  const res = await apiFetch(`/api/stickies/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ color: next }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    notifyError(data?.error || "색 변경에 실패했습니다.");
+    return;
+  }
+  const idx = stickyNotes.findIndex((n) => String(n.id) === String(id));
+  if (idx >= 0) stickyNotes[idx] = data.item;
+  renderStickyLists();
+}
+
+async function deleteStickyNote(id) {
+  if (!confirm("이 메모를 삭제할까요?")) return;
+  const res = await apiFetch(`/api/stickies/${id}`, { method: "DELETE" });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    notifyError(data?.error || "삭제에 실패했습니다.");
+    return;
+  }
+  stickyNotes = stickyNotes.filter((n) => String(n.id) !== String(id));
+  renderStickyLists();
+}
+
+function bindStickyRoot(root) {
+  if (!root || root.dataset.stickyBound === "1") return;
+  root.dataset.stickyBound = "1";
+  root.addEventListener("click", async (event) => {
+    const del = event.target.closest("[data-sticky-delete]");
+    if (del) {
+      event.preventDefault();
+      await deleteStickyNote(del.dataset.stickyDelete);
+      return;
+    }
+    const colorBtn = event.target.closest("[data-sticky-color]");
+    if (colorBtn) {
+      event.preventDefault();
+      await cycleStickyColor(colorBtn.dataset.stickyColor);
+    }
+  });
+  root.addEventListener("keydown", (event) => {
+    const bodyEl = event.target.closest("[data-sticky-body]");
+    if (!bodyEl) return;
+    if (event.key === "Escape") {
+      bodyEl.textContent = bodyEl.dataset.original || "";
+      bodyEl.blur();
+    }
+  });
+  root.addEventListener("focusout", async (event) => {
+    const bodyEl = event.target.closest?.("[data-sticky-body]");
+    if (!bodyEl) return;
+    if (bodyEl.contains(event.relatedTarget)) return;
+    await saveStickyBody(bodyEl.dataset.stickyBody, bodyEl);
+  });
+}
+
+bindStickyRoot(stickyRailList);
+bindStickyRoot(stickyDrawerList);
+stickyAddRail?.addEventListener("click", () => createStickyNote());
+stickyAddDrawer?.addEventListener("click", () => createStickyNote());
+stickyFab?.addEventListener("click", () => {
+  if (!stickyDrawer) return;
+  const open = stickyDrawer.classList.contains("is-hidden");
+  stickyDrawer.classList.toggle("is-hidden", !open);
+  stickyFab.setAttribute("aria-expanded", open ? "true" : "false");
+});
+stickyDrawerClose?.addEventListener("click", () => {
+  stickyDrawer?.classList.add("is-hidden");
+  stickyFab?.setAttribute("aria-expanded", "false");
+});
+renderStickyLists();
+
+/* ---- Team sharing ---- */
+let teamState = { has_team: false, active: null, members: [] };
+try {
+  const boot = document.getElementById("teamBootstrap");
+  const parsed = boot ? JSON.parse(boot.textContent || "{}") : {};
+  teamState = {
+    has_team: Boolean(parsed.has_team),
+    active: parsed.active || null,
+    members: parsed.members || [],
+    teams: parsed.teams || [],
+  };
+} catch {
+  teamState = { has_team: false, active: null, members: [], teams: [] };
+}
+
+const teamStatus = document.getElementById("teamStatus");
+const teamCreateBtn = document.getElementById("teamCreateBtn");
+const teamJoinBtn = document.getElementById("teamJoinBtn");
+const teamLeaveBtn = document.getElementById("teamLeaveBtn");
+const taskShareRow = document.getElementById("taskShareRow");
+const taskShareTeam = document.getElementById("taskShareTeam");
+
+function applyTeamState(data) {
+  teamState = {
+    has_team: Boolean(data?.has_team),
+    active: data?.active || null,
+    members: data?.members || [],
+    teams: data?.teams || [],
+  };
+  const has = teamState.has_team && teamState.active;
+  if (teamStatus) {
+    if (has) {
+      const n = teamState.members.length || teamState.active.member_count || 1;
+      teamStatus.innerHTML = `<strong>${escapeHtml(teamState.active.name)}</strong><br />코드 <code id="teamInviteCode">${escapeHtml(teamState.active.invite_code)}</code> · ${n}명<div class="rail-hint">할 일·광고 연동 공유 · 메모·채팅·지출은 개인</div>`;
+    } else {
+      teamStatus.innerHTML = `팀 없음<br /><span class="rail-hint">만들거나 코드로 참가하면 할 일·광고를 같이 봅니다</span>`;
+    }
+  }
+  if (teamLeaveBtn) teamLeaveBtn.hidden = !has;
+  if (taskShareRow) {
+    taskShareRow.hidden = !has;
+    if (taskShareTeam && has) taskShareTeam.checked = true;
+    if (taskShareTeam && !has) taskShareTeam.checked = false;
+  }
+  const bar = document.getElementById("teamBar");
+  if (bar) bar.dataset.hasTeam = has ? "1" : "0";
+}
+
+const teamModal = document.getElementById("teamModal");
+const teamModalTitle = document.getElementById("teamModalTitle");
+const teamModalCreatePane = document.getElementById("teamModalCreatePane");
+const teamModalJoinPane = document.getElementById("teamModalJoinPane");
+const teamModalStatus = document.getElementById("teamModalStatus");
+const teamModalName = document.getElementById("teamModalName");
+const teamModalCode = document.getElementById("teamModalCode");
+
+function openTeamModal(mode) {
+  if (!teamModal) return;
+  teamModal.hidden = false;
+  if (teamModalStatus) {
+    teamModalStatus.hidden = true;
+    teamModalStatus.textContent = "";
+  }
+  const create = mode === "create";
+  if (teamModalTitle) teamModalTitle.textContent = create ? "팀 만들기" : "코드로 참가";
+  if (teamModalCreatePane) teamModalCreatePane.hidden = !create;
+  if (teamModalJoinPane) teamModalJoinPane.hidden = create;
+  if (create) teamModalName?.focus();
+  else teamModalCode?.focus();
+}
+
+function closeTeamModal() {
+  if (teamModal) teamModal.hidden = true;
+}
+
+function showTeamModalStatus(text, isError) {
+  if (!teamModalStatus) return;
+  teamModalStatus.hidden = false;
+  teamModalStatus.textContent = text;
+  teamModalStatus.classList.toggle("hint-error", Boolean(isError));
+}
+
+teamCreateBtn?.addEventListener("click", () => openTeamModal("create"));
+teamJoinBtn?.addEventListener("click", () => openTeamModal("join"));
+document.getElementById("teamModalClose")?.addEventListener("click", closeTeamModal);
+teamModal?.addEventListener("click", (ev) => {
+  if (ev.target === teamModal) closeTeamModal();
+});
+
+document.getElementById("teamModalCreateSubmit")?.addEventListener("click", async () => {
+  const name = (teamModalName?.value || "").trim() || "우리 팀";
+  const res = await apiFetch("/api/team", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    showTeamModalStatus(data?.error || "팀 만들기에 실패했습니다.", true);
+    return;
+  }
+  applyTeamState(data);
+  const code = data.active?.invite_code || data.team?.invite_code || "";
+  showTeamModalStatus(`팀이 만들어졌습니다. 초대 코드: ${code}`, false);
+  await loadCalendar(calendarState.year, calendarState.month);
+});
+
+document.getElementById("teamModalJoinSubmit")?.addEventListener("click", async () => {
+  const code = (teamModalCode?.value || "").trim();
+  if (!code) {
+    showTeamModalStatus("초대 코드를 입력하세요.", true);
+    return;
+  }
+  const res = await apiFetch("/api/team/join", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ invite_code: code }),
+  });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    showTeamModalStatus(data?.error || "팀 참가에 실패했습니다.", true);
+    return;
+  }
+  applyTeamState(data);
+  closeTeamModal();
+  location.reload();
+});
+
+teamLeaveBtn?.addEventListener("click", async () => {
+  const ok = window.confirm("현재 팀에서 나갈까요? 내가 공유한 할 일은 개인으로 바뀝니다.");
+  if (!ok) return;
+  const res = await apiFetch("/api/team/leave", { method: "POST" });
+  const data = await res.json().catch(() => null);
+  if (!res.ok || data?.ok === false) {
+    showTeamModalStatus(data?.error || "팀 나가기에 실패했습니다.", true);
+    openTeamModal("join");
+    return;
+  }
+  applyTeamState(data);
+  location.reload();
+});
+
+applyTeamState(teamState);
+
+document.getElementById("onboardDismiss")?.addEventListener("click", async () => {
+  try {
+    await apiFetch("/api/onboarding/dismiss", { method: "POST" });
+  } catch (_) {
+    /* ignore */
+  }
+  document.getElementById("onboardCard")?.remove();
+});
+
+document.getElementById("resendVerifyBtn")?.addEventListener("click", async () => {
+  const btn = document.getElementById("resendVerifyBtn");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiFetch("/api/verify-email/resend", { method: "POST" });
+    const data = await res.json().catch(() => null);
+    if (data?.already) {
+      document.getElementById("verifyBanner")?.remove();
+      return;
+    }
+    if (btn) btn.textContent = data?.ok ? "보냈습니다" : "다시 시도";
+  } catch (_) {
+    if (btn) btn.textContent = "다시 시도";
+  } finally {
+    if (btn) btn.disabled = false;
   }
 });

@@ -41,25 +41,36 @@ def _enrich(row: dict[str, Any] | None) -> dict[str, Any] | None:
     return item
 
 
-def list_connections(user_id: int, platform: str | None = None) -> list[dict[str, Any]]:
+def list_connections(
+    user_id: int,
+    platform: str | None = None,
+    *,
+    include_team: bool = False,
+) -> list[dict[str, Any]]:
+    user_ids = [int(user_id)]
+    if include_team:
+        from app.services.teams import team_member_ids
+
+        user_ids = team_member_ids(user_id=user_id)
+    placeholders = ",".join("?" for _ in user_ids)
     with get_conn() as conn:
         if platform:
             rows = conn.execute(
-                """
+                f"""
                 SELECT * FROM ad_connections
-                WHERE user_id = ? AND platform = ?
+                WHERE user_id IN ({placeholders}) AND platform = ?
                 ORDER BY id ASC
                 """,
-                (user_id, platform),
+                (*user_ids, platform),
             ).fetchall()
         else:
             rows = conn.execute(
-                """
+                f"""
                 SELECT * FROM ad_connections
-                WHERE user_id = ?
+                WHERE user_id IN ({placeholders})
                 ORDER BY platform, id ASC
                 """,
-                (user_id,),
+                (*user_ids,),
             ).fetchall()
     return [_enrich(dict(r)) for r in rows if r]  # type: ignore[misc]
 
@@ -215,7 +226,8 @@ def save_oauth_state(
     user_id: int, platform: str, payload: dict[str, Any] | None = None
 ) -> str:
     state = secrets.token_urlsafe(24)
-    expires = (datetime.utcnow() + timedelta(minutes=20)).isoformat(timespec="seconds")
+    # Google/Meta 동의 화면에서 계정·권한 선택이 길어질 수 있어 여유 있게 둠
+    expires = (datetime.utcnow() + timedelta(minutes=60)).isoformat(timespec="seconds")
     with get_conn() as conn:
         conn.execute(
             """
@@ -252,6 +264,38 @@ def consume_oauth_state(state: str, platform: str) -> tuple[int, dict[str, Any]]
         return int(row["user_id"]), _parse_json(row["payload"] if "payload" in row.keys() else "{}")
 
 
+def recent_platform_connection(
+    platform: str,
+    *,
+    within_minutes: int = 10,
+    user_id: int | None = None,
+) -> dict[str, Any] | None:
+    """OAuth 콜백 중복 호출 시, 방금 저장된 연결이 있는지 확인."""
+    cutoff = (datetime.utcnow() - timedelta(minutes=within_minutes)).isoformat(
+        timespec="seconds"
+    )
+    with get_conn() as conn:
+        if user_id is not None:
+            row = conn.execute(
+                """
+                SELECT * FROM ad_connections
+                WHERE platform = ? AND user_id = ? AND updated_at >= ?
+                ORDER BY updated_at DESC LIMIT 1
+                """,
+                (platform, user_id, cutoff),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                """
+                SELECT * FROM ad_connections
+                WHERE platform = ? AND updated_at >= ?
+                ORDER BY updated_at DESC LIMIT 1
+                """,
+                (platform, cutoff),
+            ).fetchone()
+    return dict(row) if row else None
+
+
 def settings_from_connection(conn: dict[str, Any], base: Settings | None = None) -> Settings:
     """한 OAuth 연결 → Settings 오버레이."""
     settings = base or get_settings()
@@ -282,7 +326,7 @@ def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[S
         return [base]
     connected = [
         c
-        for c in list_connections(user_id, platform)
+        for c in list_connections(user_id, platform, include_team=True)
         if c
         and c.get("status") == "connected"
         and (
@@ -300,14 +344,16 @@ def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[S
 
 
 def settings_for_user(user_id: int | None) -> Settings:
-    """대시보드 등 단일 Settings가 필요할 때 — 연결 계정 ID를 합치고 토큰은 첫 연결."""
+    """대시보드 등 단일 Settings가 필요할 때 — 연결 계정 ID를 합치고 토큰은 첫 연결.
+    활성 팀이 있으면 팀원 광고 연동도 합친다.
+    """
     settings = get_settings()
     if not user_id:
         return settings
     updates: dict[str, Any] = {}
     meta_conns = [
         c
-        for c in list_connections(user_id, "meta")
+        for c in list_connections(user_id, "meta", include_team=True)
         if c and c.get("status") == "connected" and c.get("access_token")
     ]
     if meta_conns:
@@ -329,7 +375,7 @@ def settings_for_user(user_id: int | None) -> Settings:
 
     google_conns = [
         c
-        for c in list_connections(user_id, "google_ads")
+        for c in list_connections(user_id, "google_ads", include_team=True)
         if c and c.get("status") == "connected" and c.get("refresh_token")
     ]
     if google_conns:

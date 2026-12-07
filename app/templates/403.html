@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>접근 불가 · {{ app_name }}</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261206sec1" />
+</head>
+<body>
+  <main class="auth-wrap">
+    <article class="panel auth-card" style="text-align:center">
+      <p class="eyebrow">403</p>
+      <h1>접근할 수 없습니다</h1>
+      <p class="muted">{{ message or "이 페이지에 대한 권한이 없거나, 지금은 이용할 수 없습니다." }}</p>
+      <div class="form-actions" style="justify-content:center;margin-top:1.2rem">
+        <a class="btn-link-primary" href="/login">로그인</a>
+        <a class="ghost btn-sm" href="/" style="text-decoration:none;display:inline-flex;align-items:center">홈</a>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

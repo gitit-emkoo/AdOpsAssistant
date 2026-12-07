@@ -1,0 +1,19 @@
+{# Shared flash / alert modal. Pages should load /static/notify.js #}
+<div class="modal-backdrop notify-modal" id="notifyModal" hidden>
+  <div class="modal notify-modal__panel" role="dialog" aria-modal="true" aria-labelledby="notifyModalTitle">
+    <div class="modal-head">
+      <div class="notify-modal__title-wrap">
+        <span class="notify-modal__dot" id="notifyModalDot" aria-hidden="true"></span>
+        <h2 id="notifyModalTitle">알림</h2>
+      </div>
+      <button type="button" class="ghost" id="notifyModalClose" aria-label="닫기">닫기</button>
+    </div>
+    <div class="modal-body notify-modal__body">
+      <p class="notify-modal__message" id="notifyModalMessage"></p>
+      <div class="notify-modal__actions" id="notifyModalActions" hidden></div>
+    </div>
+    <div class="modal-actions notify-modal__footer">
+      <button type="button" id="notifyModalOk">확인</button>
+    </div>
+  </div>
+</div>

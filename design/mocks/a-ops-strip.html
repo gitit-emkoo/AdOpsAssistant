@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>모형 A — Ops Strip</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --ink: #0b1f33;
+      --muted: #5b6b7c;
+      --line: #d9e0e8;
+      --panel: #fff;
+      --navy: #0b1f33;
+      --accent: #1f6feb;
+      --ok: #0f8a64;
+      --warn: #b86e00;
+      --font: Pretendard, "IBM Plex Sans KR", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--bg); color: var(--ink); font-size: 14px; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+      padding: 0.75rem 1.25rem; background: #fff; border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 750; letter-spacing: -0.02em; }
+    .nav { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--line); background: #fff; border-radius: 6px;
+      padding: 0.28rem 0.55rem; font-size: 0.72rem; color: var(--muted);
+    }
+    .dot { width: 0.4rem; height: 0.4rem; border-radius: 50%; display: inline-block; margin-right: 0.3rem; }
+    .dot.ok { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+
+    .team-strip {
+      margin: 0.85rem 1.25rem 0;
+      background: var(--navy); color: #e8eef5; border-radius: 10px;
+      padding: 0.7rem 0.9rem; display: flex; flex-wrap: wrap; gap: 0.6rem; justify-content: space-between; align-items: center;
+    }
+    .team-strip strong { color: #fff; }
+    .team-strip code { background: rgba(255,255,255,0.1); padding: 0.1rem 0.4rem; border-radius: 4px; }
+    .team-strip .actions { display: flex; gap: 0.35rem; }
+    .team-strip button {
+      border: 1px solid rgba(255,255,255,0.25); background: transparent; color: #fff;
+      border-radius: 6px; padding: 0.3rem 0.55rem; font-size: 0.75rem; cursor: pointer;
+    }
+
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0.9rem 1.25rem 3rem; }
+    .summary {
+      display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: baseline;
+      padding: 0.85rem 0 0.35rem; border-bottom: 1px solid var(--line); margin-bottom: 0.85rem;
+    }
+    .summary .big { font-size: 1.55rem; font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+    .summary .meta { color: var(--muted); font-size: 0.82rem; }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0.85rem;
+      margin-bottom: 0.85rem;
+    }
+    .panel h2 { margin: 0 0 0.55rem; font-size: 0.88rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 0.45rem 0.35rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.72rem; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .grid2 { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0.85rem; }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cell { min-height: 64px; background: #f8fafc; border: 1px solid var(--line); padding: 0.3rem; font-size: 0.7rem; }
+    .pill { display: block; background: #e8f0fe; color: #1a56db; border-radius: 3px; padding: 0.1rem 0.25rem; margin-top: 0.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat { min-height: 160px; color: var(--muted); font-size: 0.82rem; }
+    .note { margin-top: 1rem; font-size: 0.78rem; color: var(--muted); }
+    .back { display: inline-block; margin: 0.75rem 1.25rem; color: var(--accent); text-decoration: none; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <a class="back" href="./index.html">← 모형 목록</a>
+  <header class="top">
+    <div class="brand">AdOps Assistant</div>
+    <div class="nav">
+      <span class="chip"><span class="dot ok"></span>Google</span>
+      <span class="chip"><span class="dot warn"></span>Meta 6d</span>
+      <span class="chip">리포트</span>
+      <span class="chip">로그아웃</span>
+    </div>
+  </header>
+
+  <div class="team-strip">
+    <div>팀 <strong>KWCC 마케팅</strong> · 코드 <code>4A93UX4T</code> · 3명 · 광고 연동·할 일 공유 중 (메모 개인)</div>
+    <div class="actions">
+      <button type="button">코드 복사</button>
+      <button type="button">참가</button>
+      <button type="button">광고 연동</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="summary">
+      <div class="big">204,789</div>
+      <div class="meta">최근 3일 지출 · 클릭 980 · 설치 286 · 평균 CPI 716</div>
+      <div class="meta" style="margin-left:auto">기준 12/01–12/03 · 팀 합산</div>
+    </div>
+
+    <section class="panel">
+      <h2>진행 중 광고 (팀 공유)</h2>
+      <table>
+        <thead><tr><th>채널</th><th>캠페인</th><th class="num">지출</th><th class="num">설치</th><th class="num">CPI</th></tr></thead>
+        <tbody>
+          <tr><td>Google</td><td>바다야 UA</td><td class="num">92,100</td><td class="num">140</td><td class="num">658</td></tr>
+          <tr><td>Meta</td><td>배달의경제 ASC</td><td class="num">71,400</td><td class="num">88</td><td class="num">811</td></tr>
+          <tr><td>Google</td><td>맵투히어 Search</td><td class="num">41,289</td><td class="num">58</td><td class="num">712</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="grid2">
+      <section class="panel">
+        <h2>질의</h2>
+        <div class="chat">예: “이번주 CPI 이상치”, “내일 카드뉴스 할 일 추가”</div>
+      </section>
+      <section class="panel">
+        <h2>할 일 달력</h2>
+        <div class="cal">
+          <div class="cell">1<div class="pill">월세</div></div>
+          <div class="cell">2</div>
+          <div class="cell">3<div class="pill">벤 포스트</div></div>
+          <div class="cell">4<div class="pill">팀 · 영상</div></div>
+          <div class="cell">5</div>
+          <div class="cell">6</div>
+          <div class="cell">7</div>
+        </div>
+      </section>
+    </div>
+    <p class="note">모형 A: Stripe식 “한 줄 숫자 요약 + 표 우선”. KPI 카드 4개 없음. 팀/연동이 맨 위 네이비 스트립.</p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,99 @@
+{# Shared Model C left rail. Expects: app_name, user, csrf_token, rail_active ('home'|'reports'|'connections'|'ads_library')
+   Optional: team, demo_mode, llm_ready, email_ready, google_ready, meta_ready, meta_status, integrations, show_memo #}
+<aside class="app-rail" aria-label="탐색">
+  <div class="app-rail__brand">
+    <div class="brand-title">{{ app_name }}</div>
+    {% if user %}<div class="brand-sub">{{ user.email }}</div>{% endif %}
+    <div class="app-rail__nav">
+      <a href="/" class="{% if rail_active == 'home' %}is-active{% endif %}">대시보드</a>
+      <a href="/reports" class="{% if rail_active == 'reports' %}is-active{% endif %}">리포트</a>
+      <a href="/ads-library" class="{% if rail_active == 'ads_library' %}is-active{% endif %}">광고 라이브러리</a>
+      <a href="/connections" class="{% if rail_active == 'connections' %}is-active{% endif %}">광고 연동</a>
+      <form method="post" action="/logout">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <button type="submit">로그아웃</button>
+      </form>
+    </div>
+  </div>
+
+  <section class="rail-block">
+    <h3>팀</h3>
+    <div class="rail-box team-bar" id="teamBar" data-has-team="{{ '1' if team and team.has_team else '0' }}">
+      <div class="team-bar__status" id="teamStatus">
+        {% if team and team.active %}
+          <strong>{{ team.active.name }}</strong><br />
+          코드 <code id="teamInviteCode">{{ team.active.invite_code }}</code>
+          · {{ team.members|length }}명
+          <div class="rail-hint">할 일·광고 연동 공유 · 메모·채팅·지출은 개인</div>
+        {% else %}
+          팀 없음<br />
+          <span class="rail-hint">만들거나 코드로 참가하면 할 일·광고를 같이 봅니다</span>
+        {% endif %}
+      </div>
+      {% if rail_active == 'home' %}
+      <div class="team-bar__actions">
+        <button type="button" class="rail-btn" id="teamCreateBtn">팀 만들기</button>
+        <button type="button" class="rail-btn" id="teamJoinBtn">코드 참가</button>
+        <button type="button" class="rail-btn" id="teamLeaveBtn" {% if not team or not team.has_team %}hidden{% endif %}>나가기</button>
+      </div>
+      {% else %}
+      <a class="rail-btn" href="/">대시보드에서 팀 관리</a>
+      {% endif %}
+    </div>
+    {% if rail_active == 'home' %}
+    <script type="application/json" id="teamBootstrap">{{ team | default({}) | tojson }}</script>
+    {% endif %}
+  </section>
+
+  <section class="rail-block">
+    <h3>연동</h3>
+    <div class="rail-box">
+      {% if demo_mode is defined %}
+      <div class="status-row">
+        <span>모드</span>
+        <span class="{% if demo_mode %}warn{% else %}ok{% endif %}">{% if demo_mode %}데모{% else %}실연동{% endif %}</span>
+      </div>
+      {% endif %}
+      {% if llm_ready is defined %}
+      <div class="status-row">
+        <span>Gemini</span>
+        <span class="{% if llm_ready %}ok{% else %}bad{% endif %}">{% if llm_ready %}연결{% else %}미연결{% endif %}</span>
+      </div>
+      {% endif %}
+      {% if email_ready is defined %}
+      <div class="status-row">
+        <span>Email</span>
+        <span class="{% if email_ready %}ok{% else %}bad{% endif %}">{% if email_ready %}연결{% else %}미연결{% endif %}</span>
+      </div>
+      {% endif %}
+      {% if google_ready is defined %}
+      <div class="status-row" {% if integrations is defined %}title="{{ integrations.google_ads.title }}"{% endif %}>
+        <span>Google Ads</span>
+        <span class="{% if google_ready %}ok{% else %}bad{% endif %}">{% if google_ready %}연결{% else %}확인{% endif %}</span>
+      </div>
+      {% endif %}
+      {% if meta_ready is defined and meta_status is defined %}
+      <div class="status-row" title="{{ meta_status.title }} — {{ meta_status.message }}">
+        <span>Meta{% if meta_status.days_left is not none and meta_status.days_left <= 7 %} {{ meta_status.days_left }}d{% endif %}</span>
+        <span class="{% if not meta_ready or meta_status.level == 'danger' %}bad{% elif meta_status.level == 'warn' or meta_status.status == 'expiring_soon' %}warn{% else %}ok{% endif %}">
+          {% if not meta_ready or meta_status.level == 'danger' %}문제{% elif meta_status.level == 'warn' or meta_status.status == 'expiring_soon' %}주의{% else %}연결{% endif %}
+        </span>
+      </div>
+      {% endif %}
+      <a class="rail-btn" href="/connections">광고 연동 관리</a>
+      {% if rail_active == 'home' %}
+      <button type="button" class="rail-btn" id="openTokenGuide">토큰 안내</button>
+      {% endif %}
+    </div>
+  </section>
+
+  {% if show_memo | default(false) %}
+  <section class="rail-block rail-memo" id="stickyRail" aria-label="포스트잇 메모">
+    <div class="sticky-rail__head">
+      <h3>메모 · 개인</h3>
+      <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
+    </div>
+    <div class="sticky-rail__list" id="stickyRailList"></div>
+  </section>
+  {% endif %}
+</aside>

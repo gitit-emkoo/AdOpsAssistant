@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>광고 라이브러리 · {{ app_name }}</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207ads1" />
+</head>
+<body>
+  <div class="shell">
+    {% set rail_active = 'ads_library' %}
+    {% set show_memo = false %}
+    {% include "_rail.html" %}
+
+    <div class="app-main">
+      <div class="page-head">
+        <div>
+          <h1>Meta 광고 라이브러리</h1>
+          <p class="muted">키워드로 Meta Ads Library를 엽니다. 새 탭에서 상업·정치·이슈 등 필터를 자유롭게 바꿀 수 있습니다.</p>
+        </div>
+      </div>
+
+      <main class="layout layout--report">
+        <article class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>검색</h2>
+              <p class="muted">입력한 조건으로 Meta 공식 광고 라이브러리를 새 탭에서 엽니다.</p>
+            </div>
+          </div>
+
+          <form class="mini-form ads-lib-form" id="adsLibraryForm">
+            <label class="muted" for="adsLibQuery">검색어</label>
+            <input
+              id="adsLibQuery"
+              name="q"
+              type="search"
+              placeholder="예: 배달의민족, 토스, 다이어트"
+              required
+              autocomplete="off"
+            />
+
+            <div class="ads-lib-row">
+              <div>
+                <label class="muted" for="adsLibCountry">국가</label>
+                <select id="adsLibCountry" name="country">
+                  <option value="KR" selected>한국 (KR)</option>
+                  <option value="US">미국 (US)</option>
+                  <option value="JP">일본 (JP)</option>
+                  <option value="ALL">전체 (ALL)</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" for="adsLibAdType">광고 유형 (시작값)</label>
+                <select id="adsLibAdType" name="ad_type">
+                  <option value="all" selected>전체 광고</option>
+                  <option value="political_and_issue_ads">정치·이슈</option>
+                  <option value="housing_ads">주택</option>
+                  <option value="employment_ads">채용</option>
+                  <option value="credit_ads">금융·신용</option>
+                </select>
+              </div>
+              <div>
+                <label class="muted" for="adsLibStatus">상태</label>
+                <select id="adsLibStatus" name="active_status">
+                  <option value="active" selected>진행 중</option>
+                  <option value="inactive">종료</option>
+                  <option value="all">전체</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-actions" style="margin-top:0.35rem">
+              <button type="submit">Meta에서 검색</button>
+              <a
+                class="ghost"
+                href="https://www.facebook.com/ads/library/?active_status=active&amp;ad_type=all&amp;country=KR&amp;media_type=all"
+                target="_blank"
+                rel="noopener"
+              >라이브러리만 열기</a>
+            </div>
+          </form>
+
+          <p class="muted" style="margin-top:0.9rem;font-size:0.82rem">
+            Meta 사이트에서 검색어·필터를 바꿔도 됩니다. 이 화면은 바로 열기 위한 바로가기입니다.
+          </p>
+        </article>
+
+        <aside class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>최근 검색</h2>
+              <p class="muted">이 브라우저에만 저장됩니다.</p>
+            </div>
+            <button type="button" class="ghost btn-sm" id="adsLibClearRecent" hidden>비우기</button>
+          </div>
+          <ul class="ads-lib-recent" id="adsLibRecent">
+            <li class="muted">아직 검색 기록이 없습니다.</li>
+          </ul>
+
+          <h3 style="margin:1.3rem 0 0.45rem">빠른 예시</h3>
+          <div class="ads-lib-chips" id="adsLibChips">
+            <button type="button" class="ghost btn-sm" data-q="배달">배달</button>
+            <button type="button" class="ghost btn-sm" data-q="금융">금융</button>
+            <button type="button" class="ghost btn-sm" data-q="보험">보험</button>
+            <button type="button" class="ghost btn-sm" data-q="게임">게임</button>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <script src="/static/ads_library.js?v=20261207ads1"></script>
+</body>
+</html>

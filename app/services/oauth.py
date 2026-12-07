@@ -26,26 +26,38 @@ GOOGLE_ADS_SEARCH_URL = (
 )
 
 
-def _base_url(settings: Settings | None = None) -> str:
+def _base_url(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
     settings = settings or get_settings()
-    return (settings.app_base_url or "http://localhost:8000").rstrip("/")
+    raw = (base_url or settings.app_base_url or "http://localhost:8000").rstrip("/")
+    return raw
 
 
-def meta_redirect_uri(settings: Settings | None = None) -> str:
-    return f"{_base_url(settings)}/oauth/meta/callback"
+def meta_redirect_uri(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
+    return f"{_base_url(settings, base_url=base_url)}/oauth/meta/callback"
 
 
-def google_redirect_uri(settings: Settings | None = None) -> str:
-    return f"{_base_url(settings)}/oauth/google/callback"
+def google_redirect_uri(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
+    return f"{_base_url(settings, base_url=base_url)}/oauth/google/callback"
 
 
-def meta_authorize_url(state: str, settings: Settings | None = None) -> str:
+def meta_authorize_url(
+    state: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
     settings = settings or get_settings()
     if not settings.meta_app_id:
         raise RuntimeError("META_APP_ID 가 없습니다.")
     params = {
         "client_id": settings.meta_app_id,
-        "redirect_uri": meta_redirect_uri(settings),
+        "redirect_uri": meta_redirect_uri(settings, base_url=base_url),
         "state": state,
         "response_type": "code",
         "scope": "ads_read,business_management",
@@ -53,13 +65,18 @@ def meta_authorize_url(state: str, settings: Settings | None = None) -> str:
     return f"{META_AUTH_URL}?{urlencode(params)}"
 
 
-def google_authorize_url(state: str, settings: Settings | None = None) -> str:
+def google_authorize_url(
+    state: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
     settings = settings or get_settings()
     if not settings.google_ads_client_id:
         raise RuntimeError("GOOGLE_ADS_CLIENT_ID 가 없습니다.")
     params = {
         "client_id": settings.google_ads_client_id,
-        "redirect_uri": google_redirect_uri(settings),
+        "redirect_uri": google_redirect_uri(settings, base_url=base_url),
         "response_type": "code",
         "scope": GOOGLE_ADS_SCOPE,
         "access_type": "offline",
@@ -71,7 +88,12 @@ def google_authorize_url(state: str, settings: Settings | None = None) -> str:
     return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
 
 
-def exchange_meta_code(code: str, settings: Settings | None = None) -> dict[str, Any]:
+def exchange_meta_code(
+    code: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
     settings = settings or get_settings()
     with httpx.Client(timeout=30) as client:
         short = client.get(
@@ -79,7 +101,7 @@ def exchange_meta_code(code: str, settings: Settings | None = None) -> dict[str,
             params={
                 "client_id": settings.meta_app_id,
                 "client_secret": settings.meta_app_secret,
-                "redirect_uri": meta_redirect_uri(settings),
+                "redirect_uri": meta_redirect_uri(settings, base_url=base_url),
                 "code": code,
             },
         )
@@ -297,7 +319,12 @@ def save_meta_connection(
     )
 
 
-def exchange_google_code(code: str, settings: Settings | None = None) -> dict[str, Any]:
+def exchange_google_code(
+    code: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
     settings = settings or get_settings()
     with httpx.Client(timeout=30) as client:
         resp = client.post(
@@ -306,7 +333,7 @@ def exchange_google_code(code: str, settings: Settings | None = None) -> dict[st
                 "code": code,
                 "client_id": settings.google_ads_client_id,
                 "client_secret": settings.google_ads_client_secret,
-                "redirect_uri": google_redirect_uri(settings),
+                "redirect_uri": google_redirect_uri(settings, base_url=base_url),
                 "grant_type": "authorization_code",
             },
         )

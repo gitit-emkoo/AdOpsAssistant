@@ -184,17 +184,29 @@ def debug_meta_token(settings: Settings | None = None) -> dict[str, Any]:
     return result
 
 
-def extend_meta_token(short_token: str | None = None) -> dict[str, Any]:
+def extend_meta_token(
+    short_token: str | None = None,
+    *,
+    user_id: int | None = None,
+    connection_key: str = "default",
+) -> dict[str, Any]:
     settings = get_settings()
     if not settings.meta_app_id or not settings.meta_app_secret:
         return {
             "ok": False,
-            "error": "META_APP_ID / META_APP_SECRET 을 .env에 먼저 넣으세요. Meta 앱 설정 > 기본에서 확인합니다.",
+            "error": "Meta 앱 설정(App ID/Secret)이 서버에 없습니다. 관리자에게 문의하세요.",
         }
 
-    token = (short_token or settings.meta_access_token or "").strip()
+    token = (short_token or "").strip()
+    if not token and user_id is not None:
+        from app.services.connections import get_connection
+
+        conn = get_connection(int(user_id), "meta", connection_key=connection_key)
+        token = ((conn or {}).get("access_token") or "").strip()
     if not token:
-        return {"ok": False, "error": "교환할 Meta 토큰이 없습니다."}
+        token = (settings.meta_access_token or "").strip()
+    if not token:
+        return {"ok": False, "error": "교환할 Meta 토큰이 없습니다. 새 토큰을 붙여넣으세요."}
 
     try:
         with httpx.Client(timeout=30) as client:
@@ -215,7 +227,7 @@ def extend_meta_token(short_token: str | None = None) -> dict[str, Any]:
                     return {
                         "ok": False,
                         "error": (
-                            "지금 .env에 있는 토큰이 이미 만료돼서 교환할 수 없습니다. "
+                            "토큰이 이미 만료돼서 교환할 수 없습니다. "
                             "Graph API Explorer에서 새 짧은 토큰을 받은 뒤, "
                             "입력칸에 붙여넣고 다시 '장기 토큰으로 교환'을 눌러주세요."
                         ),
@@ -233,17 +245,35 @@ def extend_meta_token(short_token: str | None = None) -> dict[str, Any]:
             datetime.now(timezone.utc) + timedelta(seconds=expires_in)
         ).isoformat()
 
+    if user_id is not None:
+        from app.services.connections import upsert_connection
+
+        upsert_connection(
+            int(user_id),
+            "meta",
+            connection_key=connection_key or "default",
+            access_token=long_token,
+            expires_at=expires_at,
+            status="connected",
+        )
+        return {
+            "ok": True,
+            "expires_in_days": round(expires_in / 86400, 1) if expires_in else None,
+            "expires_at": expires_at,
+            "message": "장기 토큰으로 교환해 내 연동에 저장했습니다. (보통 약 60일)",
+        }
+
+    # 레거시: user_id 없는 관리 호출만 .env 갱신
     _update_env_value("META_ACCESS_TOKEN", long_token)
     if expires_at:
         _update_env_value("META_TOKEN_EXPIRES_AT", expires_at)
-
     status = debug_meta_token()
     return {
         "ok": True,
         "expires_in_days": round(expires_in / 86400, 1) if expires_in else None,
         "expires_at": expires_at,
         "status": status,
-        "message": "장기 토큰으로 교환해 .env에 저장했습니다. (보통 약 60일)",
+        "message": "장기 토큰으로 교환해 서버 설정에 저장했습니다. (보통 약 60일)",
     }
 
 

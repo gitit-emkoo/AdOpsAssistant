@@ -10,7 +10,9 @@ from app.collectors import collect_all_metrics, collect_metrics_range, get_metri
 from app.collectors.types import AdMetrics
 from app.config import get_settings
 from app.db import get_conn, now_iso
+from app.services.email_brand import wrap_email_html
 from app.services.emailer import send_email
+from app.services.report_recipients import resolve_recipients
 from app.services.llm import (
     generate_daily_insights,
     generate_monthly_insights,
@@ -23,12 +25,18 @@ def _krw(value: float) -> str:
     return f"{value:,.0f}원"
 
 
-def build_context(metrics: list[AdMetrics]) -> dict[str, Any]:
+def build_context(
+    metrics: list[AdMetrics],
+    *,
+    user_id: int | None = None,
+) -> dict[str, Any]:
     return {
         "metrics": [m.to_dict() for m in metrics],
-        "tasks": list_tasks("open"),
-        "due_soon": due_soon_tasks(7),
-        "expenses_month": monthly_expense_summary(),
+        "tasks": list_tasks("open", user_id=user_id),
+        "due_soon": due_soon_tasks(7, user_id=user_id),
+        "expenses_month": monthly_expense_summary(
+            user_id=int(user_id) if user_id is not None else 0
+        ),
         "demo_mode": get_settings().demo_mode,
     }
 
@@ -101,36 +109,37 @@ def build_email_html(context: dict[str, Any], insights: str, metrics: list[AdMet
     metric_date = metrics[0].metric_date if metrics else ""
     site_url = (get_settings().app_base_url or "").rstrip("/") or "http://localhost:8000"
     safe_url = html.escape(site_url, quote=True)
-    return f"""
-    <html><body style="font-family:Segoe UI,Apple SD Gothic Neo,sans-serif;line-height:1.5;color:#1a1a1a">
-      <h2 style="margin:0 0 4px">광고 성과 리포트</h2>
-      <p style="margin:0 0 16px;color:#666">기준일 {metric_date}</p>
+    name = html.escape(get_settings().app_name or "AdOps Assistant")
+    inner = f"""
+      <p style="margin:0 0 16px;color:#667085">기준일 {html.escape(str(metric_date))}</p>
       <p style="margin:0 0 18px">
         <a href="{safe_url}"
-           style="display:inline-block;background:#0a2540;color:#fff;text-decoration:none;
+           style="display:inline-block;background:#14181f;color:#fff;text-decoration:none;
                   padding:10px 16px;border-radius:8px;font-weight:600;font-size:14px">
           대시보드 열기
         </a>
       </p>
       {metrics_to_html(metrics)}
-      <h3 style="margin:22px 0 8px">요약 / 할 일</h3>
+      <h3 style="margin:22px 0 8px;font-size:15px">요약 / 할 일</h3>
       {insights_to_html(insights)}
-      <h3 style="margin:22px 0 8px">임박 일정</h3>
+      <h3 style="margin:22px 0 8px;font-size:15px">임박 일정</h3>
       {tasks_to_html(context.get('due_soon') or [])}
-      <p style="margin:22px 0 0;color:#666;font-size:13px">
+      <p style="margin:22px 0 0;color:#667085;font-size:13px">
         이번 달 지출 {_krw(float(expense.get('total') or 0))} · {expense.get('count', 0)}건
       </p>
-      <p style="margin:16px 0 0;color:#666;font-size:13px">
-        앱 바로가기: <a href="{safe_url}" style="color:#0a2540">{safe_url}</a>
-      </p>
-    </body></html>
     """
+    return wrap_email_html(f"{name} 일간 성과", inner)
 
 
-def run_daily_report(send: bool = True, metric_date: date | None = None) -> dict[str, Any]:
+def run_daily_report(
+    send: bool = True,
+    metric_date: date | None = None,
+    *,
+    user_id: int | None = None,
+) -> dict[str, Any]:
     day = metric_date or (date.today() - timedelta(days=1))
-    metrics = _active_metrics(list(collect_all_metrics(day)))
-    context = build_context(metrics)
+    metrics = _active_metrics(list(collect_all_metrics(day, user_id=user_id)))
+    context = build_context(metrics, user_id=user_id)
     if metrics:
         insights = strip_markdown(generate_daily_insights(context))
     else:
@@ -148,8 +157,13 @@ def run_daily_report(send: bool = True, metric_date: date | None = None) -> dict
 
     email_result = {"ok": False, "skipped": True, "reason": "send=false"}
     if send:
-        subject = f"[AdOps] {day.isoformat()} 광고 성과"
-        email_result = send_email(subject, html_body, text)
+        subject = f"[{get_settings().app_name}] {day.isoformat()} 광고 성과"
+        email_result = send_email(
+            subject,
+            html_body,
+            text,
+            recipients=resolve_recipients(user_id=user_id),
+        )
 
     return {
         "metric_date": day.isoformat(),
@@ -337,16 +351,16 @@ def build_monthly_email_html(report: dict[str, Any]) -> str:
     reports_url = f"{site_url}/reports?year={report['year']}&month={report['month']}"
     safe_url = html.escape(reports_url, quote=True)
     totals = report.get("totals") or {}
-    return f"""
-    <html><body style="font-family:Segoe UI,Apple SD Gothic Neo,sans-serif;line-height:1.5;color:#1a1a1a">
-      <h2 style="margin:0 0 4px">월간 광고 성과 리포트</h2>
-      <p style="margin:0 0 16px;color:#666">
-        {html.escape(report.get('label') or '')}
+    name = html.escape(get_settings().app_name or "AdOps Assistant")
+    label = html.escape(report.get("label") or "")
+    inner = f"""
+      <p style="margin:0 0 16px;color:#667085">
+        {label}
         ({html.escape(report.get('start_date') or '')} ~ {html.escape(report.get('end_date') or '')})
       </p>
       <p style="margin:0 0 18px">
         <a href="{safe_url}"
-           style="display:inline-block;background:#0a2540;color:#fff;text-decoration:none;
+           style="display:inline-block;background:#14181f;color:#fff;text-decoration:none;
                   padding:10px 16px;border-radius:8px;font-weight:600;font-size:14px">
           월간 리포트 열기
         </a>
@@ -358,15 +372,12 @@ def build_monthly_email_html(report: dict[str, Any]) -> str:
         CPI <strong>{_krw(float(totals.get('cpi') or 0)) if float(totals.get('installs') or 0) else '-'}</strong>
       </p>
       {monthly_platforms_to_html(report.get('platforms') or [])}
-      <h3 style="margin:22px 0 8px">광고별 (상위)</h3>
+      <h3 style="margin:22px 0 8px;font-size:15px">광고별 (상위)</h3>
       {monthly_campaigns_to_html(report.get('campaigns') or [])}
-      <h3 style="margin:22px 0 8px">월간 요약</h3>
+      <h3 style="margin:22px 0 8px;font-size:15px">월간 요약</h3>
       {insights_to_html(str(report.get('insights') or ''))}
-      <p style="margin:16px 0 0;color:#666;font-size:13px">
-        앱 바로가기: <a href="{safe_url}" style="color:#0a2540">{safe_url}</a>
-      </p>
-    </body></html>
     """
+    return wrap_email_html(f"{name} 월간 리포트", inner)
 
 
 def save_monthly_report_record(
@@ -473,7 +484,9 @@ def build_monthly_report(
         )
         collect_errors = list(collected.errors)
 
-    rows = get_metrics_between(start.isoformat(), end.isoformat())
+    rows = get_metrics_between(
+        start.isoformat(), end.isoformat(), user_id=user_id
+    )
     agg = aggregate_month_rows(rows)
     cached = get_monthly_report_record(year_month)
     insights = (cached or {}).get("insights") or ""
@@ -548,8 +561,13 @@ def run_monthly_report(
 
     email_result = {"ok": False, "skipped": True, "reason": "send=false"}
     if send:
-        subject = f"[AdOps] {report['label']} 월간 광고 성과"
-        email_result = send_email(subject, html_body, text)
+        subject = f"[{get_settings().app_name}] {report['label']} 월간 광고 성과"
+        email_result = send_email(
+            subject,
+            html_body,
+            text,
+            recipients=resolve_recipients(user_id=user_id),
+        )
         if email_result.get("ok"):
             save_monthly_report_record(
                 report["year_month"],
@@ -569,3 +587,44 @@ def run_monthly_report(
         **report,
         "email": email_result,
     }
+
+
+def run_daily_report_all_users(*, send: bool = True) -> dict[str, Any]:
+    from app.services.auth_tokens import list_user_ids
+
+    results = []
+    for uid in list_user_ids():
+        try:
+            results.append(run_daily_report(send=send, user_id=uid))
+        except Exception as exc:  # noqa: BLE001
+            results.append({"user_id": uid, "ok": False, "error": str(exc)[:200]})
+    if not results:
+        results.append(run_daily_report(send=send, user_id=None))
+    ok_n = sum(1 for r in results if (r.get("email") or {}).get("ok") or (r.get("email") or {}).get("skipped"))
+    return {"ok": True, "users": len(results), "email_ok_or_skipped": ok_n, "results": results}
+
+
+def run_monthly_report_all_users(
+    *,
+    year: int | None = None,
+    month: int | None = None,
+    send: bool = True,
+) -> dict[str, Any]:
+    from app.services.auth_tokens import list_user_ids
+
+    results = []
+    for uid in list_user_ids():
+        try:
+            results.append(
+                run_monthly_report(
+                    year=year, month=month, send=send, ensure_data=True, user_id=uid
+                )
+            )
+        except Exception as exc:  # noqa: BLE001
+            results.append({"user_id": uid, "ok": False, "error": str(exc)[:200]})
+    if not results:
+        results.append(
+            run_monthly_report(year=year, month=month, send=send, ensure_data=True)
+        )
+    ok_n = sum(1 for r in results if (r.get("email") or {}).get("ok") or (r.get("email") or {}).get("skipped"))
+    return {"ok": True, "users": len(results), "email_ok_or_skipped": ok_n, "results": results}

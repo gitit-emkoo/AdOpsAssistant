@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>모형 B — Calendar Stage</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #f7f4ef;
+      --ink: #1c1917;
+      --muted: #78716c;
+      --line: #e7e0d6;
+      --panel: #fffcf7;
+      --accent: #0f766e;
+      --font: Pretendard, "IBM Plex Sans KR", sans-serif;
+      --display: "Source Serif 4", Georgia, serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--paper); color: var(--ink); font-size: 14px; }
+    .bar {
+      display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; align-items: center;
+      padding: 0.55rem 1.25rem; border-bottom: 1px solid var(--line); background: rgba(255,252,247,0.92);
+      position: sticky; top: 0; z-index: 5;
+    }
+    .bar .left { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }
+    .brand { font-weight: 700; font-size: 0.92rem; }
+    .thin {
+      font-size: 0.75rem; color: var(--muted); border: 1px solid var(--line);
+      border-radius: 999px; padding: 0.2rem 0.55rem; background: #fff;
+    }
+    .thin b { color: var(--ink); font-weight: 650; }
+    .thin button { border: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; padding: 0 0 0 0.35rem; }
+
+    .stage { max-width: 1100px; margin: 0 auto; padding: 1.25rem 1.25rem 3rem; }
+    .stage-head { display: flex; justify-content: space-between; align-items: end; margin-bottom: 0.85rem; gap: 1rem; }
+    .stage-head h1 {
+      font-family: var(--display); font-weight: 600; font-size: 1.85rem;
+      letter-spacing: -0.03em; margin: 0; line-height: 1.15;
+    }
+    .stage-head p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.85rem; }
+    .month { font-variant-numeric: tabular-nums; font-weight: 650; }
+
+    .weekdays, .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
+    .weekdays span { text-align: center; font-size: 0.7rem; color: var(--muted); padding: 0.35rem 0; font-weight: 600; }
+    .grid { background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .day {
+      min-height: 92px; background: var(--panel); padding: 0.4rem; font-size: 0.78rem;
+    }
+    .day.today { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .day .n { font-weight: 650; font-variant-numeric: tabular-nums; }
+    .task {
+      margin-top: 0.25rem; padding: 0.15rem 0.3rem; border-radius: 4px; font-size: 0.7rem;
+      background: #ecfdf5; color: #065f46; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .task.team { background: #ecfeff; color: #155e75; box-shadow: inset 2px 0 0 var(--accent); }
+
+    details.perf {
+      margin-top: 1rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 0.55rem 0.75rem;
+    }
+    details.perf summary { cursor: pointer; font-weight: 650; font-size: 0.88rem; }
+    details.perf .row { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-top: 0.55rem; font-variant-numeric: tabular-nums; font-size: 0.85rem; color: var(--muted); }
+    details.perf strong { color: var(--ink); font-size: 1.05rem; }
+
+    .ask {
+      margin-top: 0.75rem; display: grid; grid-template-columns: 1fr auto; gap: 0.4rem;
+    }
+    .ask input {
+      border: 1px solid var(--line); border-radius: 8px; padding: 0.65rem 0.75rem; font: inherit; background: #fff;
+    }
+    .ask button {
+      border: 0; background: var(--ink); color: #fff; border-radius: 8px; padding: 0 1rem; font-weight: 650; cursor: pointer;
+    }
+    .note { margin-top: 1rem; font-size: 0.78rem; color: var(--muted); }
+    .back { display: inline-block; margin: 0.75rem 1.25rem 0; color: var(--accent); text-decoration: none; font-size: 0.85rem; }
+    @media (max-width: 700px) {
+      .day { min-height: 72px; }
+      .stage-head h1 { font-size: 1.45rem; }
+    }
+  </style>
+</head>
+<body>
+  <a class="back" href="./index.html">← 모형 목록</a>
+  <div class="bar">
+    <div class="left">
+      <span class="brand">AdOps Assistant</span>
+      <span class="thin">팀 <b>KWCC 마케팅</b> · <code>4A93UX4T</code> <button type="button">복사</button></span>
+      <span class="thin">Google 연결</span>
+      <span class="thin">Meta 만료임박</span>
+      <span class="thin">광고 연동 →</span>
+    </div>
+    <span class="thin">로그아웃</span>
+  </div>
+
+  <div class="stage">
+    <div class="stage-head">
+      <div>
+        <h1>이번 주 할 일</h1>
+        <p>팀 공유 일정은 청록 표시 · 메모는 개인 레이어</p>
+      </div>
+      <div class="month">2026년 12월</div>
+    </div>
+
+    <div class="weekdays">
+      <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+    </div>
+    <div class="grid">
+      <div class="day"><div class="n">29</div></div>
+      <div class="day"><div class="n">30</div></div>
+      <div class="day"><div class="n">1</div><div class="task">월세 납부</div></div>
+      <div class="day"><div class="n">2</div><div class="task">월마감</div></div>
+      <div class="day today"><div class="n">3</div><div class="task team">팀 · 벤 포스트</div><div class="task">AI연습</div></div>
+      <div class="day"><div class="n">4</div><div class="task team">팀 · 배달의경제</div></div>
+      <div class="day"><div class="n">5</div></div>
+    </div>
+
+    <details class="perf">
+      <summary>최근 성과 · 팀 합산 (펼치기)</summary>
+      <div class="row">
+        <div>지출 <strong>204,789</strong></div>
+        <div>클릭 <strong>980</strong></div>
+        <div>설치 <strong>286</strong></div>
+        <div>평균 CPI <strong>716</strong></div>
+      </div>
+    </details>
+
+    <div class="ask">
+      <input placeholder="광고·할 일 물어보기" />
+      <button type="button">보내기</button>
+    </div>
+    <p class="note">모형 B: 달력이 무대. 성과는 접어 두고, 팀/연동은 상단 얇은 바로. 세리프는 페이지 제목에만(단어 하나 이탤릭 트릭 없음).</p>
+  </div>
+</body>
+</html>
