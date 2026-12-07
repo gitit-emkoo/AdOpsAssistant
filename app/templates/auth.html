@@ -4,13 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ title }} · {{ app_name }}</title>
+  {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261207legal1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207brand1" />
 </head>
 <body>
   <main class="auth-wrap">
     <article class="panel auth-card">
       <p class="eyebrow auth-brand">
+        <img class="brand-mark brand-mark--auth" src="/static/logo.png" width="28" height="28" alt="" />
         <span>{{ app_name }}</span>
         {% if app_tagline %}<span class="brand-pill brand-pill--light">{{ app_tagline }}</span>{% endif %}
       </p>

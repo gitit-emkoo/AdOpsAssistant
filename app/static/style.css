@@ -118,6 +118,23 @@ a.brand-title {
   min-width: 0;
   text-decoration: none;
 }
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  display: block;
+}
+.brand-mark--auth {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.app-rail.is-collapsed .brand-mark {
+  width: 30px;
+  height: 30px;
+}
 .app-rail__brand .brand-title {
   color: #fff;
   font-weight: 750;
@@ -151,6 +168,9 @@ a.brand-title {
   align-items: center;
   gap: 0.4rem;
   flex-wrap: wrap;
+}
+.auth-brand .brand-mark {
+  margin-right: 0.1rem;
 }
 .app-rail__brand .brand-sub {
   margin-top: 0.2rem;
@@ -249,6 +269,9 @@ a.brand-title {
 .app-rail.is-collapsed .app-rail__mid,
 .app-rail.is-collapsed .rail-account-meta {
   display: none;
+}
+.app-rail.is-collapsed .brand-title {
+  justify-content: center;
 }
 .app-rail.is-collapsed {
   padding-left: 0.55rem;

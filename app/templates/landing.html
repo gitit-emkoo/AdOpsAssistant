@@ -5,15 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ app_name }} · {{ app_tagline }} — 광고 상태, 가장 빠르게</title>
   <meta name="description" content="메타·구글 광고 집행 여부와 성과를 한 페이지에서 확인하고, AI 어시스턴트에게 요약 브리핑을 받으세요." />
+  {% include "_favicon.html" %}
+  <meta property="og:title" content="{{ app_name }} · {{ app_tagline }}" />
+  <meta property="og:image" content="/static/logo.png" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261207lp2" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261207lp3" />
 </head>
 <body class="lp">
   <div class="lp-atmosphere" aria-hidden="true"></div>
 
   <header class="lp-top">
     <a class="lp-brand" href="/">
+      <img class="lp-brand__mark" src="/static/logo.png" width="36" height="36" alt="" />
       <span class="lp-brand__name">{{ app_name }}</span>
       <span class="lp-brand__pill">{{ app_tagline }}</span>
     </a>
@@ -47,7 +51,10 @@
           <div class="lp-stage__glow" aria-hidden="true"></div>
           <div class="lp-mock" role="img" aria-label="메타·구글 통합 지표와 AI 채팅이 함께 보이는 대시보드 목업">
             <aside class="lp-mock__rail">
-              <div class="lp-mock__brand">{{ app_name }}</div>
+              <div class="lp-mock__brand">
+                <img src="/static/logo.png" width="18" height="18" alt="" />
+                <span>{{ app_name }}</span>
+              </div>
               <div class="lp-mock__nav">대시보드</div>
               <div class="lp-mock__nav">리포트</div>
               <div class="lp-mock__nav is-muted">광고 연동</div>
@@ -121,6 +128,7 @@
 
   <footer class="lp-foot">
     <div class="lp-foot__brand">
+      <img class="lp-brand__mark lp-brand__mark--sm" src="/static/logo.png" width="28" height="28" alt="" />
       <span class="lp-brand__name">{{ app_name }}</span>
       <span class="lp-brand__pill">{{ app_tagline }}</span>
     </div>
