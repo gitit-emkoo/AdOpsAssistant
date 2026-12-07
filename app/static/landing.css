@@ -1,8 +1,8 @@
 /* AdPulse landing — conversion-first hero */
 @font-face {
-  font-family: "GeekbleMalrangiche";
-  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2302_01@1.0/GeekbleMalang2WOFF2.woff2")
-    format("woff2");
+  font-family: "KotraBold";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-10-21@1.1/KOTRA_BOLD-Bold.woff")
+    format("woff");
   font-weight: normal;
   font-display: swap;
 }
@@ -48,7 +48,7 @@
   --lp-bg-b: #e8eefc;
   --lp-bg-c: #f7f4ff;
   --lp-font: "Pretendard", "Pretendard Variable", "IBM Plex Sans KR", sans-serif;
-  --lp-display: "GeekbleMalrangiche", "Pretendard", sans-serif;
+  --lp-display: "KotraBold", "Pretendard", sans-serif;
   --lp-radius: 18px;
   --lp-max: 1120px;
 }
