@@ -7,21 +7,46 @@
   font-display: swap;
 }
 
+@property --lp-grad-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 :root {
-  --lp-ink: #0e1218;
-  --lp-ink-2: #2a3340;
-  --lp-muted: #5b6775;
-  --lp-line: rgba(20, 28, 38, 0.1);
+  /* Brand guide */
+  --lp-navy: #141a29;
+  --lp-blue: #2960e2;
+  --lp-aqua: #4de3ce;
+  --lp-violet: #9670fc;
+  --lp-grad: linear-gradient(
+    135deg,
+    var(--lp-blue) 0%,
+    var(--lp-aqua) 48%,
+    var(--lp-violet) 100%
+  );
+  --lp-grad-spin: conic-gradient(
+    from var(--lp-grad-angle),
+    var(--lp-blue),
+    var(--lp-aqua),
+    var(--lp-violet),
+    var(--lp-blue)
+  );
+
+  --lp-ink: #141a29;
+  --lp-ink-2: #3a4458;
+  --lp-muted: #6b7385;
+  --lp-line: rgba(20, 26, 41, 0.1);
   --lp-panel: #ffffff;
-  --lp-rail: #12171f;
-  --lp-accent: #0f766e;
-  --lp-accent-ink: #f3fffc;
-  --lp-accent-2: #0b4f4a;
-  --lp-ok: #0f8a64;
+  --lp-rail: #141a29;
+  --lp-accent: #2960e2;
+  --lp-accent-ink: #ffffff;
+  --lp-accent-2: #1f4fc0;
+  --lp-ok: #4de3ce;
   --lp-warn: #b86e00;
-  --lp-bg-a: #edf2f6;
-  --lp-bg-b: #d9e6ea;
-  --lp-bg-c: #f4f1eb;
+  --lp-bg-a: #f3f5fa;
+  --lp-bg-b: #e8eefc;
+  --lp-bg-c: #f7f4ff;
   --lp-font: "Pretendard", "Pretendard Variable", "IBM Plex Sans KR", sans-serif;
   --lp-display: "GeekbleMalrangiche", "Pretendard", sans-serif;
   --lp-radius: 18px;
@@ -45,16 +70,17 @@ body.lp {
   inset: 0;
   z-index: -1;
   background:
-    radial-gradient(900px 520px at 12% -10%, rgba(15, 118, 110, 0.18), transparent 60%),
-    radial-gradient(700px 480px at 88% 8%, rgba(180, 140, 70, 0.14), transparent 55%),
-    linear-gradient(165deg, var(--lp-bg-a) 0%, var(--lp-bg-b) 46%, var(--lp-bg-c) 100%);
+    radial-gradient(920px 540px at 10% -8%, rgba(41, 96, 226, 0.16), transparent 58%),
+    radial-gradient(760px 500px at 92% 6%, rgba(150, 112, 252, 0.16), transparent 55%),
+    radial-gradient(640px 420px at 55% 88%, rgba(77, 227, 206, 0.12), transparent 60%),
+    linear-gradient(165deg, var(--lp-bg-a) 0%, var(--lp-bg-b) 48%, var(--lp-bg-c) 100%);
 }
 .lp-atmosphere::after {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(15, 24, 36, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(15, 24, 36, 0.03) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(20, 26, 41, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(20, 26, 41, 0.035) 1px, transparent 1px);
   background-size: 48px 48px;
   mask-image: radial-gradient(circle at 50% 20%, #000 20%, transparent 75%);
   opacity: 0.45;
@@ -99,16 +125,41 @@ body.lp {
   line-height: 1;
 }
 .lp-brand__pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  border: 1px solid rgba(15, 24, 36, 0.22);
+  border-radius: 999px;
+  padding: 1.5px;
+  overflow: hidden;
+  background: transparent;
+  vertical-align: middle;
+}
+.lp-brand__pill::before {
+  content: "";
+  position: absolute;
+  inset: -140%;
+  background: conic-gradient(
+    from 0deg,
+    var(--lp-blue),
+    var(--lp-aqua),
+    var(--lp-violet),
+    var(--lp-blue)
+  );
+  animation: lpGradSpin 2.6s linear infinite;
+  pointer-events: none;
+}
+.lp-brand__pill-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
   border-radius: 999px;
   padding: 0.18rem 0.55rem;
   font-size: 0.68rem;
   font-weight: 650;
   letter-spacing: 0.02em;
-  color: var(--lp-ink-2);
-  background: rgba(255, 255, 255, 0.55);
+  color: var(--lp-navy);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(6px);
 }
 .lp-top__nav {
@@ -142,19 +193,19 @@ body.lp {
 .lp-btn--primary {
   background: var(--lp-accent);
   color: var(--lp-accent-ink);
-  box-shadow: 0 10px 28px rgba(15, 118, 110, 0.22);
+  box-shadow: 0 10px 28px rgba(41, 96, 226, 0.28);
 }
 .lp-btn--primary:hover { background: var(--lp-accent-2); color: var(--lp-accent-ink); }
 .lp-btn--secondary {
-  background: rgba(255, 255, 255, 0.62);
-  border-color: rgba(15, 24, 36, 0.14);
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(20, 26, 41, 0.12);
   color: var(--lp-ink);
 }
 .lp-btn--ghost {
   padding: 0.42rem 0.85rem;
   font-size: 0.82rem;
-  background: rgba(255, 255, 255, 0.5);
-  border-color: rgba(15, 24, 36, 0.16);
+  background: rgba(255, 255, 255, 0.55);
+  border-color: rgba(20, 26, 41, 0.14);
   color: var(--lp-ink);
 }
 
@@ -214,7 +265,9 @@ body.lp {
 .lp-stage__glow {
   position: absolute;
   inset: 8% 4% -4% 8%;
-  background: radial-gradient(circle at 50% 40%, rgba(15, 118, 110, 0.22), transparent 68%);
+  background:
+    radial-gradient(circle at 42% 40%, rgba(41, 96, 226, 0.22), transparent 62%),
+    radial-gradient(circle at 70% 55%, rgba(150, 112, 252, 0.18), transparent 60%);
   filter: blur(18px);
   z-index: 0;
 }
@@ -289,8 +342,8 @@ body.lp {
   display: inline-block;
 }
 .lp-dot--ok {
-  background: #34d399;
-  box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+  background: var(--lp-aqua);
+  box-shadow: 0 0 0 0 rgba(77, 227, 206, 0.55);
   animation: lpPulse 2s ease-out infinite;
 }
 
@@ -481,13 +534,22 @@ body.lp {
   50% { transform: perspective(1200px) rotateY(-2deg) rotateX(1deg) translateY(-6px); }
 }
 @keyframes lpPulse {
-  0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); }
-  70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(77, 227, 206, 0.5); }
+  70% { box-shadow: 0 0 0 8px rgba(77, 227, 206, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(77, 227, 206, 0); }
 }
 @keyframes lpBlink {
   0%, 100% { opacity: 0.25; }
   50% { opacity: 1; }
+}
+@keyframes lpGradSpin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-brand__pill::before { animation: none; }
+  .lp-mock { animation: none; }
+  .lp-dot--ok { animation: none; }
 }
 
 @media (max-width: 960px) {

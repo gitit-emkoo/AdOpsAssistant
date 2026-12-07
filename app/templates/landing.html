@@ -10,7 +10,7 @@
   <meta property="og:image" content="/static/logo.png" />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261207lp3" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261207lp4" />
 </head>
 <body class="lp">
   <div class="lp-atmosphere" aria-hidden="true"></div>
@@ -19,7 +19,7 @@
     <a class="lp-brand" href="/">
       <img class="lp-brand__mark" src="/static/logo.png" width="36" height="36" alt="" />
       <span class="lp-brand__name">{{ app_name }}</span>
-      <span class="lp-brand__pill">{{ app_tagline }}</span>
+      <span class="lp-brand__pill"><span class="lp-brand__pill-inner">{{ app_tagline }}</span></span>
     </a>
     <nav class="lp-top__nav" aria-label="계정">
       <a class="lp-link" href="/login">로그인</a>
@@ -130,7 +130,7 @@
     <div class="lp-foot__brand">
       <img class="lp-brand__mark lp-brand__mark--sm" src="/static/logo.png" width="28" height="28" alt="" />
       <span class="lp-brand__name">{{ app_name }}</span>
-      <span class="lp-brand__pill">{{ app_tagline }}</span>
+      <span class="lp-brand__pill"><span class="lp-brand__pill-inner">{{ app_tagline }}</span></span>
     </div>
     <p class="lp-foot__note">오픈 베타 · 결제 없이 바로 시작할 수 있습니다.</p>
     <p class="lp-foot__links">
