@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>계정 설정 · {{ app_name }}</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207chrome1" />
+</head>
+<body>
+  <div class="shell">
+    {% set rail_active = 'account' %}
+    {% set show_memo = false %}
+    {% include "_rail.html" %}
+
+    <div class="app-main">
+      {% include "_topchrome.html" %}
+      <div class="page-head">
+        <div>
+          <h1>계정 설정</h1>
+          <p class="muted">{{ security.email }} · 비밀번호 · 2차 인증 · 탈퇴</p>
+        </div>
+      </div>
+
+      {% if flash %}
+      <script type="application/json" id="flashBootstrap">{{ {
+        "message": flash,
+        "level": flash_level or "ok",
+        "title": flash_title or "안내"
+      } | tojson }}</script>
+      {% endif %}
+
+      <main class="layout layout--report">
+        <article class="panel" id="password">
+          <div class="panel-head"><h2>비밀번호 변경</h2></div>
+          <form method="post" action="/account/password" class="mini-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <label class="muted" for="current_password">현재 비밀번호</label>
+            <input id="current_password" name="current_password" type="password" required autocomplete="current-password" />
+            <label class="muted" for="new_password">새 비밀번호 (8자 이상)</label>
+            <input id="new_password" name="new_password" type="password" required minlength="8" autocomplete="new-password" />
+            <label class="muted" for="new_password2">새 비밀번호 확인</label>
+            <input id="new_password2" name="new_password2" type="password" required minlength="8" autocomplete="new-password" />
+            <button type="submit">비밀번호 변경</button>
+          </form>
+        </article>
+
+        <article class="panel" id="totp">
+          <div class="panel-head">
+            <h2>2차 인증 (Google Authenticator)</h2>
+            <span class="platform-badge {% if security.totp_enabled %}google{% endif %}">
+              {% if security.totp_enabled %}사용 중{% else %}미사용{% endif %}
+            </span>
+          </div>
+          <p class="muted" style="margin-top:0">로그인 시 앱에 표시되는 6자리 코드가 추가로 필요합니다.</p>
+
+          {% if not security.totp_enabled %}
+            {% if totp_setup %}
+            <div class="totp-setup">
+              <img src="{{ totp_setup.qr_data_uri }}" alt="Authenticator QR 코드" class="totp-qr" />
+              <p class="muted">Authenticator 앱에서 QR을 스캔하거나 키를 직접 입력하세요.</p>
+              <code class="totp-secret">{{ totp_setup.secret }}</code>
+              <form method="post" action="/account/totp/confirm" class="mini-form" style="margin-top:0.75rem">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <label class="muted" for="totp_code">앱에 표시된 6자리 코드</label>
+                <input id="totp_code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" />
+                <button type="submit">2차 인증 사용하기</button>
+              </form>
+            </div>
+            {% else %}
+            <form method="post" action="/account/totp/begin">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <button type="submit">Authenticator 연결 시작</button>
+            </form>
+            {% endif %}
+          {% else %}
+          <form method="post" action="/account/totp/disable" class="mini-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <label class="muted" for="disable_password">비밀번호</label>
+            <input id="disable_password" name="password" type="password" required autocomplete="current-password" />
+            <label class="muted" for="disable_code">Authenticator 코드</label>
+            <input id="disable_code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" />
+            <button type="submit" class="ghost">2차 인증 끄기</button>
+          </form>
+          {% endif %}
+        </article>
+
+        <article class="panel" id="teaminfo">
+          <div class="panel-head"><h2>팀 정보</h2></div>
+          {% if team and team.active %}
+          <p><strong>{{ team.active.name }}</strong></p>
+          <p class="muted">초대 코드 <code>{{ team.active.invite_code }}</code> · {{ team.members|length }}명</p>
+          <p class="muted">팀 만들기·참가·나가기는 대시보드 왼쪽 팀 메뉴에서 할 수 있습니다.</p>
+          {% else %}
+          <p class="muted">아직 팀이 없습니다. 대시보드 왼쪽 팀 ⋮ 메뉴에서 만들거나 참가하세요.</p>
+          {% endif %}
+          <a class="btn-link-primary" href="/">대시보드로</a>
+        </article>
+
+        <article class="panel panel--danger" id="danger">
+          <div class="panel-head"><h2>회원 탈퇴</h2></div>
+          <p class="muted">계정과 연동·할 일·채팅·지출 등 개인 데이터가 삭제됩니다. 되돌릴 수 없습니다.</p>
+          <form method="post" action="/account/delete" class="mini-form" id="deleteAccountForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <label class="muted" for="delete_password">비밀번호 확인</label>
+            <input id="delete_password" name="password" type="password" required autocomplete="current-password" />
+            <label class="auth-consent">
+              <input type="checkbox" name="confirm_delete" value="on" required />
+              <span>탈퇴에 동의합니다</span>
+            </label>
+            <button type="submit" class="btn-danger">계정 삭제</button>
+          </form>
+        </article>
+      </main>
+    </div>
+  </div>
+  {% include "_notify_modal.html" %}
+  <script src="/static/notify.js?v=20261206notify2"></script>
+  <script src="/static/chrome.js?v=20261207chrome1"></script>
+</body>
+</html>

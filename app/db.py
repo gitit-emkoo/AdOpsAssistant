@@ -505,6 +505,8 @@ def init_db() -> None:
         _ensure_column(conn, "users", "onboarding_done", "onboarding_done INTEGER NOT NULL DEFAULT 0")
         # 기존 행은 DEFAULT 1로 채워짐. 신규 가입은 create_user에서 0으로 넣음.
         _ensure_column(conn, "users", "email_verified", "email_verified INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "users", "totp_secret", "totp_secret TEXT")
+        _ensure_column(conn, "users", "totp_enabled", "totp_enabled INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "expenses", "user_id", "user_id INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "chat_messages", "user_id", "user_id INTEGER NOT NULL DEFAULT 0")
         _migrate_metric_snapshots_user_id(conn)

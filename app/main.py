@@ -99,6 +99,18 @@ from app.services.csrf import (
     tokens_match,
 )
 from app.services.onboarding import dismiss_onboarding, onboarding_state
+from app.services.account import (
+    begin_totp_setup,
+    change_password,
+    confirm_totp_setup,
+    consume_pending_2fa,
+    create_pending_2fa,
+    delete_user_account,
+    disable_totp,
+    get_user_security,
+    user_totp_enabled,
+    verify_user_totp,
+)
 from app.services.auth_tokens import (
     consume_auth_token,
     get_user_by_email,
@@ -152,7 +164,7 @@ class CsrfJinjaTemplates(Jinja2Templates):
 
 templates = CsrfJinjaTemplates(directory=str(BASE_DIR / "templates"))
 
-app = FastAPI(title="AdOps Assistant")
+app = FastAPI(title="AdPulse")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
 
@@ -460,10 +472,81 @@ def login_submit(
             },
             status_code=400,
         )
+    if user_totp_enabled(int(user["id"])):
+        pending = create_pending_2fa(int(user["id"]))
+        resp = RedirectResponse("/login/2fa", status_code=303)
+        secure = (get_settings().app_base_url or "").lower().startswith("https")
+        resp.set_cookie(
+            "adops_2fa",
+            pending,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+            max_age=600,
+            path="/",
+        )
+        set_csrf_cookie(resp)
+        return resp
     token = create_session(int(user["id"]))
     resp = RedirectResponse("/", status_code=303)
     set_session_cookie(resp, token)
     set_csrf_cookie(resp)
+    return resp
+
+
+@app.get("/login/2fa", response_class=HTMLResponse)
+def login_2fa_page(request: Request, error: str | None = None) -> HTMLResponse:
+    if current_user(request):
+        return RedirectResponse("/", status_code=303)
+    if not request.cookies.get("adops_2fa"):
+        return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    return templates.TemplateResponse(
+        request,
+        "auth_2fa.html",
+        {
+            "app_name": settings.app_name,
+            "app_tagline": settings.app_tagline,
+            "error": error,
+        },
+    )
+
+
+@app.post("/login/2fa")
+def login_2fa_submit(request: Request, code: str = Form(...)):
+    pending = request.cookies.get("adops_2fa")
+    uid = consume_pending_2fa(pending or "")
+    if not uid:
+        return RedirectResponse("/login?error=" + quote("2차 인증이 만료되었습니다. 다시 로그인해 주세요."), status_code=303)
+    if not verify_user_totp(uid, code):
+        # re-issue pending so user can retry
+        new_pending = create_pending_2fa(uid)
+        resp = templates.TemplateResponse(
+            request,
+            "auth_2fa.html",
+            {
+                "app_name": get_settings().app_name,
+                "app_tagline": get_settings().app_tagline,
+                "error": "인증 코드가 올바르지 않습니다.",
+            },
+            status_code=400,
+        )
+        secure = (get_settings().app_base_url or "").lower().startswith("https")
+        resp.set_cookie(
+            "adops_2fa",
+            new_pending,
+            httponly=True,
+            samesite="lax",
+            secure=secure,
+            max_age=600,
+            path="/",
+        )
+        return resp
+    token = create_session(uid)
+    resp = RedirectResponse("/", status_code=303)
+    set_session_cookie(resp, token)
+    set_csrf_cookie(resp)
+    resp.delete_cookie("adops_2fa", path="/")
     return resp
 
 
@@ -537,6 +620,190 @@ def register_submit(
     resp = RedirectResponse("/connections?onboarding=1", status_code=303)
     set_session_cookie(resp, token)
     set_csrf_cookie(resp)
+    return resp
+
+
+def _totp_setup_from_cookie(email: str, secret: str | None) -> dict | None:
+    if not secret:
+        return None
+    import base64
+    import io
+
+    import pyotp
+    import qrcode
+    import qrcode.image.svg
+
+    uri = pyotp.TOTP(secret).provisioning_uri(
+        name=email, issuer_name=get_settings().app_name or "AdPulse"
+    )
+    factory = qrcode.image.svg.SvgPathImage
+    img = qrcode.make(uri, image_factory=factory, box_size=6)
+    buf = io.BytesIO()
+    img.save(buf)
+    return {
+        "secret": secret,
+        "qr_data_uri": f"data:image/svg+xml;base64,{base64.b64encode(buf.getvalue()).decode('ascii')}",
+    }
+
+
+@app.get("/account", response_class=HTMLResponse)
+def account_page(request: Request, flash: str | None = None, level: str | None = None):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    uid = int(user["id"])
+    settings = settings_for_user(uid)
+    integrations = integration_overview()
+    security = get_user_security(uid)
+    setup_payload = None
+    if not security["totp_enabled"]:
+        setup_payload = _totp_setup_from_cookie(
+            user["email"], request.cookies.get("adops_totp_setup")
+        )
+    return templates.TemplateResponse(
+        request,
+        "account.html",
+        {
+            "app_name": get_settings().app_name,
+            "user": user,
+            "security": security,
+            "team": team_overview(user_id=uid),
+            "totp_setup": setup_payload,
+            "flash": flash,
+            "flash_level": level or "ok",
+            "flash_title": "계정",
+            "demo_mode": settings.demo_mode,
+            "llm_ready": get_settings().llm_configured,
+            "email_ready": get_settings().email_configured,
+            "google_ready": settings.google_ads_configured,
+            "meta_ready": settings.meta_configured,
+            "integrations": integrations,
+            "meta_status": integrations["meta"],
+            "connections": connection_status_summary(uid),
+        },
+    )
+
+
+@app.post("/account/password")
+def account_password_submit(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    new_password2: str = Form(...),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    if new_password != new_password2:
+        return RedirectResponse(
+            "/account?flash=" + quote("새 비밀번호가 일치하지 않습니다.") + "&level=danger",
+            status_code=303,
+        )
+    try:
+        change_password(
+            int(user["id"]),
+            current_password=current_password,
+            new_password=new_password,
+        )
+    except ValueError as exc:
+        return RedirectResponse(
+            "/account?flash=" + quote(str(exc)) + "&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/account?flash=" + quote("비밀번호를 변경했습니다.") + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/account/totp/begin")
+def account_totp_begin(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    setup = begin_totp_setup(int(user["id"]))
+    resp = RedirectResponse("/account#totp", status_code=303)
+    secure = (get_settings().app_base_url or "").lower().startswith("https")
+    resp.set_cookie(
+        "adops_totp_setup",
+        setup["secret"],
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        max_age=600,
+        path="/",
+    )
+    return resp
+
+
+@app.post("/account/totp/confirm")
+def account_totp_confirm(request: Request, code: str = Form(...)):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    try:
+        confirm_totp_setup(int(user["id"]), code)
+    except ValueError as exc:
+        return RedirectResponse(
+            "/account?flash=" + quote(str(exc)) + "&level=danger#totp",
+            status_code=303,
+        )
+    resp = RedirectResponse(
+        "/account?flash=" + quote("2차 인증을 켰습니다.") + "&level=ok#totp",
+        status_code=303,
+    )
+    resp.delete_cookie("adops_totp_setup", path="/")
+    return resp
+
+
+@app.post("/account/totp/disable")
+def account_totp_disable(
+    request: Request,
+    password: str = Form(...),
+    code: str = Form(...),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    try:
+        disable_totp(int(user["id"]), password=password, code=code)
+    except ValueError as exc:
+        return RedirectResponse(
+            "/account?flash=" + quote(str(exc)) + "&level=danger#totp",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/account?flash=" + quote("2차 인증을 껐습니다.") + "&level=ok#totp",
+        status_code=303,
+    )
+
+
+@app.post("/account/delete")
+def account_delete_submit(
+    request: Request,
+    password: str = Form(...),
+    confirm_delete: str | None = Form(None),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    if confirm_delete != "on":
+        return RedirectResponse(
+            "/account?flash=" + quote("탈퇴 동의가 필요합니다.") + "&level=danger#danger",
+            status_code=303,
+        )
+    try:
+        delete_user_account(int(user["id"]), password=password)
+    except ValueError as exc:
+        return RedirectResponse(
+            "/account?flash=" + quote(str(exc)) + "&level=danger#danger",
+            status_code=303,
+        )
+    resp = RedirectResponse(
+        "/login?message=" + quote("계정이 삭제되었습니다."),
+        status_code=303,
+    )
+    clear_session_cookie(resp)
     return resp
 
 
@@ -850,6 +1117,7 @@ def ads_library_page(request: Request):
             "meta_ready": settings.meta_configured,
             "integrations": integrations,
             "meta_status": integrations["meta"],
+            "connections": connection_status_summary(uid),
         },
     )
 
@@ -908,6 +1176,7 @@ def reports_page(
             "meta_ready": settings.meta_configured,
             "integrations": integrations,
             "meta_status": integrations["meta"],
+            "connections": connection_status_summary(uid),
         },
     )
 
@@ -1602,6 +1871,7 @@ def connections_page(
             "meta_ready": settings.meta_configured,
             "integrations": integrations,
             "meta_status": integrations["meta"],
+            "connections": status,
         },
     )
 

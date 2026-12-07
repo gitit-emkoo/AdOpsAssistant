@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>2차 인증 · {{ app_name }}</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207chrome1" />
+</head>
+<body>
+  <main class="auth-wrap">
+    <article class="panel auth-card">
+      <p class="eyebrow auth-brand">
+        <span>{{ app_name }}</span>
+        {% if app_tagline %}<span class="brand-pill brand-pill--light">{{ app_tagline }}</span>{% endif %}
+      </p>
+      <h1>2차 인증</h1>
+      <p class="muted" style="margin:0 0 0.85rem">Authenticator 앱의 6자리 코드를 입력하세요.</p>
+      {% if error %}
+      <script type="application/json" id="flashBootstrap">{{ {"message": error, "level": "danger", "title": "오류"} | tojson }}</script>
+      {% endif %}
+      <form method="post" class="mini-form" action="/login/2fa">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
+        <label class="muted" for="code">인증 코드</label>
+        <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" autofocus />
+        <button type="submit">확인</button>
+      </form>
+      <p class="muted auth-switch"><a href="/login">로그인으로 돌아가기</a></p>
+    </article>
+  </main>
+  {% include "_notify_modal.html" %}
+  <script src="/static/notify.js?v=20261206notify2"></script>
+</body>
+</html>

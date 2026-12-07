@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ app_name }}</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261207weekday1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207chrome1" />
   <style id="cal-day-pop-critical">
     #taskCalendar { position: relative; overflow: visible; }
     #calPopover.cal-day-pop {
@@ -116,6 +116,7 @@
   {% include "_rail.html" %}
 
   <div class="app-main">
+  {% include "_topchrome.html" %}
   {% if not email_verified %}
   <div class="onboard-card" id="verifyBanner">
     <div class="onboard-card__head">
@@ -142,7 +143,7 @@
         {% if onboarding.ads_ready %} · 완료{% else %} · Meta 또는 Google{% endif %}
       </li>
       <li class="{% if onboarding.has_team %}is-done{% endif %}">
-        왼쪽에서 팀 만들기/참가
+        왼쪽 팀 메뉴에서 만들기/참가
         {% if onboarding.has_team %} · 완료{% else %} · 선택{% endif %}
       </li>
       <li class="{% if onboarding.has_recipients %}is-done{% endif %}">
@@ -638,6 +639,7 @@
 
   {% include "_notify_modal.html" %}
   <script src="/static/notify.js?v=20261207confirm1"></script>
-  <script src="/static/app.js?v=20261207confirm1"></script>
+  <script src="/static/chrome.js?v=20261207chrome1"></script>
+  <script src="/static/app.js?v=20261207chrome1"></script>
 </body>
 </html>

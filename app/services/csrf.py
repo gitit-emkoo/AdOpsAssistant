@@ -18,6 +18,7 @@ CSRF_FORM_FIELD = "csrf_token"
 # Paths that do not require CSRF (pre-auth or read-only style).
 CSRF_EXEMPT_PATHS = {
     "/login",
+    "/login/2fa",
     "/register",
     "/forgot-password",
     "/reset-password",

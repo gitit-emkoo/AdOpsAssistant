@@ -1907,9 +1907,9 @@ function applyTeamState(data) {
   if (teamStatus) {
     if (has) {
       const n = teamState.members.length || teamState.active.member_count || 1;
-      teamStatus.innerHTML = `<strong>${escapeHtml(teamState.active.name)}</strong><br />코드 <code id="teamInviteCode">${escapeHtml(teamState.active.invite_code)}</code> · ${n}명<div class="rail-hint">할 일·광고 연동 공유 · 메모·채팅·지출은 개인</div>`;
+      teamStatus.innerHTML = `<strong>${escapeHtml(teamState.active.name)}</strong><br />코드 <code id="teamInviteCode">${escapeHtml(teamState.active.invite_code)}</code> · ${n}명`;
     } else {
-      teamStatus.innerHTML = `팀 없음<br /><span class="rail-hint">만들거나 코드로 참가하면 할 일·광고를 같이 봅니다</span>`;
+      teamStatus.innerHTML = `팀 없음`;
     }
   }
   if (teamLeaveBtn) teamLeaveBtn.hidden = !has;
