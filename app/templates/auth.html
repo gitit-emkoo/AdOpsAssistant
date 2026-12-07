@@ -10,7 +10,10 @@
 <body>
   <main class="auth-wrap">
     <article class="panel auth-card">
-      <p class="eyebrow">{{ app_name }}</p>
+      <p class="eyebrow auth-brand">
+        <span>{{ app_name }}</span>
+        {% if app_tagline %}<span class="brand-pill brand-pill--light">{{ app_tagline }}</span>{% endif %}
+      </p>
       <h1>{{ title }}</h1>
       {% if mode == 'login' %}
       <p class="muted" style="margin:0 0 0.85rem">광고 성과·할 일·리포트를 한곳에서 운영하세요. 현재 오픈 베타로 무료 제공됩니다.</p>

@@ -15,6 +15,7 @@
 
 | 항목 | 값 |
 |------|-----|
+| 앱 이름(동의화면) | `AdPulse` (부제: AI Assistant) |
 | 앱 홈페이지 | `https://kwccadops.duckdns.org` |
 | 개인정보 처리방침 | `https://kwccadops.duckdns.org/privacy` |
 | 이용약관 | `https://kwccadops.duckdns.org/terms` |

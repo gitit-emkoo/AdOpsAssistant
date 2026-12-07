@@ -15,7 +15,8 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "AdOps Assistant"
+    app_name: str = "AdPulse"
+    app_tagline: str = "AI Assistant"
     app_base_url: str = "http://localhost:8000"
     demo_mode: bool = False
     allow_register: bool = False

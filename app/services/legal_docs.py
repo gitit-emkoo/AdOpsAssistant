@@ -8,7 +8,7 @@ from __future__ import annotations
 
 EFFECTIVE_DATE = "2026년 12월 7일"
 LAST_REVISED = "2026년 12월 7일"
-OPERATOR_NAME = "AdOps Assistant 운영팀"
+OPERATOR_NAME = "AdPulse 운영팀"
 
 
 def privacy_html(*, app_name: str, support_email: str) -> str:

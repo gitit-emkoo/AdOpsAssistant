@@ -2,7 +2,10 @@
    Optional: team, demo_mode, llm_ready, email_ready, google_ready, meta_ready, meta_status, integrations, show_memo #}
 <aside class="app-rail" aria-label="탐색">
   <div class="app-rail__brand">
-    <div class="brand-title">{{ app_name }}</div>
+    <div class="brand-title">
+      {{ app_name }}
+      {% if app_tagline %}<span class="brand-pill">{{ app_tagline }}</span>{% endif %}
+    </div>
     {% if user %}<div class="brand-sub">{{ user.email }}</div>{% endif %}
     <div class="app-rail__nav">
       <a href="/" class="{% if rail_active == 'home' %}is-active{% endif %}">대시보드</a>

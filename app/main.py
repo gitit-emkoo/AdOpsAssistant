@@ -143,6 +143,7 @@ class CsrfJinjaTemplates(Jinja2Templates):
         settings = get_settings()
         ctx.setdefault("allow_register", settings.allow_register)
         ctx.setdefault("support_email", settings.support_email)
+        ctx.setdefault("app_tagline", settings.app_tagline)
         response = super().TemplateResponse(request, name, ctx, **kwargs)
         if not request.cookies.get(CSRF_COOKIE):
             set_csrf_cookie(response, token)
@@ -674,7 +675,18 @@ def logout(request: Request):
 def home(request: Request):
     user = current_user(request)
     if not user:
-        return RedirectResponse("/login", status_code=303)
+        settings = get_settings()
+        return templates.TemplateResponse(
+            request,
+            "landing.html",
+            {
+                "app_name": settings.app_name,
+                "app_tagline": settings.app_tagline,
+                "support_email": settings.support_email,
+                "allow_register": settings.allow_register,
+                "start_href": "/register" if settings.allow_register else "/login",
+            },
+        )
     settings = settings_for_user(int(user["id"]))
     integrations = integration_overview()
     selected_date = date.today() - timedelta(days=1)
