@@ -5,12 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>계정 설정 · {{ app_name }}</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261207nav1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207shell1" />
 </head>
 <body>
   <div class="shell">
     {% set rail_active = 'account' %}
-    {% set show_memo = false %}
     {% include "_rail.html" %}
 
     <div class="app-main">
@@ -114,8 +113,10 @@
       </main>
     </div>
   </div>
+  {% include "_team_modal.html" %}
+  {% include "_sticky_mobile.html" %}
   {% include "_notify_modal.html" %}
   <script src="/static/notify.js?v=20261206notify2"></script>
-  <script src="/static/chrome.js?v=20261207chrome1"></script>
+  <script src="/static/shell.js?v=20261207shell1"></script>
 </body>
 </html>

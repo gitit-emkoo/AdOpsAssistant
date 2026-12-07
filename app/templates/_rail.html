@@ -1,109 +1,119 @@
-{# Shared Model C left rail. Expects: app_name, user, csrf_token, rail_active
-   Optional: team, show_memo #}
-<aside class="app-rail" aria-label="탐색">
-  <div class="app-rail__brand">
+{# Fixed Gemini-style rail. Expects: app_name, user, csrf_token, rail_active, team #}
+<aside class="app-rail" id="appRail" aria-label="탐색">
+  <div class="app-rail__top">
     <div class="rail-brand-row">
-      <div class="brand-title">
-        {{ app_name }}
+      <a class="brand-title" href="/" title="{{ app_name }}">
+        <span class="brand-title__text">{{ app_name }}</span>
         {% if app_tagline %}<span class="brand-pill">{{ app_tagline }}</span>{% endif %}
-      </div>
-      <div class="rail-brand-actions">
-        <div class="icon-menu icon-menu--rail" data-icon-menu>
-          <button type="button" class="icon-btn icon-btn--rail" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="설정" aria-label="설정">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
-            </svg>
-          </button>
-          <div class="icon-menu__panel icon-menu__panel--rail-out" hidden role="menu">
-            <div class="icon-menu__label">설정</div>
-            <a href="/connections" role="menuitem">광고 연동</a>
-            <a href="/#teamBar" role="menuitem">팀 정보</a>
-            {% if rail_active == 'home' %}
-            <button type="button" role="menuitem" id="openTokenGuide">토큰 안내</button>
-            {% endif %}
-            <div class="icon-menu__sep"></div>
-            <a href="/terms" target="_blank" rel="noopener noreferrer" role="menuitem">이용약관</a>
-            <a href="/privacy" target="_blank" rel="noopener noreferrer" role="menuitem">개인정보 처리방침</a>
-            <a href="/support" target="_blank" rel="noopener noreferrer" role="menuitem">고객 지원</a>
-            <div class="icon-menu__sep"></div>
-            <form method="post" action="/logout">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <button type="submit" role="menuitem">로그아웃</button>
-            </form>
-          </div>
-        </div>
-
-        <div class="icon-menu icon-menu--rail" data-icon-menu>
-          <button type="button" class="icon-btn icon-btn--rail" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="내 정보" aria-label="내 정보">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
-              <circle cx="12" cy="8" r="3.5"></circle>
-              <path d="M5.5 19.5c1.7-3.2 4-4.8 6.5-4.8s4.8 1.6 6.5 4.8"></path>
-            </svg>
-          </button>
-          <div class="icon-menu__panel icon-menu__panel--rail-out" hidden role="menu">
-            <div class="icon-menu__label">{{ user.email if user else '내 정보' }}</div>
-            <a href="/account" role="menuitem">계정 설정</a>
-            <a href="/account#password" role="menuitem">비밀번호 변경</a>
-            <a href="/account#totp" role="menuitem">2차 인증 (Authenticator)</a>
-            <a href="/account#danger" role="menuitem">회원 탈퇴</a>
-          </div>
-        </div>
-      </div>
+      </a>
+      <button type="button" class="icon-btn icon-btn--rail" id="railCollapseBtn" aria-expanded="true" title="사이드바 접기/펼치기" aria-label="사이드바 접기/펼치기">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+          <path d="M9 4v16"></path>
+        </svg>
+      </button>
     </div>
 
     <nav class="app-rail__nav" aria-label="주요 메뉴">
-      <a href="/" class="{% if rail_active == 'home' %}is-active{% endif %}">대시보드</a>
-      <a href="/reports" class="{% if rail_active == 'reports' %}is-active{% endif %}">리포트</a>
-      <a href="/ads-library" class="{% if rail_active == 'ads_library' %}is-active{% endif %}">광고 라이브러리</a>
+      <a href="/" class="{% if rail_active == 'home' %}is-active{% endif %}" title="대시보드">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5z"/></svg>
+        <span>대시보드</span>
+      </a>
+      <a href="/reports" class="{% if rail_active == 'reports' %}is-active{% endif %}" title="리포트">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16V9"/><path d="M13 16V7"/><path d="M18 16v-4"/></svg>
+        <span>리포트</span>
+      </a>
+      <a href="/ads-library" class="{% if rail_active == 'ads_library' %}is-active{% endif %}" title="광고 라이브러리">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="13" width="7" height="7" rx="1"/><rect x="14" y="13" width="7" height="7" rx="1"/></svg>
+        <span>광고 라이브러리</span>
+      </a>
     </nav>
   </div>
 
-  <section class="rail-block">
-    <div class="rail-block__head">
-      <h3>팀</h3>
-      <div class="icon-menu icon-menu--rail" data-icon-menu>
-        <button type="button" class="icon-btn icon-btn--rail" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="팀 메뉴" aria-label="팀 메뉴">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
-            <circle cx="5" cy="12" r="1.7"></circle>
-            <circle cx="12" cy="12" r="1.7"></circle>
-            <circle cx="19" cy="12" r="1.7"></circle>
-          </svg>
-        </button>
-        <div class="icon-menu__panel icon-menu__panel--rail-out" hidden role="menu">
-          {% if rail_active == 'home' %}
-          <button type="button" role="menuitem" id="teamCreateBtn">팀 만들기</button>
-          <button type="button" role="menuitem" id="teamJoinBtn">코드 참가</button>
-          <button type="button" role="menuitem" id="teamLeaveBtn" {% if not team or not team.has_team %}hidden{% endif %}>나가기</button>
+  <div class="app-rail__mid">
+    <section class="rail-block">
+      <div class="rail-block__head">
+        <h3>팀</h3>
+        <div class="icon-menu icon-menu--rail" data-icon-menu>
+          <button type="button" class="icon-btn icon-btn--rail" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="팀 메뉴" aria-label="팀 메뉴">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor">
+              <circle cx="5" cy="12" r="1.7"></circle>
+              <circle cx="12" cy="12" r="1.7"></circle>
+              <circle cx="19" cy="12" r="1.7"></circle>
+            </svg>
+          </button>
+          <div class="icon-menu__panel icon-menu__panel--rail-out" hidden role="menu">
+            <button type="button" role="menuitem" id="teamCreateBtn">팀 만들기</button>
+            <button type="button" role="menuitem" id="teamJoinBtn">코드 참가</button>
+            <button type="button" role="menuitem" id="teamLeaveBtn" {% if not team or not team.has_team %}hidden{% endif %}>나가기</button>
+          </div>
+        </div>
+      </div>
+      <div class="rail-box team-bar" id="teamBar" data-has-team="{{ '1' if team and team.has_team else '0' }}">
+        <div class="team-bar__status" id="teamStatus">
+          {% if team and team.active %}
+            <strong>{{ team.active.name }}</strong><br />
+            코드 <code id="teamInviteCode">{{ team.active.invite_code }}</code>
+            · {{ team.members|length }}명
           {% else %}
-          <a href="/" role="menuitem">대시보드에서 팀 관리</a>
+            팀 없음
           {% endif %}
         </div>
       </div>
-    </div>
-    <div class="rail-box team-bar" id="teamBar" data-has-team="{{ '1' if team and team.has_team else '0' }}">
-      <div class="team-bar__status" id="teamStatus">
-        {% if team and team.active %}
-          <strong>{{ team.active.name }}</strong><br />
-          코드 <code id="teamInviteCode">{{ team.active.invite_code }}</code>
-          · {{ team.members|length }}명
-        {% else %}
-          팀 없음
-        {% endif %}
+      <script type="application/json" id="teamBootstrap">{{ team | default({}) | tojson }}</script>
+    </section>
+
+    <section class="rail-block rail-memo" id="stickyRail" aria-label="포스트잇 메모">
+      <div class="sticky-rail__head">
+        <h3>메모</h3>
+        <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
+      </div>
+      <div class="sticky-rail__list" id="stickyRailList"></div>
+    </section>
+  </div>
+
+  <div class="app-rail__bottom">
+    <div class="icon-menu icon-menu--rail icon-menu--account" data-icon-menu>
+      <button type="button" class="rail-account-btn" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="계정" aria-label="계정">
+        <span class="rail-avatar" aria-hidden="true">{{ (user.email[:1] if user and user.email else '?')|upper }}</span>
+        <span class="rail-account-meta">
+          <strong>계정</strong>
+          <em>{{ user.email if user else '' }}</em>
+        </span>
+      </button>
+      <div class="icon-menu__panel icon-menu__panel--rail-up" hidden role="menu">
+        <div class="icon-menu__label">{{ user.email if user else '내 정보' }}</div>
+        <a href="/account" role="menuitem">계정 설정</a>
+        <a href="/account#password" role="menuitem">비밀번호 변경</a>
+        <a href="/account#totp" role="menuitem">2차 인증 (Authenticator)</a>
+        <a href="/account#danger" role="menuitem">회원 탈퇴</a>
       </div>
     </div>
-    {% if rail_active == 'home' %}
-    <script type="application/json" id="teamBootstrap">{{ team | default({}) | tojson }}</script>
-    {% endif %}
-  </section>
 
-  {% if show_memo | default(false) %}
-  <section class="rail-block rail-memo" id="stickyRail" aria-label="포스트잇 메모">
-    <div class="sticky-rail__head">
-      <h3>메모 · 개인</h3>
-      <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
+    <div class="icon-menu icon-menu--rail" data-icon-menu>
+      <button type="button" class="icon-btn icon-btn--rail" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="설정" aria-label="설정">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
+        </svg>
+      </button>
+      <div class="icon-menu__panel icon-menu__panel--rail-up" hidden role="menu">
+        <div class="icon-menu__label">설정</div>
+        <a href="/connections" role="menuitem">광고 연동</a>
+        <a href="/#teamBar" role="menuitem">팀 정보</a>
+        {% if rail_active == 'home' %}
+        <button type="button" role="menuitem" id="openTokenGuide">토큰 안내</button>
+        {% endif %}
+        <div class="icon-menu__sep"></div>
+        <a href="/terms" target="_blank" rel="noopener noreferrer" role="menuitem">이용약관</a>
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" role="menuitem">개인정보 처리방침</a>
+        <a href="/support" target="_blank" rel="noopener noreferrer" role="menuitem">고객 지원</a>
+        <div class="icon-menu__sep"></div>
+        <form method="post" action="/logout">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button type="submit" role="menuitem">로그아웃</button>
+        </form>
+      </div>
     </div>
-    <div class="sticky-rail__list" id="stickyRailList"></div>
-  </section>
-  {% endif %}
+  </div>
 </aside>

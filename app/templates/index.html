@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{{ app_name }}</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261207nav1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207shell1" />
   <style id="cal-day-pop-critical">
     #taskCalendar { position: relative; overflow: visible; }
     #calPopover.cal-day-pop {
@@ -112,7 +112,6 @@
 <body>
   <div class="shell">
   {% set rail_active = 'home' %}
-  {% set show_memo = true %}
   {% include "_rail.html" %}
 
   <div class="app-main">
@@ -528,43 +527,8 @@
   </div><!-- .app-main -->
   </div><!-- .shell -->
 
-  <div class="modal-backdrop" id="teamModal" hidden>
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="teamModalTitle">
-      <div class="modal-head">
-        <h2 id="teamModalTitle">팀</h2>
-        <button type="button" class="ghost" id="teamModalClose">닫기</button>
-      </div>
-      <div class="modal-body">
-        <div id="teamModalCreatePane">
-          <label class="muted" for="teamModalName">팀 이름</label>
-          <input id="teamModalName" type="text" placeholder="우리 팀" value="우리 팀" />
-          <div class="modal-actions">
-            <button type="button" id="teamModalCreateSubmit">만들기</button>
-          </div>
-        </div>
-        <div id="teamModalJoinPane" hidden>
-          <label class="muted" for="teamModalCode">초대 코드</label>
-          <input id="teamModalCode" type="text" placeholder="초대 코드" />
-          <div class="modal-actions">
-            <button type="button" id="teamModalJoinSubmit">참가</button>
-          </div>
-        </div>
-        <p class="status-line" id="teamModalStatus" hidden></p>
-      </div>
-    </div>
-  </div>
-
-  <button type="button" class="sticky-fab" id="stickyFab" aria-expanded="false" aria-controls="stickyDrawer">메모</button>
-  <div class="sticky-drawer is-hidden" id="stickyDrawer" role="dialog" aria-label="메모">
-    <div class="sticky-drawer__head">
-      <strong>메모 · 개인</strong>
-      <div class="sticky-drawer__actions">
-        <button type="button" class="sticky-add" id="stickyAddDrawer" title="메모 추가">+</button>
-        <button type="button" class="ghost" id="stickyDrawerClose">닫기</button>
-      </div>
-    </div>
-    <div class="sticky-drawer__list" id="stickyDrawerList"></div>
-  </div>
+  {% include "_team_modal.html" %}
+  {% include "_sticky_mobile.html" %}
 
   <div class="modal-backdrop" id="tokenModal" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tokenModalTitle">
@@ -639,7 +603,7 @@
 
   {% include "_notify_modal.html" %}
   <script src="/static/notify.js?v=20261207confirm1"></script>
-  <script src="/static/chrome.js?v=20261207chrome1"></script>
-  <script src="/static/app.js?v=20261207chrome1"></script>
+  <script src="/static/shell.js?v=20261207shell1"></script>
+  <script src="/static/app.js?v=20261207shell1"></script>
 </body>
 </html>

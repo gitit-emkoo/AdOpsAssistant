@@ -1714,14 +1714,18 @@ document.getElementById("activeAdsRefresh")?.addEventListener("click", async () 
     }
   }
 });
-/* ---- Sticky notes (side rail / narrow drawer) ---- */
+/* ---- Sticky notes (drawer only when shell.js owns the rail) ---- */
 const STICKY_COLORS = ["yellow", "pink", "blue"];
-const stickyRailList = document.getElementById("stickyRailList");
+const stickyRailList = window.__adpulseShellReady
+  ? null
+  : document.getElementById("stickyRailList");
 const stickyDrawerList = document.getElementById("stickyDrawerList");
 const stickyDrawer = document.getElementById("stickyDrawer");
 const stickyFab = document.getElementById("stickyFab");
 const stickyDrawerClose = document.getElementById("stickyDrawerClose");
-const stickyAddRail = document.getElementById("stickyAddRail");
+const stickyAddRail = window.__adpulseShellReady
+  ? null
+  : document.getElementById("stickyAddRail");
 const stickyAddDrawer = document.getElementById("stickyAddDrawer");
 
 let stickyNotes = [];
@@ -1858,23 +1862,28 @@ function bindStickyRoot(root) {
   });
 }
 
-bindStickyRoot(stickyRailList);
-bindStickyRoot(stickyDrawerList);
-stickyAddRail?.addEventListener("click", () => createStickyNote());
-stickyAddDrawer?.addEventListener("click", () => createStickyNote());
-stickyFab?.addEventListener("click", () => {
-  if (!stickyDrawer) return;
-  const open = stickyDrawer.classList.contains("is-hidden");
-  stickyDrawer.classList.toggle("is-hidden", !open);
-  stickyFab.setAttribute("aria-expanded", open ? "true" : "false");
-});
-stickyDrawerClose?.addEventListener("click", () => {
-  stickyDrawer?.classList.add("is-hidden");
-  stickyFab?.setAttribute("aria-expanded", "false");
-});
-renderStickyLists();
+if (!window.__adpulseShellReady) {
+  bindStickyRoot(stickyRailList);
+  bindStickyRoot(stickyDrawerList);
+  stickyAddRail?.addEventListener("click", () => createStickyNote());
+  stickyAddDrawer?.addEventListener("click", () => createStickyNote());
+  stickyFab?.addEventListener("click", () => {
+    if (!stickyDrawer) return;
+    const open = stickyDrawer.classList.contains("is-hidden");
+    stickyDrawer.classList.toggle("is-hidden", !open);
+    stickyFab.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  stickyDrawerClose?.addEventListener("click", () => {
+    stickyDrawer?.classList.add("is-hidden");
+    stickyFab?.setAttribute("aria-expanded", "false");
+  });
+  renderStickyLists();
+}
 
-/* ---- Team sharing ---- */
+/* ---- Team sharing (skip if shell.js already bound) ---- */
+if (window.__adpulseShellReady) {
+  // shell.js owns team UI on every page
+} else {
 let teamState = { has_team: false, active: null, members: [] };
 try {
   const boot = document.getElementById("teamBootstrap");
@@ -2020,6 +2029,7 @@ teamLeaveBtn?.addEventListener("click", async () => {
 });
 
 applyTeamState(teamState);
+} // end else (!window.__adpulseShellReady)
 
 document.getElementById("onboardDismiss")?.addEventListener("click", async () => {
   try {

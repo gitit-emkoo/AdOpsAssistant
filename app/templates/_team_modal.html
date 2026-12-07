@@ -1,0 +1,25 @@
+<div class="modal-backdrop" id="teamModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="teamModalTitle">
+    <div class="modal-head">
+      <h2 id="teamModalTitle">팀</h2>
+      <button type="button" class="ghost" id="teamModalClose">닫기</button>
+    </div>
+    <div class="modal-body">
+      <div id="teamModalCreatePane">
+        <label class="muted" for="teamModalName">팀 이름</label>
+        <input id="teamModalName" type="text" placeholder="우리 팀" value="우리 팀" />
+        <div class="modal-actions">
+          <button type="button" id="teamModalCreateSubmit">만들기</button>
+        </div>
+      </div>
+      <div id="teamModalJoinPane" hidden>
+        <label class="muted" for="teamModalCode">초대 코드</label>
+        <input id="teamModalCode" type="text" placeholder="초대 코드" />
+        <div class="modal-actions">
+          <button type="button" id="teamModalJoinSubmit">참가</button>
+        </div>
+      </div>
+      <p class="status-line" id="teamModalStatus" hidden></p>
+    </div>
+  </div>
+</div>
