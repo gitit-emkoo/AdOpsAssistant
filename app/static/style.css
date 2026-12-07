@@ -285,9 +285,11 @@ a.brand-title {
   flex: 1 1 auto;
   max-height: none;
   min-width: 0;
+  width: 100%;
   overflow-x: hidden;
   overflow-y: auto;
-  padding-inline: 0.2rem;
+  padding-inline: 0;
+  scrollbar-gutter: stable;
 }
 .top-chrome {
   display: flex;
@@ -399,7 +401,8 @@ a.brand-title {
 }
 .icon-menu__panel--end { right: 0; }
 .sticky-rail__list {
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   max-height: min(42vh, 320px);
 }
 .icon-menu__label {
@@ -2003,14 +2006,22 @@ article.panel > h2 { margin-bottom: 0.7rem; }
   box-sizing: border-box;
   padding: 0.55rem 0.6rem 1.35rem;
   border-radius: 2px;
-  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06), 0 6px 14px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
   transform: none;
   font-size: 0.78rem;
   line-height: 1.4;
   color: #3f3a2f;
 }
+.app-rail .sticky-note {
+  /* Keep notes inside the rail — no tilt, no wide shadow bleed */
+  margin: 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
 /* Mild tilt only in the mobile drawer — rail clips to avoid horizontal scroll */
-.sticky-drawer .sticky-note { transform: rotate(-1.2deg); }
+.sticky-drawer .sticky-note {
+  transform: rotate(-1.2deg);
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.06), 0 6px 14px rgba(15, 23, 42, 0.08);
+}
 .sticky-drawer .sticky-note:nth-child(even) { transform: rotate(1deg); }
 .sticky-drawer .sticky-note:nth-child(3n) { transform: rotate(-0.5deg); }
 .sticky-note.is-yellow { background: #fff3a3; }

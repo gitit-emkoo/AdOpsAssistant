@@ -33,12 +33,53 @@
 
   /* ---- Icon menus ---- */
   const menus = Array.from(document.querySelectorAll("[data-icon-menu]"));
+
+  function clearPanelPos(panel) {
+    if (!panel) return;
+    const home = panel._railHome;
+    if (home && panel.parentElement !== home) {
+      home.appendChild(panel);
+    }
+    panel.style.position = "";
+    panel.style.left = "";
+    panel.style.right = "";
+    panel.style.top = "";
+    panel.style.bottom = "";
+    panel.style.minWidth = "";
+    panel.style.zIndex = "";
+  }
+
+  function placeRailPopPanel(toggle, panel) {
+    // Portal to body + fixed — survives sticky rail / overflow clipping
+    if (!panel._railHome) panel._railHome = panel.parentElement;
+    if (panel.parentElement !== document.body) {
+      document.body.appendChild(panel);
+    }
+    const r = toggle.getBoundingClientRect();
+    const width = Math.max(216, panel.offsetWidth || 216);
+    let left = r.right + 8;
+    if (left + width > window.innerWidth - 8) {
+      left = Math.max(8, r.left - width - 8);
+    }
+    const bottom = Math.max(8, window.innerHeight - r.bottom);
+    panel.style.position = "fixed";
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.right = "auto";
+    panel.style.top = "auto";
+    panel.style.bottom = `${Math.round(bottom)}px`;
+    panel.style.minWidth = `${width}px`;
+    panel.style.zIndex = "4000";
+  }
+
   function closeAll(except) {
     menus.forEach((menu) => {
       if (except && menu === except) return;
-      const panel = menu.querySelector(".icon-menu__panel");
+      const panel = menu._railPanel || menu.querySelector(".icon-menu__panel");
       const toggle = menu.querySelector("[data-icon-menu-toggle]");
-      if (panel) panel.hidden = true;
+      if (panel) {
+        panel.hidden = true;
+        clearPanelPos(panel);
+      }
       if (toggle) toggle.setAttribute("aria-expanded", "false");
     });
   }
@@ -46,6 +87,11 @@
     const toggle = menu.querySelector("[data-icon-menu-toggle]");
     const panel = menu.querySelector(".icon-menu__panel");
     if (!toggle || !panel) return;
+    menu._railPanel = panel;
+    panel._railHome = menu;
+    const isRailPop =
+      panel.classList.contains("icon-menu__panel--rail-up") ||
+      panel.classList.contains("icon-menu__panel--rail-out");
     toggle.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -53,9 +99,11 @@
       closeAll();
       panel.hidden = !open;
       toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open && isRailPop) {
+        requestAnimationFrame(() => placeRailPopPanel(toggle, panel));
+      }
     });
     panel.addEventListener("click", (ev) => {
-      // Keep menu open when interacting inside; links/forms still work
       ev.stopPropagation();
     });
   });
@@ -63,6 +111,23 @@
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") closeAll();
   });
+  window.addEventListener(
+    "resize",
+    () => {
+      menus.forEach((menu) => {
+        const panel = menu.querySelector(".icon-menu__panel");
+        const toggle = menu.querySelector("[data-icon-menu-toggle]");
+        if (!panel || !toggle || panel.hidden) return;
+        if (
+          panel.classList.contains("icon-menu__panel--rail-up") ||
+          panel.classList.contains("icon-menu__panel--rail-out")
+        ) {
+          placeRailPopPanel(toggle, panel);
+        }
+      });
+    },
+    { passive: true }
+  );
 
   /* ---- Collapse ---- */
   const rail = document.getElementById("appRail");
