@@ -82,6 +82,12 @@ from app.services.teams import (
     set_active_team,
     team_overview,
 )
+from app.services.legal_docs import (
+    EFFECTIVE_DATE,
+    LAST_REVISED,
+    privacy_html,
+    terms_html,
+)
 from app.services.csrf import (
     CSRF_COOKIE,
     CSRF_EXEMPT_PATHS,
@@ -134,7 +140,9 @@ class CsrfJinjaTemplates(Jinja2Templates):
         ctx = dict(context or {})
         token = request.cookies.get(CSRF_COOKIE) or new_csrf_token()
         ctx.setdefault("csrf_token", token)
-        ctx.setdefault("allow_register", get_settings().allow_register)
+        settings = get_settings()
+        ctx.setdefault("allow_register", settings.allow_register)
+        ctx.setdefault("support_email", settings.support_email)
         response = super().TemplateResponse(request, name, ctx, **kwargs)
         if not request.cookies.get(CSRF_COOKIE):
             set_csrf_cookie(response, token)
@@ -349,6 +357,46 @@ def _html_user_or_redirect(request: Request):
     return RedirectResponse("/login", status_code=303)
 
 
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy_page(request: Request) -> HTMLResponse:
+    settings = get_settings()
+    return templates.TemplateResponse(
+        request,
+        "legal.html",
+        {
+            "app_name": settings.app_name,
+            "title": "개인정보 처리방침",
+            "effective_date": EFFECTIVE_DATE,
+            "last_revised": LAST_REVISED,
+            "support_email": settings.support_email,
+            "content": privacy_html(
+                app_name=settings.app_name,
+                support_email=settings.support_email,
+            ),
+        },
+    )
+
+
+@app.get("/terms", response_class=HTMLResponse)
+def terms_page(request: Request) -> HTMLResponse:
+    settings = get_settings()
+    return templates.TemplateResponse(
+        request,
+        "legal.html",
+        {
+            "app_name": settings.app_name,
+            "title": "이용약관",
+            "effective_date": EFFECTIVE_DATE,
+            "last_revised": LAST_REVISED,
+            "support_email": settings.support_email,
+            "content": terms_html(
+                app_name=settings.app_name,
+                support_email=settings.support_email,
+            ),
+        },
+    )
+
+
 @app.get("/login", response_class=HTMLResponse)
 def login_page(
     request: Request,
@@ -433,15 +481,16 @@ def register_submit(
     request: Request,
     email: str = Form(...),
     password: str = Form(...),
+    agree_terms: str | None = Form(None),
+    agree_privacy: str | None = Form(None),
 ):
     if not get_settings().allow_register:
         return _forbidden_page(
             request,
             "현재 신규 가입이 닫혀 있습니다. 관리자에게 계정을 요청하세요.",
         )
-    try:
-        user = create_user(email, password)
-    except ValueError as exc:
+
+    def _register_error(message: str) -> HTMLResponse:
         return templates.TemplateResponse(
             request,
             "auth.html",
@@ -451,11 +500,18 @@ def register_submit(
                 "mode": "register",
                 "form_action": "/register",
                 "submit_label": "가입하기",
-                "error": str(exc),
+                "error": message,
                 "email": email,
             },
             status_code=400,
         )
+
+    if agree_terms != "on" or agree_privacy != "on":
+        return _register_error("이용약관과 개인정보 처리방침에 동의해 주세요.")
+    try:
+        user = create_user(email, password)
+    except ValueError as exc:
+        return _register_error(str(exc))
     ensure_user_task_defaults(int(user["id"]))
     try:
         send_verify_email(user_id=int(user["id"]), email=user["email"])

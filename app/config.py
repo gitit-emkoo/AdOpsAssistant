@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     app_base_url: str = "http://localhost:8000"
     demo_mode: bool = False
     allow_register: bool = False
+    support_email: str = "cokwcc@gmail.com"
     timezone: str = "Asia/Seoul"
     database_path: Path = DATA_DIR / "assistant.db"
 

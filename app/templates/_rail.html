@@ -96,4 +96,16 @@
     <div class="sticky-rail__list" id="stickyRailList"></div>
   </section>
   {% endif %}
+
+  <section class="rail-block">
+    <h3>안내</h3>
+    <div class="rail-box">
+      <div class="rail-hint">
+        <a href="/terms">이용약관</a>
+        ·
+        <a href="/privacy">개인정보</a>
+        {% if support_email %}<br /><a href="mailto:{{ support_email }}">문의 {{ support_email }}</a>{% endif %}
+      </div>
+    </div>
+  </section>
 </aside>

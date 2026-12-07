@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ title }} · {{ app_name }}</title>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261207legal1" />
+</head>
+<body>
+  <main class="legal-wrap">
+    <article class="panel legal-doc">
+      <p class="eyebrow">{{ app_name }}</p>
+      <h1>{{ title }}</h1>
+      <p class="muted legal-meta">시행일 {{ effective_date }} · 최종 개정일 {{ last_revised }}</p>
+      <p class="legal-disclaimer muted">본 문서는 <a href="https://github.com/kimlawtech/korean-privacy-terms" target="_blank" rel="noopener noreferrer">kimlawtech/korean-privacy-terms</a> 초안 구조를 참고해 작성한 오픈 베타용 안내입니다. 법률 자문이 아니며, 서비스 성격에 따라 추후 수정될 수 있습니다.</p>
+      <div class="legal-body">
+        {{ content | safe }}
+      </div>
+      <p class="muted legal-footer-nav">
+        <a href="/privacy">개인정보 처리방침</a>
+        ·
+        <a href="/terms">이용약관</a>
+        ·
+        <a href="mailto:{{ support_email }}">문의 {{ support_email }}</a>
+        ·
+        <a href="/login">로그인</a>
+      </p>
+    </article>
+  </main>
+</body>
+</html>
