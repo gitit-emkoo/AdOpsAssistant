@@ -1407,7 +1407,7 @@ function classifyAdsError(note) {
     return {
       provider: "google",
       message:
-        "Google Ads 연동 오류: Refresh Token이 만료·폐기됐을 수 있습니다. google_ads_oauth.py로 다시 발급하세요.",
+        "Google 로그인 토큰이 만료·폐기되었습니다. 광고 연동에서 Google 로그인을 해제 후 다시 연결해 주세요.",
     };
   }
   if (

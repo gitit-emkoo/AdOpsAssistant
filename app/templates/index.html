@@ -240,7 +240,7 @@
         {% endif %}
       {% endfor %}
       {% if ns.has_google %}
-      <p class="hint-error">Google Ads 연동이 끊겼습니다. 광고 연동에서 Google 로그인을 다시 연결해 주세요.</p>
+      <p class="hint-error">Google 로그인 토큰이 만료·폐기되었습니다. 광고 연동에서 해당 Google 로그인을 해제한 뒤 다시 연결해 주세요. (연결 표시만 남아 있어도 토큰이 죽으면 수집이 실패합니다.)</p>
       {% endif %}
       {% if ns.has_meta %}
       <p class="hint-error">Meta 토큰이 만료되어 Meta 캠페인을 못 불러왔습니다.</p>
