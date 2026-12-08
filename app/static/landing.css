@@ -300,7 +300,7 @@ body.lp {
   margin: 0 auto;
   padding: 2rem 0 1rem;
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 2rem 2.25rem;
   align-items: center;
 }
@@ -384,12 +384,13 @@ body.lp {
   min-height: 0;
   width: 100%;
   max-width: 480px;
+  margin-left: auto;
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--lp-line);
   background: var(--lp-panel);
   box-shadow: var(--lp-shadow);
-  transform: perspective(1200px) rotateX(2deg) rotateY(-2deg);
+  transform: perspective(1200px) rotateX(2deg) rotateY(2deg);
   animation: lpFloat 6s ease-in-out infinite;
 }
 .lp-mock--compact {
@@ -763,8 +764,8 @@ body.lp {
   to { opacity: 1; transform: none; }
 }
 @keyframes lpFloat {
-  0%, 100% { transform: perspective(1200px) rotateX(2deg) rotateY(-2deg) translateY(0); }
-  50% { transform: perspective(1200px) rotateX(1deg) rotateY(-1deg) translateY(-5px); }
+  0%, 100% { transform: perspective(1200px) rotateX(2deg) rotateY(2deg) translateY(0); }
+  50% { transform: perspective(1200px) rotateX(1deg) rotateY(1deg) translateY(-5px); }
 }
 @keyframes lpPulse {
   0% { box-shadow: 0 0 0 0 rgba(77, 227, 206, 0.5); }
@@ -801,8 +802,8 @@ body.lp {
     grid-template-columns: 1fr;
     gap: 1.75rem;
   }
-  .lp-hero__visual { order: 2; }
   .lp-hero__copy { order: 1; }
+  .lp-hero__visual { order: 2; }
   .lp-mock {
     max-width: 420px;
     margin: 0 auto;
