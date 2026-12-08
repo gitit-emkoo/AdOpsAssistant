@@ -196,6 +196,85 @@ CREATE TABLE IF NOT EXISTS report_email_recipients (
     UNIQUE(user_id, email),
     FOREIGN KEY(user_id) REFERENCES users(id)
 );
+
+CREATE TABLE IF NOT EXISTS seo_sites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    team_id INTEGER,
+    connection_id INTEGER NOT NULL,
+    site_url TEXT NOT NULL,
+    label TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'active',
+    last_error TEXT,
+    last_synced_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(connection_id, site_url),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    FOREIGN KEY(connection_id) REFERENCES ad_connections(id)
+);
+
+CREATE TABLE IF NOT EXISTS seo_tracked_keywords (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    keyword TEXT NOT NULL,
+    target_url TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(site_id, keyword),
+    FOREIGN KEY(site_id) REFERENCES seo_sites(id),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS seo_keyword_daily (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    keyword_id INTEGER NOT NULL,
+    metric_date TEXT NOT NULL,
+    engine TEXT NOT NULL DEFAULT 'google',
+    keyword TEXT NOT NULL,
+    impressions INTEGER NOT NULL DEFAULT 0,
+    clicks INTEGER NOT NULL DEFAULT 0,
+    ctr REAL NOT NULL DEFAULT 0,
+    position REAL NOT NULL DEFAULT 0,
+    top_page TEXT NOT NULL DEFAULT '',
+    fetched_at TEXT NOT NULL,
+    UNIQUE(site_id, keyword_id, metric_date, engine),
+    FOREIGN KEY(site_id) REFERENCES seo_sites(id),
+    FOREIGN KEY(keyword_id) REFERENCES seo_tracked_keywords(id)
+);
+
+CREATE TABLE IF NOT EXISTS seo_query_insights (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    query TEXT NOT NULL,
+    page TEXT NOT NULL DEFAULT '',
+    period_days INTEGER NOT NULL DEFAULT 28,
+    impressions INTEGER NOT NULL DEFAULT 0,
+    clicks INTEGER NOT NULL DEFAULT 0,
+    ctr REAL NOT NULL DEFAULT 0,
+    position REAL NOT NULL DEFAULT 0,
+    refreshed_at TEXT NOT NULL,
+    UNIQUE(site_id, query, page, period_days),
+    FOREIGN KEY(site_id) REFERENCES seo_sites(id)
+);
+
+CREATE TABLE IF NOT EXISTS seo_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    site_id INTEGER NOT NULL,
+    keyword_id INTEGER,
+    user_id INTEGER NOT NULL,
+    metric_date TEXT,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    task_id INTEGER,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(site_id) REFERENCES seo_sites(id),
+    FOREIGN KEY(keyword_id) REFERENCES seo_tracked_keywords(id),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
 """
 
 

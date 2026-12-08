@@ -21,6 +21,8 @@
 | 이용약관 | `https://kwccadops.duckdns.org/terms` |
 | 지원 / 문의 | `https://kwccadops.duckdns.org/support` · `cokwcc@gmail.com` |
 | Redirect URI | `https://kwccadops.duckdns.org/oauth/google/callback` |
+| Redirect URI (Search Console) | `https://kwccadops.duckdns.org/oauth/gsc/callback` |
+| Scope (Search Console, 별도 연동) | `https://www.googleapis.com/auth/webmasters.readonly` |
 | Scope (코드와 동일) | `https://www.googleapis.com/auth/adwords` |
 | 추가 스코프 | `openid` `email` `profile` |
 

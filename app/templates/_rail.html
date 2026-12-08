@@ -28,6 +28,10 @@
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="13" width="7" height="7" rx="1"/><rect x="14" y="13" width="7" height="7" rx="1"/></svg>
         <span>광고 라이브러리</span>
       </a>
+      <a href="/seo" class="{% if rail_active == 'seo' %}is-active{% endif %}" title="검색 노출">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg>
+        <span>검색 노출</span>
+      </a>
     </nav>
   </div>
 
@@ -100,7 +104,8 @@
       </button>
       <div class="icon-menu__panel icon-menu__panel--rail-up" hidden role="menu">
         <div class="icon-menu__label">설정</div>
-        <a href="/connections" role="menuitem">광고 연동</a>
+        <a href="/connections" role="menuitem">계정 연동</a>
+        <a href="/seo" role="menuitem">검색 노출</a>
         <a href="/#teamBar" role="menuitem">팀 정보</a>
         {% if rail_active == 'home' %}
         <button type="button" role="menuitem" id="openTokenGuide">토큰 안내</button>

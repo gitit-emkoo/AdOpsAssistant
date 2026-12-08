@@ -1,4 +1,4 @@
-"""OAuth helpers for Meta (ads_read) and Google Ads (readonly via adwords scope)."""
+"""OAuth helpers for Meta, Google Ads, and Google Search Console."""
 
 from __future__ import annotations
 
@@ -21,9 +21,13 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_ADS_SCOPE = (
     "https://www.googleapis.com/auth/adwords openid email profile"
 )
+GOOGLE_GSC_SCOPE = (
+    "https://www.googleapis.com/auth/webmasters.readonly openid email profile"
+)
 GOOGLE_ADS_SEARCH_URL = (
     "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers"
 )
+PLATFORM_GSC = "google_search_console"
 
 
 def _base_url(
@@ -44,6 +48,12 @@ def google_redirect_uri(
     settings: Settings | None = None, *, base_url: str | None = None
 ) -> str:
     return f"{_base_url(settings, base_url=base_url)}/oauth/google/callback"
+
+
+def gsc_redirect_uri(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
+    return f"{_base_url(settings, base_url=base_url)}/oauth/gsc/callback"
 
 
 def meta_authorize_url(
@@ -81,6 +91,28 @@ def google_authorize_url(
         "scope": GOOGLE_ADS_SCOPE,
         "access_type": "offline",
         # 다른 Google 계정 추가 시 계정 선택 화면 노출
+        "prompt": "select_account consent",
+        "include_granted_scopes": "true",
+        "state": state,
+    }
+    return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
+
+
+def gsc_authorize_url(
+    state: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
+    settings = settings or get_settings()
+    if not settings.google_ads_client_id:
+        raise RuntimeError("GOOGLE_ADS_CLIENT_ID 가 없습니다.")
+    params = {
+        "client_id": settings.google_ads_client_id,
+        "redirect_uri": gsc_redirect_uri(settings, base_url=base_url),
+        "response_type": "code",
+        "scope": GOOGLE_GSC_SCOPE,
+        "access_type": "offline",
         "prompt": "select_account consent",
         "include_granted_scopes": "true",
         "state": state,
@@ -488,6 +520,138 @@ def save_google_connection(
         meta_json={
             "account_count": len(accounts),
             "available_customers": available,
+            "available_count": len(available),
+        },
+    )
+
+
+def exchange_gsc_code(
+    code: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
+    from app.collectors.gsc import list_sites
+
+    settings = settings or get_settings()
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": settings.google_ads_client_id,
+                "client_secret": settings.google_ads_client_secret,
+                "redirect_uri": gsc_redirect_uri(settings, base_url=base_url),
+                "grant_type": "authorization_code",
+            },
+        )
+        data = resp.json()
+        if resp.status_code >= 400:
+            raise RuntimeError(f"GSC 토큰 교환 실패: {data}")
+        refresh = data.get("refresh_token")
+        access = data.get("access_token")
+        if not refresh:
+            raise RuntimeError(
+                "refresh_token이 없습니다. Google 동의 화면에서 다시 허용해 주세요."
+            )
+        if not access:
+            access = _google_access_token(refresh, settings)
+        sites = list_sites(str(access))
+        identity = {"id": "", "email": "", "name": ""}
+        try:
+            info = client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access}"},
+            )
+            if info.status_code < 400:
+                body = info.json()
+                identity = {
+                    "id": str(body.get("sub") or ""),
+                    "email": str(body.get("email") or ""),
+                    "name": str(body.get("name") or body.get("email") or ""),
+                }
+        except Exception:  # noqa: BLE001
+            pass
+    return {
+        "refresh_token": refresh,
+        "access_token": access,
+        "available_sites": sites,
+        "connection_key": identity.get("id")
+        or identity.get("email")
+        or "default",
+        "label": identity.get("email")
+        or identity.get("name")
+        or identity.get("id")
+        or "Search Console",
+    }
+
+
+def save_gsc_connection(
+    user_id: int,
+    payload: dict[str, Any],
+    *,
+    selected_site_urls: list[str] | None = None,
+    status: str | None = None,
+    connection_key: str | None = None,
+    label: str | None = None,
+) -> dict[str, Any]:
+    available_raw = payload.get("available_sites") or []
+    available: list[dict[str, str]] = []
+    for row in available_raw:
+        if isinstance(row, str):
+            url = row.strip()
+            if url:
+                available.append({"site_url": url, "permission_level": ""})
+            continue
+        url = str(row.get("site_url") or "").strip()
+        if not url:
+            continue
+        available.append(
+            {
+                "site_url": url,
+                "permission_level": str(row.get("permission_level") or ""),
+            }
+        )
+    available_urls = {a["site_url"] for a in available}
+
+    if selected_site_urls is not None:
+        selected: list[str] = []
+        for raw in selected_site_urls:
+            url = str(raw or "").strip()
+            if not url:
+                continue
+            if available_urls and url not in available_urls:
+                continue
+            if url not in selected:
+                selected.append(url)
+        if not selected:
+            raise RuntimeError("추적할 Search Console 사이트를 하나 이상 선택하세요.")
+        sites = selected
+        final_status = status or "connected"
+    else:
+        if len(available) == 1:
+            sites = [available[0]["site_url"]]
+            final_status = status or "connected"
+        else:
+            sites = []
+            final_status = status or ("pending_select" if available else "connected")
+
+    key = connection_key or payload.get("connection_key") or "default"
+    display = label if label is not None else payload.get("label") or key
+    return upsert_connection(
+        user_id,
+        PLATFORM_GSC,
+        connection_key=str(key),
+        label=str(display or ""),
+        access_token=payload.get("access_token"),
+        refresh_token=payload.get("refresh_token"),
+        expires_at=None,
+        account_ids=sites,
+        login_customer_id="",
+        status=final_status,
+        meta_json={
+            "account_count": len(sites),
+            "available_sites": available,
             "available_count": len(available),
         },
     )

@@ -3,6 +3,7 @@
 #}
 {% set _google_ok = (connections.google_ads.connected if connections is defined and connections.google_ads is defined else google_ready | default(false)) %}
 {% set _meta_ok = (connections.meta.connected if connections is defined and connections.meta is defined else meta_ready | default(false)) %}
+{% set _gsc_ok = (connections.google_search_console.connected if connections is defined and connections.google_search_console is defined else false) %}
 {% set _meta_warn = (meta_status is defined and meta_status and (meta_status.level == 'warn' or meta_status.status == 'expiring_soon')) %}
 <div class="top-chrome top-chrome--lights-only">
   <div class="top-chrome__lights" aria-label="연동 상태" title="연동 상태">
@@ -17,6 +18,10 @@
     <a class="tl" href="/connections" title="Google Ads {% if _google_ok %}연결{% else %}확인{% endif %}">
       <i class="tl-dot {% if _google_ok %}is-ok{% else %}is-bad{% endif %}"></i>
       <span>Google</span>
+    </a>
+    <a class="tl" href="/seo" title="Search Console {% if _gsc_ok %}연결{% else %}미연결{% endif %}">
+      <i class="tl-dot {% if _gsc_ok %}is-ok{% else %}is-bad{% endif %}"></i>
+      <span>SEO</span>
     </a>
     <a class="tl" href="/connections" title="Meta {% if _meta_ok %}{% if _meta_warn %}주의{% else %}연결{% endif %}{% else %}문제{% endif %}">
       <i class="tl-dot {% if not _meta_ok %}is-bad{% elif _meta_warn %}is-warn{% else %}is-ok{% endif %}"></i>

@@ -48,13 +48,25 @@ from app.services.integrations import (
     integration_overview,
 )
 from app.services.oauth import (
+    PLATFORM_GSC,
     exchange_google_code,
+    exchange_gsc_code,
     exchange_meta_code,
     google_authorize_url,
+    gsc_authorize_url,
     meta_authorize_url,
     refresh_meta_available_accounts,
     save_google_connection,
+    save_gsc_connection,
     save_meta_connection,
+)
+from app.services.seo import (
+    add_keyword,
+    create_seo_action,
+    deactivate_keyword,
+    seo_page_context,
+    sync_site,
+    upsert_sites_from_selection,
 )
 from app.services.report import (
     build_monthly_report,
@@ -1804,14 +1816,19 @@ def _request_oauth_base_url(request: Request) -> str:
 
 
 def _oauth_state_expired_flash(provider: str) -> str:
-    label = "Google" if provider == "google" else "Meta"
+    if provider == "gsc":
+        label = "Search Console"
+    elif provider == "google":
+        label = "Google"
+    else:
+        label = "Meta"
     return (
         f"{label} 로그인 세션(OAuth state)이 만료되었거나 이미 사용되었습니다.\n\n"
         "동의·권한 화면에서 오래 머물렀거나, 완료 후 뒤로가기/새로고침을 한 경우 "
         "자주 발생합니다.\n\n"
         "해결 방법\n"
         f"1. 이 화면에서 ‘{label} 로그인 추가’를 다시 누르세요.\n"
-        "2. 동의·광고 계정 허용은 바로 진행하세요.\n"
+        "2. 동의·계정 허용은 바로 진행하세요.\n"
         "3. 시크릿 창·다른 기기에서 시작했다면, 같은 브라우저에서 다시 시도하세요.\n"
         "4. 연동을 시작한 주소와 돌아오는 주소가 같은지 확인하세요 "
         "(로컬↔배포 주소를 섞으면 실패합니다)."
@@ -1842,11 +1859,13 @@ def connections_page(
     flash_action = None
     if flash and ("OAuth state" in flash or "OAuth 로그인 세션" in flash or "로그인 세션(OAuth state)" in flash):
         flash_title = "연동 세션 만료"
-        if retry in ("/oauth/google/start", "/oauth/meta/start"):
+        if retry in ("/oauth/google/start", "/oauth/meta/start", "/oauth/gsc/start"):
             flash_action = {
                 "label": "다시 연결하기",
                 "href": retry,
             }
+        elif "Search Console" in flash:
+            flash_action = {"label": "Search Console 다시 연결", "href": "/oauth/gsc/start"}
         elif "Google" in flash:
             flash_action = {"label": "Google 다시 연결", "href": "/oauth/google/start"}
         elif "Meta" in flash:
@@ -2167,3 +2186,306 @@ async def oauth_google_select(request: Request):
         "/connections?flash=" + quote("Google Ads 계정 선택 완료") + "&level=ok",
         status_code=303,
     )
+
+
+@app.post("/connections/gsc/disconnect")
+async def disconnect_gsc(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    cid = form.get("connection_id")
+    connection_id = int(cid) if cid else None
+    delete_connection(int(user["id"]), PLATFORM_GSC, connection_id=connection_id)
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("Search Console 로그인을 해제했습니다.")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.get("/oauth/gsc/start")
+def oauth_gsc_start(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    if not (settings.google_ads_client_id and settings.google_ads_client_secret):
+        return RedirectResponse(
+            "/connections?flash=GOOGLE_ADS_CLIENT_ID/SECRET%20필요&level=danger",
+            status_code=303,
+        )
+    base_url = _request_oauth_base_url(request)
+    state = save_oauth_state(
+        int(user["id"]), PLATFORM_GSC, {"mode": "add", "base_url": base_url}
+    )
+    try:
+        url = gsc_authorize_url(state, settings, base_url=base_url)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/oauth/gsc/callback")
+def oauth_gsc_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    if error:
+        return RedirectResponse(
+            "/connections?flash=" + quote("Search Console 동의 취소") + "&level=warn",
+            status_code=303,
+        )
+    if not code or not state:
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("Search Console 콜백 파라미터 없음")
+            + "&level=danger",
+            status_code=303,
+        )
+    consumed = consume_oauth_state(state, PLATFORM_GSC)
+    if not consumed:
+        user = current_user(request)
+        uid = int(user["id"]) if user else None
+        if recent_platform_connection(PLATFORM_GSC, user_id=uid):
+            return RedirectResponse(
+                "/connections?flash="
+                + quote("Search Console 로그인이 이미 반영되었습니다. 사이트를 확인하세요.")
+                + "&level=ok",
+                status_code=303,
+            )
+        return RedirectResponse(
+            "/connections?flash="
+            + quote(_oauth_state_expired_flash("gsc"))
+            + "&level=danger&retry="
+            + quote("/oauth/gsc/start"),
+            status_code=303,
+        )
+    user_id, oauth_payload = consumed
+    try:
+        payload = exchange_gsc_code(
+            code,
+            base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request),
+        )
+        conn = save_gsc_connection(user_id, payload)
+        if (conn or {}).get("status") == "connected" and (conn or {}).get(
+            "account_ids_list"
+        ):
+            upsert_sites_from_selection(
+                user_id,
+                int(conn["id"]),
+                list(conn.get("account_ids_list") or []),
+            )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote('Search Console 연동 실패: ' + str(exc)[:100])}&level=danger",
+            status_code=303,
+        )
+    if (conn or {}).get("status") == "pending_select":
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("Search Console 로그인 추가됨. 사이트를 선택하세요.")
+            + "&level=ok",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("Search Console 연결 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/oauth/gsc/select")
+async def oauth_gsc_select(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    selected = [str(v) for v in form.getlist("site_urls") if str(v).strip()]
+    cid_raw = form.get("connection_id")
+    connection_id = int(cid_raw) if cid_raw else None
+    conn = get_connection(int(user["id"]), PLATFORM_GSC, connection_id=connection_id)
+    if not conn or not conn.get("refresh_token"):
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("먼저 Search Console 연결을 하세요")
+            + "&level=danger",
+            status_code=303,
+        )
+    try:
+        upsert_sites_from_selection(int(user["id"]), int(conn["id"]), selected)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("Search Console 사이트 선택 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.get("/seo", response_class=HTMLResponse)
+def seo_page(
+    request: Request,
+    site_id: int | None = None,
+    date: str | None = None,
+    flash: str | None = None,
+    level: str | None = None,
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    uid = int(user["id"])
+    ctx = seo_page_context(uid, site_id=site_id, metric_date=date)
+    status = connection_status_summary(uid)
+    settings = settings_for_user(uid)
+    integrations = integration_overview()
+    return templates.TemplateResponse(
+        request,
+        "seo.html",
+        {
+            "app_name": get_settings().app_name,
+            "user": user,
+            "team": team_overview(user_id=uid),
+            "flash": flash,
+            "flash_level": level or "ok",
+            "llm_ready": get_settings().llm_configured,
+            "email_ready": get_settings().email_configured,
+            "google_ready": settings.google_ads_configured,
+            "meta_ready": settings.meta_configured,
+            "integrations": integrations,
+            "meta_status": integrations["meta"],
+            "connections": status,
+            **ctx,
+        },
+    )
+
+
+@app.post("/seo/keywords/add")
+async def seo_keywords_add(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    site_id = int(form.get("site_id") or 0)
+    keyword = str(form.get("keyword") or "")
+    target_url = str(form.get("target_url") or "")
+    try:
+        add_keyword(site_id, keyword, user_id=int(user["id"]), target_url=target_url)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/seo?site_id={site_id}&flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        f"/seo?site_id={site_id}&flash={quote('추적 키워드를 추가했습니다.')}&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/seo/keywords/deactivate")
+async def seo_keywords_deactivate(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    site_id = int(form.get("site_id") or 0)
+    keyword_id = int(form.get("keyword_id") or 0)
+    deactivate_keyword(keyword_id, user_id=int(user["id"]))
+    return RedirectResponse(
+        f"/seo?site_id={site_id}&flash={quote('추적을 중지했습니다.')}&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/seo/discover/add")
+async def seo_discover_add(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    site_id = int(form.get("site_id") or 0)
+    keyword = str(form.get("keyword") or "")
+    try:
+        add_keyword(site_id, keyword, user_id=int(user["id"]))
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/seo?site_id={site_id}&flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        f"/seo?site_id={site_id}&flash={quote('발굴 키워드를 추적에 추가했습니다.')}&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/seo/actions/create")
+async def seo_actions_create(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    site_id = int(form.get("site_id") or 0)
+    keyword_id_raw = form.get("keyword_id")
+    keyword_id = int(keyword_id_raw) if keyword_id_raw else None
+    metric_date = str(form.get("metric_date") or "") or None
+    title = str(form.get("title") or "").strip()
+    notes = str(form.get("notes") or "")
+    if not title:
+        kw = str(form.get("keyword") or "").strip()
+        title = f"{kw} 노출 개선" if kw else "검색 노출 조치"
+    try:
+        create_seo_action(
+            user_id=int(user["id"]),
+            site_id=site_id,
+            title=title,
+            keyword_id=keyword_id,
+            metric_date=metric_date,
+            notes=notes,
+            create_task=True,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/seo?site_id={site_id}&flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    q = f"/seo?site_id={site_id}"
+    if metric_date:
+        q += f"&date={quote(metric_date)}"
+    return RedirectResponse(
+        q + f"&flash={quote('조치 할 일을 만들었습니다.')}&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/seo/sync")
+async def seo_sync_now(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    site_id = int(form.get("site_id") or 0)
+    metric_date = str(form.get("metric_date") or "") or None
+    try:
+        result = sync_site(site_id, user_id=int(user["id"]), metric_date=metric_date)
+        day = result.get("metric_date") or ""
+        return RedirectResponse(
+            f"/seo?site_id={site_id}&date={quote(day)}"
+            f"&flash={quote('Search Console 데이터를 동기화했습니다.')}&level=ok",
+            status_code=303,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/seo?site_id={site_id}&flash={quote(str(exc)[:160])}&level=danger",
+            status_code=303,
+        )

@@ -460,15 +460,55 @@ def _connection_card(conn: dict[str, Any], platform: str) -> dict[str, Any]:
     }
 
 
+def _gsc_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
+    extra = conn.get("meta") or {}
+    available = extra.get("available_sites") or []
+    normalized: list[dict[str, str]] = []
+    for row in available:
+        if isinstance(row, str):
+            url = row.strip()
+            if url:
+                normalized.append({"site_url": url, "permission_level": ""})
+            continue
+        url = str(row.get("site_url") or "").strip()
+        if not url:
+            continue
+        normalized.append(
+            {
+                "site_url": url,
+                "permission_level": str(row.get("permission_level") or ""),
+            }
+        )
+    selected = list(conn.get("account_ids_list") or [])
+    return {
+        "id": conn.get("id"),
+        "connection_key": conn.get("connection_key") or "default",
+        "label": conn.get("label") or conn.get("connection_key") or "Search Console",
+        "status": conn.get("status") or "disconnected",
+        "account_ids": selected,
+        "selected_sites": selected,
+        "available_sites": normalized,
+        "needs_select": bool(
+            conn.get("refresh_token")
+            and (conn.get("status") == "pending_select" or normalized)
+        ),
+    }
+
+
 def connection_status_summary(user_id: int) -> dict[str, Any]:
     settings = get_settings()
     meta_list = list_connections(user_id, "meta")
     google_list = list_connections(user_id, "google_ads")
+    gsc_list = list_connections(user_id, "google_search_console")
     meta_cards = [_connection_card(c, "meta") for c in meta_list if c]
     google_cards = [_connection_card(c, "google_ads") for c in google_list if c]
+    gsc_cards = [_gsc_connection_card(c) for c in gsc_list if c]
     meta_ready = any(c.get("status") == "connected" and c.get("account_ids") for c in meta_cards)
     google_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in google_cards
+    )
+    gsc_ready = any(
+        c.get("status") == "connected" and c.get("account_ids") for c in gsc_cards
     )
     return {
         "meta": {
@@ -492,6 +532,17 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
                 else "disconnected"
             ),
             "env_fallback": settings.google_ads_configured and not google_ready,
+        },
+        "google_search_console": {
+            "connected": gsc_ready,
+            "connections": gsc_cards,
+            "account_ids": [a for c in gsc_cards for a in (c.get("account_ids") or [])],
+            "status": "connected" if gsc_ready else (
+                "pending_select"
+                if any(c.get("status") == "pending_select" for c in gsc_cards)
+                else "disconnected"
+            ),
+            "env_fallback": False,
         },
         "meta_app_ready": settings.meta_app_credentials_ready,
         "google_oauth_ready": bool(
