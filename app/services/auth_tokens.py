@@ -118,17 +118,28 @@ def send_password_reset_email(*, user_id: int, email: str) -> dict:
     link = _app_url(f"/reset-password?token={token}")
     name = get_settings().app_name
     html = f"""
-    <p>비밀번호 재설정 요청이 있었습니다.</p>
-    <p><a href="{link}">비밀번호 다시 설정하기</a></p>
-    <p style="color:#667085;font-size:13px">링크는 2시간 동안 유효합니다. 요청하지 않았다면 이 메일을 무시하세요.</p>
+    <p>안녕하세요, <strong>{name}</strong> 비밀번호 재설정 요청을 받았습니다.</p>
+    <p>아래 버튼을 눌러 새 비밀번호를 설정하세요. 링크는 <strong>2시간</strong> 동안만 유효합니다.</p>
+    <p style="margin:20px 0">
+      <a href="{link}" style="display:inline-block;background:#2960e2;color:#fff;text-decoration:none;
+        padding:12px 18px;border-radius:8px;font-weight:600">비밀번호 다시 설정하기</a>
+    </p>
+    <p style="color:#667085;font-size:13px">버튼이 동작하지 않으면 이 주소를 브라우저에 붙여넣으세요.<br />{link}</p>
+    <p style="color:#667085;font-size:13px">요청하지 않았다면 이 메일을 무시하셔도 됩니다. 비밀번호는 변경되지 않습니다.</p>
     """
     from app.services.email_brand import wrap_email_html
 
+    text = (
+        f"{name} 비밀번호 재설정 요청입니다.\n\n"
+        f"다음 링크에서 새 비밀번호를 설정하세요 (2시간 유효):\n{link}\n\n"
+        "요청하지 않았다면 이 메일을 무시하세요."
+    )
     return send_email(
-        f"[{name}] 비밀번호 재설정",
-        wrap_email_html("비밀번호 재설정", html),
-        f"비밀번호 재설정: {link}",
+        f"{name} 비밀번호 재설정 안내",
+        wrap_email_html("비밀번호 재설정", html, kind="auth"),
+        text,
         recipients=[email],
+        category="auth-reset",
     )
 
 
@@ -137,17 +148,26 @@ def send_verify_email(*, user_id: int, email: str) -> dict:
     link = _app_url(f"/verify-email?token={token}")
     name = get_settings().app_name
     html = f"""
-    <p>{name} 가입을 환영합니다.</p>
-    <p><a href="{link}">이메일 인증하기</a></p>
-    <p style="color:#667085;font-size:13px">링크는 48시간 동안 유효합니다.</p>
+    <p><strong>{name}</strong> 가입을 환영합니다.</p>
+    <p>아래 버튼으로 이메일 인증을 완료해 주세요. 링크는 <strong>48시간</strong> 동안 유효합니다.</p>
+    <p style="margin:20px 0">
+      <a href="{link}" style="display:inline-block;background:#2960e2;color:#fff;text-decoration:none;
+        padding:12px 18px;border-radius:8px;font-weight:600">이메일 인증하기</a>
+    </p>
+    <p style="color:#667085;font-size:13px">버튼이 동작하지 않으면 이 주소를 브라우저에 붙여넣으세요.<br />{link}</p>
     """
     from app.services.email_brand import wrap_email_html
 
+    text = (
+        f"{name} 가입을 환영합니다.\n\n"
+        f"이메일 인증 링크 (48시간 유효):\n{link}\n"
+    )
     return send_email(
-        f"[{name}] 이메일 인증",
-        wrap_email_html("이메일 인증", html),
-        f"이메일 인증: {link}",
+        f"{name} 이메일 인증 안내",
+        wrap_email_html("이메일 인증", html, kind="auth"),
+        text,
         recipients=[email],
+        category="auth-verify",
     )
 
 
