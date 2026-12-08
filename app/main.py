@@ -958,7 +958,7 @@ def logout(request: Request):
     from app.services.auth import SESSION_COOKIE, destroy_session
 
     destroy_session(request.cookies.get(SESSION_COOKIE))
-    resp = RedirectResponse("/login", status_code=303)
+    resp = RedirectResponse("/", status_code=303)
     clear_session_cookie(resp)
     return resp
 
