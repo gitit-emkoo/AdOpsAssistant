@@ -32,14 +32,39 @@
       {% if onboarding %}
       <div class="onboard-card" id="onboardCard">
         <div class="onboard-card__head">
-          <strong>시작하기</strong>
-          <span class="muted">광고 계정을 연결하면 대시보드에 성과가 채워집니다.</span>
+          <strong>시작하기 · 1/2 계정 연동</strong>
+          <span class="muted">Meta 또는 Google Ads를 연결한 뒤, 리포트 메일 수신자를 등록하세요.</span>
         </div>
         <ol class="onboard-steps">
-          <li class="{% if status.meta.connected %}is-done{% endif %}">Meta 로그인 추가{% if status.meta.connected %} · 완료{% endif %}</li>
-          <li class="{% if status.google_ads.connected %}is-done{% endif %}">Google Ads 로그인 추가{% if status.google_ads.connected %} · 완료{% endif %}</li>
-          <li>연결 후 <a href="/">대시보드</a>에서 성과·할 일 확인</li>
+          <li class="{% if status.meta.connected or status.google_ads.connected %}is-done{% endif %}">
+            Meta 또는 Google Ads 로그인
+            {% if status.meta.connected or status.google_ads.connected %} · 완료{% endif %}
+          </li>
+          <li class="{% if status.google_ads.connected %}is-done{% endif %}">
+            (선택) Google Ads 추가{% if status.google_ads.connected %} · 완료{% endif %}
+          </li>
+          <li>
+            {% if status.meta.connected or status.google_ads.connected %}
+              <a href="/reports">리포트 메일 수신자</a> 등록 → 대시보드
+            {% else %}
+              연동 후 수신자 등록
+            {% endif %}
+          </li>
         </ol>
+        {% if status.meta.connected or status.google_ads.connected %}
+        <div class="form-actions" style="margin-top:0.75rem">
+          <a class="btn-link-primary" href="/reports">다음: 수신자 설정</a>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if status.google_ads.needs_reconnect or status.google_search_console.needs_reconnect %}
+      <div class="onboard-card" style="margin-bottom:1rem">
+        <div class="onboard-card__head">
+          <strong>재연결 필요</strong>
+          <span class="muted">아래 Google 로그인 토큰이 만료·폐기되었습니다. “연결됨”이 아니라 다시 로그인해야 수집이 됩니다.</span>
+        </div>
       </div>
       {% endif %}
 
@@ -122,7 +147,9 @@
         <article class="panel">
           <div class="panel-head">
             <h2>Google Ads</h2>
-            {% if status.google_ads.connected %}
+            {% if status.google_ads.needs_reconnect %}
+              <span class="platform-badge">재연결 필요</span>
+            {% elif status.google_ads.connected %}
               <span class="platform-badge google">연결 {{ status.google_ads.connections|length }}개</span>
             {% elif status.google_ads.status == 'pending_select' %}
               <span class="platform-badge">계정 선택 필요</span>
@@ -137,8 +164,12 @@
           <section class="conn-block">
             <div class="panel-head" style="margin-bottom:0.4rem">
               <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
+              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
             </div>
+            {% if conn.needs_reconnect %}
+            <p class="hint-error" style="margin:0.35rem 0">토큰이 만료·폐기되었습니다. 이 로그인을 해제한 뒤 다시 Google 로그인 추가를 눌러 주세요.</p>
+            {% if conn.auth_error %}<p class="muted" style="font-size:0.8rem">{{ conn.auth_error }}</p>{% endif %}
+            {% endif %}
             {% if conn.account_ids and conn.status == 'connected' %}
             <p class="muted">수집 고객: {{ conn.account_ids | join(', ') }}</p>
             {% endif %}
@@ -183,7 +214,9 @@
         <article class="panel">
           <div class="panel-head">
             <h2>검색 (Search Console)</h2>
-            {% if status.google_search_console.connected %}
+            {% if status.google_search_console.needs_reconnect %}
+              <span class="platform-badge">재연결 필요</span>
+            {% elif status.google_search_console.connected %}
               <span class="platform-badge google">연결 {{ status.google_search_console.connections|length }}개</span>
             {% elif status.google_search_console.status == 'pending_select' %}
               <span class="platform-badge">사이트 선택 필요</span>
@@ -197,8 +230,11 @@
           <section class="conn-block">
             <div class="panel-head" style="margin-bottom:0.4rem">
               <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
+              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
             </div>
+            {% if conn.needs_reconnect %}
+            <p class="hint-error" style="margin:0.35rem 0">Search Console 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
+            {% endif %}
             {% if conn.selected_sites and conn.status == 'connected' %}
             <ul class="account-selected-list">
               {% for url in conn.selected_sites %}

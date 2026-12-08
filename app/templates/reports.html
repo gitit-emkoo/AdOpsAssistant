@@ -26,6 +26,15 @@
       <script type="application/json" id="flashBootstrap">{{ {"message": flash, "level": flash_level or "ok"} | tojson }}</script>
       {% endif %}
 
+      {% if onboarding and onboarding.show and onboarding.ads_ready and not onboarding.has_recipients %}
+      <div class="onboard-card" style="margin-bottom:1rem">
+        <div class="onboard-card__head">
+          <strong>시작하기 · 2/2 수신자</strong>
+          <span class="muted">매일·월간 리포트를 받을 이메일을 아래에 추가하면 온보딩이 완료됩니다.</span>
+        </div>
+      </div>
+      {% endif %}
+
       <main class="layout layout--report">
         <article class="panel">
           <div class="panel-head">

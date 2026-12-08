@@ -75,19 +75,34 @@
 
 ---
 
-## Phase 3 — 앱 공개 UX/기능 `[진행 중]`
+## Phase 3 — 앱 공개 UX/기능 `[앱 항목 완료 · Phase 2와 병렬]`
 
 검증과 병렬 가능.
 
-- [ ] Google 토큰 만료 시 “연결됨”이 아니라 **재연결 필요** 명확화
+- [x] Google 토큰 만료 시 “연결됨”이 아니라 **재연결 필요** 명확화
 - [x] 연동 페이지에 검증 전 임시 안내(“계속 진행” 가이드)
-- [ ] 온보딩: 가입 → 연동 → 수신자 흐름 고정
+- [x] 온보딩: 가입 → 연동 → 수신자 흐름 고정
 - [x] 연동 상태를 상단 신호등으로 이동 (레일 정리)
 - [x] 설정/계정 아이콘 메뉴 (로그아웃·약관·계정·2FA·탈퇴)
 - [x] 팀 햄버거 메뉴
 - [x] Gemini식 고정 사이드바 (메뉴·메모·하단 계정/설정 + 접기)
 - [x] 랜딩/소개 페이지 (`/` 비로그인 → AdPulse 랜딩)
 - [x] SEO 검색 노출 (Google Search Console 연동·일일 키워드 표·발굴·조치)
+
+---
+
+## 지금 운영자 할 일 (Phase 2)
+
+앱 쪽 Phase 3 체크는 끝났습니다. 공개 출시 블로커는 **Google Cloud 콘솔**입니다.
+
+1. 프로젝트 Owner 계정(시크릿 창 권장)으로 로그인  
+2. [Credentials](https://console.cloud.google.com/apis/credentials?project=adops-assistant)  
+   - Redirect URI: `/oauth/google/callback`, `/oauth/gsc/callback`  
+3. [OAuth 동의 화면](https://console.cloud.google.com/apis/credentials/consent?project=adops-assistant)  
+   - External → **In production**  
+   - Scope: `adwords`, `webmasters.readonly`, openid/email/profile  
+4. (가능하면) 자체 도메인으로 Authorized domains 소유 확인  
+5. 검증 제출 + 데모 영상 — 상세: [`phase2-google-oauth.md`](./phase2-google-oauth.md)
 
 ---
 

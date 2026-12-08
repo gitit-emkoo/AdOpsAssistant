@@ -219,6 +219,10 @@ def get_active_ads(
     items = [i for i in items if _is_running_on(i, metric_date)]
     items.sort(key=lambda x: (-float(x.get("spend") or 0), x.get("name") or ""))
     errors = _dedupe_errors(errors)
+    if user_id is not None and errors:
+        from app.services.connections import mark_google_auth_failures_from_errors
+
+        mark_google_auth_failures_from_errors(int(user_id), errors)
     payload = {
         "metric_date": metric_date,
         "items": items,

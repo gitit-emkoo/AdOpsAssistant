@@ -445,17 +445,21 @@ def _connection_card(conn: dict[str, Any], platform: str) -> dict[str, Any]:
     if not available and conn.get("account_ids_list"):
         available = list(conn.get("account_ids_list") or [])
     selected = conn.get("account_ids_list") or []
+    status = conn.get("status") or "disconnected"
     return {
         "id": conn.get("id"),
         "connection_key": conn.get("connection_key") or "default",
         "label": conn.get("label") or conn.get("connection_key") or "Google",
-        "status": conn.get("status") or "disconnected",
+        "status": status,
         "account_ids": selected,
         "available_customers": available,
         "login_customer_id": conn.get("login_customer_id") or "",
+        "needs_reconnect": status == "needs_reconnect",
+        "auth_error": str(extra.get("auth_error") or ""),
         "needs_select": bool(
             conn.get("refresh_token")
-            and (conn.get("status") == "pending_select" or available)
+            and status != "needs_reconnect"
+            and (status == "pending_select" or available)
         ),
     }
 
@@ -480,17 +484,21 @@ def _gsc_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
             }
         )
     selected = list(conn.get("account_ids_list") or [])
+    status = conn.get("status") or "disconnected"
     return {
         "id": conn.get("id"),
         "connection_key": conn.get("connection_key") or "default",
         "label": conn.get("label") or conn.get("connection_key") or "Search Console",
-        "status": conn.get("status") or "disconnected",
+        "status": status,
         "account_ids": selected,
         "selected_sites": selected,
         "available_sites": normalized,
+        "needs_reconnect": status == "needs_reconnect",
+        "auth_error": str((conn.get("meta") or {}).get("auth_error") or ""),
         "needs_select": bool(
             conn.get("refresh_token")
-            and (conn.get("status") == "pending_select" or normalized)
+            and status != "needs_reconnect"
+            and (status == "pending_select" or normalized)
         ),
     }
 
@@ -507,45 +515,196 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
     google_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in google_cards
     )
+    google_needs_reconnect = any(c.get("needs_reconnect") for c in google_cards)
     gsc_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in gsc_cards
     )
+    gsc_needs_reconnect = any(c.get("status") == "needs_reconnect" for c in gsc_cards)
+
+    def _platform_status(
+        *,
+        ready: bool,
+        cards: list[dict[str, Any]],
+        needs_reconnect: bool = False,
+    ) -> str:
+        if ready:
+            return "connected"
+        if needs_reconnect:
+            return "needs_reconnect"
+        if any(c.get("status") == "pending_select" for c in cards):
+            return "pending_select"
+        return "disconnected"
+
     return {
         "meta": {
             "connected": meta_ready,
             "connections": meta_cards,
             "account_ids": [a for c in meta_cards for a in (c.get("account_ids") or [])],
-            "status": "connected" if meta_ready else (
-                "pending_select"
-                if any(c.get("status") == "pending_select" for c in meta_cards)
-                else "disconnected"
-            ),
+            "status": _platform_status(ready=meta_ready, cards=meta_cards),
             "env_fallback": settings.meta_configured and not meta_ready,
+            "needs_reconnect": False,
         },
         "google_ads": {
             "connected": google_ready,
             "connections": google_cards,
             "account_ids": [a for c in google_cards for a in (c.get("account_ids") or [])],
-            "status": "connected" if google_ready else (
-                "pending_select"
-                if any(c.get("status") == "pending_select" for c in google_cards)
-                else "disconnected"
+            "status": _platform_status(
+                ready=google_ready,
+                cards=google_cards,
+                needs_reconnect=google_needs_reconnect,
             ),
-            "env_fallback": settings.google_ads_configured and not google_ready,
+            "env_fallback": settings.google_ads_configured and not google_ready and not google_needs_reconnect,
+            "needs_reconnect": google_needs_reconnect,
         },
         "google_search_console": {
             "connected": gsc_ready,
             "connections": gsc_cards,
             "account_ids": [a for c in gsc_cards for a in (c.get("account_ids") or [])],
-            "status": "connected" if gsc_ready else (
-                "pending_select"
-                if any(c.get("status") == "pending_select" for c in gsc_cards)
-                else "disconnected"
+            "status": _platform_status(
+                ready=gsc_ready,
+                cards=gsc_cards,
+                needs_reconnect=gsc_needs_reconnect,
             ),
             "env_fallback": False,
+            "needs_reconnect": gsc_needs_reconnect,
         },
         "meta_app_ready": settings.meta_app_credentials_ready,
         "google_oauth_ready": bool(
             settings.google_ads_client_id and settings.google_ads_client_secret
         ),
     }
+
+
+def mark_connection_needs_reconnect(
+    user_id: int,
+    platform: str,
+    *,
+    connection_id: int | None = None,
+    error: str = "",
+) -> int:
+    """Mark OAuth connection(s) as needing reconnect (e.g. invalid_grant)."""
+    ts = now_iso()
+    msg = (error or "")[:400]
+    with get_conn() as conn:
+        if connection_id is not None:
+            rows = conn.execute(
+                """
+                SELECT id, meta_json FROM ad_connections
+                WHERE id = ? AND user_id = ? AND platform = ?
+                """,
+                (connection_id, user_id, platform),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, meta_json FROM ad_connections
+                WHERE user_id = ? AND platform = ?
+                """,
+                (user_id, platform),
+            ).fetchall()
+        updated = 0
+        for row in rows:
+            extra = _parse_json(row["meta_json"] if "meta_json" in row.keys() else "{}")
+            extra["auth_error"] = msg
+            extra["auth_error_at"] = ts
+            conn.execute(
+                """
+                UPDATE ad_connections
+                SET status = 'needs_reconnect', meta_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (json.dumps(extra, ensure_ascii=False), ts, int(row["id"])),
+            )
+            updated += 1
+    return updated
+
+
+def clear_connection_auth_error(
+    user_id: int,
+    platform: str,
+    *,
+    connection_id: int | None = None,
+) -> None:
+    with get_conn() as conn:
+        if connection_id is not None:
+            rows = conn.execute(
+                """
+                SELECT id, meta_json, account_ids, status FROM ad_connections
+                WHERE id = ? AND user_id = ? AND platform = ?
+                """,
+                (connection_id, user_id, platform),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT id, meta_json, account_ids, status FROM ad_connections
+                WHERE user_id = ? AND platform = ?
+                """,
+                (user_id, platform),
+            ).fetchall()
+        for row in rows:
+            extra = _parse_json(row["meta_json"] if "meta_json" in row.keys() else "{}")
+            extra.pop("auth_error", None)
+            extra.pop("auth_error_at", None)
+            accounts = str(row["account_ids"] or "").strip()
+            new_status = "connected" if accounts else "pending_select"
+            conn.execute(
+                """
+                UPDATE ad_connections
+                SET status = ?, meta_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (new_status, json.dumps(extra, ensure_ascii=False), now_iso(), int(row["id"])),
+            )
+
+
+def is_google_auth_error(exc: BaseException | str) -> bool:
+    text = str(exc).lower()
+    return any(
+        token in text
+        for token in (
+            "invalid_grant",
+            "token has been expired",
+            "token has been revoked",
+            "refresh token is invalid",
+            "token has been expired or revoked",
+        )
+    )
+
+
+def probe_google_connections(user_id: int, *, platform: str = "google_ads") -> list[dict[str, Any]]:
+    """Refresh-token health check. Marks dead tokens as needs_reconnect."""
+    from app.services.oauth import _google_access_token
+
+    settings = get_settings()
+    results: list[dict[str, Any]] = []
+    for conn in list_connections(user_id, platform):
+        if not conn or not conn.get("refresh_token"):
+            continue
+        cid = int(conn["id"])
+        try:
+            _google_access_token(str(conn["refresh_token"]), settings)
+            if conn.get("status") == "needs_reconnect":
+                clear_connection_auth_error(user_id, platform, connection_id=cid)
+            results.append({"id": cid, "ok": True})
+        except Exception as exc:  # noqa: BLE001
+            if is_google_auth_error(exc) or "invalid_grant" in str(exc).lower():
+                mark_connection_needs_reconnect(
+                    user_id, platform, connection_id=cid, error=str(exc)[:300]
+                )
+                results.append({"id": cid, "ok": False, "error": str(exc)[:200]})
+            else:
+                results.append({"id": cid, "ok": False, "soft_error": str(exc)[:200]})
+    return results
+
+
+def mark_google_auth_failures_from_errors(user_id: int, errors: list[str] | None) -> bool:
+    """If live fetch errors look like dead Google OAuth, flip connection status."""
+    notes = errors or []
+    if not any(is_google_auth_error(e) or "invalid_grant" in str(e).lower() for e in notes):
+        return False
+    hit = next(
+        (e for e in notes if is_google_auth_error(e) or "invalid_grant" in str(e).lower()),
+        "Google OAuth token invalid",
+    )
+    return mark_connection_needs_reconnect(user_id, "google_ads", error=str(hit)) > 0

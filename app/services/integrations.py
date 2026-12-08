@@ -333,11 +333,11 @@ def token_guide() -> dict[str, Any]:
             "더 오래 쓰려면 나중에 Business Manager 시스템 사용자 토큰으로 업그레이드",
         ],
         "google": [
-            "Google 쪽 오류는 Meta 장기토큰과 무관합니다. Refresh Token을 다시 발급하세요.",
-            "로컬에서 scripts/google_ads_oauth.py 를 실행해 Google 로그인·동의를 완료하세요.",
-            "발급된 GOOGLE_ADS_REFRESH_TOKEN 을 로컬 .env와 Oracle 서버 .env에 넣으세요.",
-            "웹에서 'API 새로고침' 또는 진행 중 광고 '새로고침'을 누르세요.",
-            "참고: 비밀번호를 바꾸거나 동의를 취소하면 refresh token이 즉시 무효가 됩니다.",
+            "Google 오류는 Meta 장기토큰과 무관합니다. 웹에서 해당 Google 로그인을 해제한 뒤 다시 연결하세요.",
+            "계정 연동 → Google Ads에서 ‘재연결 필요’가 보이면 토큰이 만료·폐기된 상태입니다.",
+            "‘이 Google 로그인 해제’ 후 ‘Google 로그인 추가’로 새로 동의하면 됩니다.",
+            "웹에서 진행 중 광고 ‘새로고침’으로 수집을 다시 확인하세요.",
+            "참고: 비밀번호 변경·동의 취소·보안 이벤트 시 refresh token이 즉시 무효가 됩니다.",
         ],
         "links": {
             "graph_explorer": "https://developers.facebook.com/tools/explorer/",

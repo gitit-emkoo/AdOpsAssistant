@@ -37,6 +37,7 @@ from app.services.connections import (
     delete_connection,
     get_connection,
     list_connections,
+    probe_google_connections,
     save_oauth_state,
     consume_oauth_state,
     recent_platform_connection,
@@ -1177,6 +1178,7 @@ def reports_page(
     recipients = list_report_recipients(user_id=uid)
     settings = settings_for_user(uid)
     integrations = integration_overview()
+    board = onboarding_state(uid)
     return templates.TemplateResponse(
         request,
         "reports.html",
@@ -1202,6 +1204,7 @@ def reports_page(
             "integrations": integrations,
             "meta_status": integrations["meta"],
             "connections": connection_status_summary(uid),
+            "onboarding": board,
         },
     )
 
@@ -1862,6 +1865,11 @@ def connections_page(
     uid = int(user["id"])
     try:
         refresh_meta_available_accounts(uid)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        probe_google_connections(uid, platform="google_ads")
+        probe_google_connections(uid, platform="google_search_console")
     except Exception:  # noqa: BLE001
         pass
     status = connection_status_summary(uid)

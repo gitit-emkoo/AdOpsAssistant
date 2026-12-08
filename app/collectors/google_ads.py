@@ -31,8 +31,13 @@ def _access_token(settings: Settings) -> str:
                 "grant_type": "refresh_token",
             },
         )
-        resp.raise_for_status()
-        return resp.json()["access_token"]
+        data = resp.json() if resp.content else {}
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Google access token 갱신 실패: {data}")
+        token = data.get("access_token")
+        if not token:
+            raise RuntimeError(f"Google access token 없음: {data}")
+        return str(token)
 
 
 def _headers(settings: Settings, access_token: str) -> dict[str, str]:
