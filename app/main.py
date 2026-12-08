@@ -837,9 +837,22 @@ def forgot_password_submit(request: Request, email: str = Form(...)):
     message = "해당 이메일이 가입되어 있다면 재설정 메일을 보냈습니다."
     if user:
         try:
-            send_password_reset_email(user_id=int(user["id"]), email=user["email"])
+            result = send_password_reset_email(user_id=int(user["id"]), email=user["email"])
+            if not result.get("ok"):
+                import logging
+
+                logging.getLogger("adops.auth").warning(
+                    "password reset email not sent to %s: %s",
+                    user["email"],
+                    result,
+                )
         except Exception:  # noqa: BLE001
-            pass
+            import logging
+
+            logging.getLogger("adops.auth").exception(
+                "password reset email failed for %s",
+                user.get("email"),
+            )
     return templates.TemplateResponse(
         request,
         "forgot_password.html",
