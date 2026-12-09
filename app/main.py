@@ -27,6 +27,7 @@ from app.services.auth import (
     SESSION_COOKIE,
     authenticate,
     clear_session_cookie,
+    count_users,
     create_session,
     create_user,
     current_user,
@@ -1105,6 +1106,9 @@ def home(request: Request):
     user = current_user(request)
     if not user:
         settings = get_settings()
+        seat_limit = max(1, int(settings.open_beta_seat_limit or 100))
+        seat_used = count_users()
+        seats_left = max(0, seat_limit - seat_used)
         return templates.TemplateResponse(
             request,
             "landing.html",
@@ -1114,6 +1118,10 @@ def home(request: Request):
                 "support_email": settings.support_email,
                 "allow_register": settings.allow_register,
                 "start_href": "/register" if settings.allow_register else "/login",
+                "beta_seat_limit": seat_limit,
+                "beta_seat_used": seat_used,
+                "beta_seats_left": seats_left,
+                "beta_full": seats_left <= 0,
             },
         )
     settings = settings_for_user(int(user["id"]))

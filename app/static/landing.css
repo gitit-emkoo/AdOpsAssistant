@@ -329,6 +329,26 @@ body.lp {
   transform: translateY(16px);
   animation: lpRise 0.7s ease forwards 0.2s;
 }
+.lp-beta-pill {
+  margin: 0;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lp-aqua) 45%, var(--lp-line));
+  background: color-mix(in srgb, var(--lp-aqua) 12%, var(--lp-panel));
+  color: var(--lp-ink-2);
+  font-size: 0.82rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.lp-beta-pill span {
+  color: var(--lp-muted);
+  font-weight: 550;
+}
 .lp-hero__title {
   margin: 0;
   font-family: var(--lp-display);

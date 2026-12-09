@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{{ app_name }} · {{ app_tagline }} — 광고 상태, 가장 빠르게</title>
-  <meta name="description" content="메타·구글 광고 집행 여부와 성과를 한 페이지에서 확인하고, AI 어시스턴트에게 요약 브리핑을 받으세요." />
+  <title>{{ app_name }} · {{ app_tagline }} — 아침 광고 점검, 한 페이지에서</title>
+  <meta name="description" content="Meta·Google 광고가 지금 돌고 있는지 한 페이지에서 확인하고, AI에게 바로 물어보는 실무형 운영 대시보드. 오픈 베타 선착순 {{ beta_seat_limit }}명 무료." />
   {% include "_favicon.html" %}
   <meta property="og:title" content="{{ app_name }} · {{ app_tagline }}" />
+  <meta property="og:description" content="리포트 취합이 아니라, 매일 아침 광고 운영 점검. 오픈 베타 선착순 {{ beta_seat_limit }}명 무료." />
   <meta property="og:image" content="/static/logo.png?v=20261209pulse" />
   <script>
     (function () {
@@ -19,7 +20,7 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261208lp8" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261209beta1" />
 </head>
 <body class="lp">
   <div class="lp-preload" id="lpPreload" aria-hidden="true">
@@ -41,8 +42,10 @@
       </button>
       <a class="lp-link" href="/login">로그인</a>
       <a class="lp-btn lp-btn--ghost" href="#demo">데모 보기</a>
-      {% if allow_register %}
-      <a class="lp-btn lp-btn--primary lp-btn--sm" href="{{ start_href }}">시작하기</a>
+      {% if allow_register and not beta_full %}
+      <a class="lp-btn lp-btn--primary lp-btn--sm" href="{{ start_href }}">베타 참여</a>
+      {% elif allow_register %}
+      <a class="lp-btn lp-btn--primary lp-btn--sm" href="/support">문의하기</a>
       {% endif %}
     </nav>
   </header>
@@ -50,26 +53,40 @@
   <main>
     <section class="lp-hero" aria-labelledby="lpHeroTitle">
       <div class="lp-hero__copy">
-        <h1 id="lpHeroTitle" class="lp-hero__title">메타·구글 광고,<br />한 페이지에서 보고 바로 물어보세요</h1>
+        <p class="lp-beta-pill">
+          오픈 베타 · 선착순 {{ beta_seat_limit }}명 무료
+          {% if beta_full %}
+          <span>· 모집 마감</span>
+          {% else %}
+          <span>· {{ beta_seat_used }}/{{ beta_seat_limit }} 참여 중 · {{ beta_seats_left }}자리 남음</span>
+          {% endif %}
+        </p>
+        <h1 id="lpHeroTitle" class="lp-hero__title">광고 관리자 열기 전에,<br />아침 점검부터 끝내세요</h1>
         <p class="lp-hero__lead">
-          집행 여부와 핵심 성과를 한눈에 확인하고, AI에게 말로 물어보는 실무형 대시보드입니다.
+          AdPulse는 성과 보고서를 예쁘게 모아 주는 도구가 아닙니다.
+          Meta·Google이 <strong>지금 돌고 있는지</strong> 보고, AI에게 바로 물어 다음 액션을 잡는
+          <strong>실무 운영 대시보드</strong>입니다.
         </p>
         <div class="lp-hero__cta">
-          <a class="lp-btn lp-btn--primary" href="{{ start_href }}">무료로 시작하기</a>
-          <a class="lp-btn lp-btn--secondary" href="#features">기능 살펴보기</a>
+          {% if allow_register and not beta_full %}
+          <a class="lp-btn lp-btn--primary" href="{{ start_href }}">오픈 베타 무료로 시작</a>
+          {% else %}
+          <a class="lp-btn lp-btn--primary" href="/support">베타 문의하기</a>
+          {% endif %}
+          <a class="lp-btn lp-btn--secondary" href="#features">무엇이 다른지</a>
         </div>
         <ul class="lp-hero__points">
           <li>
-            <strong>원페이지 현황</strong>
-            <span>Meta·Google ON/OFF와 지출을 한 화면에서</span>
+            <strong>실행 상태 한눈에</strong>
+            <span>채널별 ON/OFF·지출을 한 페이지에서 아침 점검</span>
           </li>
           <li>
-            <strong>AI 브리핑</strong>
-            <span>표 대신 대화로 성과·이상 징후 확인</span>
+            <strong>AI에게 말로 묻기</strong>
+            <span>“어제보다 이상한 캠페인?”을 표 대신 대화로</span>
           </li>
           <li>
-            <strong>가벼운 연동</strong>
-            <span>API 연결 후 매일 아침 바로 점검</span>
+            <strong>할 일·메일 리포트까지</strong>
+            <span>점검 후 바로 움직일 운영 루틴을 한곳에</span>
           </li>
         </ul>
       </div>
@@ -115,10 +132,12 @@
 
     <section class="lp-section lp-why" aria-labelledby="lpWhyTitle">
       <div class="lp-section__inner">
-        <h2 id="lpWhyTitle" class="lp-section__title">광고 확인에 쓰던 시간을 줄이세요</h2>
+        <h2 id="lpWhyTitle" class="lp-section__title">리포트 취합이 아니라, 아침 운영 펄스</h2>
         <p class="lp-section__body">
-          메타 광고 관리자와 구글 애즈를 번갈아 열며 “지금 돌고 있나?”, “어제보다 효율이 어떻지?”를
-          따로 찾을 필요가 없습니다. 상태와 핵심 숫자만 한곳에 모았습니다.
+          매체별 관리자를 열어 “돌고 있나?”를 확인하는 데 아침이 갑니다.
+          AdPulse는 상태 확인 → AI 브리핑 → 할 일·메일까지 이어지는
+          <strong>짧은 운영 루프</strong>에 맞춰져 있습니다.
+          채널을 더 늘리는 확장(네이버·카카오·GA4)은 베타 피드백 다음에 붙입니다.
         </p>
       </div>
     </section>
@@ -130,17 +149,17 @@
           <li>
             <span class="lp-feature-grid__num">01</span>
             <h3>한 페이지 실시간 현황</h3>
-            <p>메타·구글 진행 상태와 주요 지표를 한 화면에서 정리합니다. 채널을 오가는 수고를 줄입니다.</p>
+            <p>Meta·Google 진행 상태와 핵심 지출을 한 화면에서. 채널을 오가며 확인하는 시간을 줄입니다.</p>
           </li>
           <li>
             <span class="lp-feature-grid__num">02</span>
             <h3>말로 묻는 AI 어시스턴트</h3>
-            <p>복잡한 표를 뒤지지 않고 성과 추이·비교·이상 징후를 대화처럼 질문하세요.</p>
+            <p>표만 보는 대신 “어제보다 이상한 캠페인?”을 대화로 물어 브리핑을 받습니다.</p>
           </li>
           <li>
             <span class="lp-feature-grid__num">03</span>
-            <h3>빠른 연동, 가벼운 운영</h3>
-            <p>무거운 BI 대신 계정만 연결하면 됩니다. 세팅에 매달리지 않는 실무형 대시보드입니다.</p>
+            <h3>할 일·메일 리포트</h3>
+            <p>점검 후 바로 움직일 일정과, 매일/월간 메일 리포트로 팀과 공유합니다.</p>
           </li>
         </ol>
       </div>
@@ -159,7 +178,7 @@
             <article class="lp-slide">
               <div class="lp-slide__visual lp-slide__visual--chat"></div>
               <h3>마케터</h3>
-              <p>메타·구글을 같이 보며 요약 브리핑이 필요할 때.</p>
+              <p>Meta·Google을 같이 보며 요약 브리핑이 필요할 때.</p>
             </article>
             <article class="lp-slide">
               <div class="lp-slide__visual lp-slide__visual--team"></div>
@@ -182,32 +201,45 @@
         <h2 id="lpFaqTitle" class="lp-section__title">자주 묻는 질문</h2>
         <div class="lp-faq__list">
           <details class="lp-faq__item" open>
-            <summary>어떤 광고 채널을 지원하나요?</summary>
-            <p>메타(Meta)와 구글(Google) 광고 API를 연동해 진행 상태와 성과를 한 페이지에서 확인할 수 있습니다.</p>
+            <summary>오픈 베타는 정말 무료인가요? 결제는요?</summary>
+            <p>선착순 {{ beta_seat_limit }}명까지는 결제 없이 이용합니다. 결제 연동은 아직 없습니다. {{ beta_seat_limit }}명 이후 유료 전환을 검토할 예정이며, 베타 참여자에게 먼저 안내합니다.</p>
+          </details>
+          <details class="lp-faq__item">
+            <summary>통합 리포트 대시보드랑 뭐가 다른가요?</summary>
+            <p>AdPulse는 ROAS 보고서 취합보다 <strong>매일 아침 운영 점검</strong>에 초점을 둡니다. 실행 상태 확인, AI 질의, 할 일·메일 루틴이 핵심이고, 네이버·카카오·GA4 확장은 베타 피드백 후 순차로 붙입니다.</p>
+          </details>
+          <details class="lp-faq__item">
+            <summary>지금 어떤 광고 채널을 지원하나요?</summary>
+            <p>현재 Meta와 Google Ads, 그리고 Google Search Console(검색 노출)을 지원합니다.</p>
           </details>
           <details class="lp-faq__item">
             <summary>AI에게 어떤 걸 물어볼 수 있나요?</summary>
-            <p>진행 중인 캠페인 현황, 성과 비교, 이상 징후처럼 궁금한 광고 데이터를 대화 형식으로 질문할 수 있습니다.</p>
+            <p>진행 중 캠페인 현황, 성과 비교, 이상 징후처럼 궁금한 광고 데이터를 대화 형식으로 질문할 수 있습니다.</p>
           </details>
           <details class="lp-faq__item">
             <summary>기존 광고 관리자를 완전히 대체하나요?</summary>
-            <p>세부 세팅·깊은 관리는 각 채널에서 이어가시고, 일상적인 상태 체크와 성과 파악·질의는 AdPulse에서 더 빠르게 처리하도록 돕습니다.</p>
-          </details>
-          <details class="lp-faq__item">
-            <summary>데이터는 얼마나 자주 반영되나요?</summary>
-            <p>연동된 API 기준으로 최신 가능 데이터를 가져오며, 필요하면 대시보드에서 바로 새로고침할 수 있습니다.</p>
+            <p>세부 세팅·깊은 관리는 각 채널에서 이어가시고, 일상적인 상태 체크와 질의·할 일은 AdPulse에서 더 빠르게 처리하도록 돕습니다.</p>
           </details>
         </div>
       </div>
     </section>
 
     <section class="lp-cta" aria-labelledby="lpCtaTitle">
-      <h2 id="lpCtaTitle" class="lp-cta__title">오픈 베타,<br />지금 바로 시작하세요</h2>
-      <p class="lp-cta__lead">결제 없이 광고 계정을 연동하고 아침 점검을 바꿔 보세요.</p>
+      {% if beta_full %}
+      <h2 id="lpCtaTitle" class="lp-cta__title">오픈 베타 모집이<br />마감되었습니다</h2>
+      <p class="lp-cta__lead">유료 전환·추가 모집 소식은 지원 메일로 문의해 주세요. 결제 연동은 아직 없습니다.</p>
+      <div class="lp-cta__actions">
+        <a class="lp-btn lp-btn--primary lp-btn--lg" href="/support">문의하기</a>
+        <a class="lp-btn lp-btn--secondary lp-btn--lg" href="/login">로그인</a>
+      </div>
+      {% else %}
+      <h2 id="lpCtaTitle" class="lp-cta__title">오픈 베타<br />{{ beta_seats_left }}자리 남았습니다</h2>
+      <p class="lp-cta__lead">선착순 {{ beta_seat_limit }}명 · 결제 없음. Meta·Google 연동 후 아침 점검을 바꿔 보세요.</p>
       <div class="lp-cta__actions">
         <a class="lp-btn lp-btn--primary lp-btn--lg" href="{{ start_href }}">무료로 시작하기</a>
         <a class="lp-btn lp-btn--secondary lp-btn--lg" href="/support">문의하기</a>
       </div>
+      {% endif %}
     </section>
   </main>
 
@@ -224,6 +256,6 @@
     </p>
   </footer>
 
-  <script src="/static/landing.js?v=20261208lp8"></script>
+  <script src="/static/landing.js?v=20261209beta1"></script>
 </body>
 </html>

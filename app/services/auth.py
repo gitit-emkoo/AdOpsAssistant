@@ -46,6 +46,12 @@ def _verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(check, digest)
 
 
+def count_users() -> int:
+    with get_conn() as conn:
+        row = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()
+    return int(row["c"] if row else 0)
+
+
 def create_user(email: str, password: str) -> dict[str, Any]:
     email_norm = email.strip().lower()
     if not email_norm or "@" not in email_norm:
