@@ -65,12 +65,12 @@
 
 - [x] OAuth 동의 화면: External + **In production**
 - [x] 앱 이름·로고·홈·지원 메일·개인정보·약관 URL 입력
-- [x] Authorized domains: `coreset.im` (duckdns는 콘솔에서 제거 권장)
+- [x] Authorized domains: `coreset.im` (duckdns 콘솔 삭제 완료)
 - [x] Redirect: `https://adpulse.coreset.im/oauth/google/callback` (+ `/oauth/gsc/callback`)
 - [x] Scope 등록: `adwords` + `webmasters.readonly` + openid/email/profile
 - [x] **앱 검증(Verification)** 제출 + 데모 영상(검토 중)
 - [ ] Google Ads API 액세스 레벨 점검(Explorer → 필요 시 Basic)
-- [ ] 콘솔에서 duckdns Authorized domain / Redirect URI 삭제
+- [x] 콘솔에서 duckdns Authorized domain / Redirect URI 삭제
 
 상세 체크리스트: [`docs/phase2-google-oauth.md`](./phase2-google-oauth.md)
 
@@ -94,7 +94,7 @@
 
 운영 URL: **`https://adpulse.coreset.im`**
 
-1. **Phase 6** 남은 운영자 확인 (Google Ads API 레벨, duckdns 콘솔 삭제, 실메일 스모크)  
+1. **Phase 6** 남은 운영자 확인: Google Ads API 액세스 레벨, Google 연동→대시보드 1회  
 2. Google 검증 메일 오면 대응  
 3. **Phase 4 Meta는 맨 마지막**
 
@@ -117,7 +117,7 @@
 - [x] SEO 일일 수집 cron (`collect_seo_daily.py` 매일 04:30)
 - [x] 로그인/가입/비번재설정 rate limit
 - [x] 가입 시 비밀번호 확인 + 이메일 인증 강제 (미인증 로그인/앱 사용 차단)
-- [ ] 이메일 인증·비번 재설정 실메일 스모크 (운영자 · SMTP `email:true`)
+- [x] 이메일 인증·비번 재설정 실메일 스모크 (운영자 확인)
 - [x] 배포 규칙: 커밋 → 푸시 → Oracle
 
 ---
@@ -129,9 +129,10 @@
 - [ ] 신규 가입 → Google 연동 → 대시보드 데이터 1회 성공 (운영자 스모크 · Meta 후순위)
 - [x] 토큰 만료 재연결 UX
 - [x] 백업 cron + 1회 스모크 / 로그인·공개 URL 확인
+- [x] 가입 인증·비밀번호 찾기 실메일 확인
 - [ ] 일반 계정에서 “테스트 중 앱” 경고 없음 (Google 검증 완료 후)
 - [ ] Google Ads API 액세스 레벨 점검
-- [ ] 콘솔 duckdns Authorized domain / Redirect URI 삭제
+- [x] 콘솔 duckdns Authorized domain / Redirect URI 삭제
 
 ---
 
