@@ -94,10 +94,9 @@
 
 운영 URL: **`https://adpulse.coreset.im`**
 
-1. **duckdns 레거시 정리** (서버 301 적용) + 콘솔에서 duckdns 도메인/리다이렉트 삭제  
-2. **Phase 5 보안·운영**  
-3. Google 검증 메일 오면 대응 / Ads API 액세스 레벨 확인  
-4. **Phase 4 Meta는 맨 마지막**
+1. **Phase 6** 남은 운영자 확인 (Google Ads API 레벨, duckdns 콘솔 삭제, 실메일 스모크)  
+2. Google 검증 메일 오면 대응  
+3. **Phase 4 Meta는 맨 마지막**
 
 ---
 
@@ -109,37 +108,40 @@
 
 ---
 
-## Phase 5 — 보안·운영 `[진행]`
+## Phase 5 — 보안·운영 `[완료]`
 
 - [x] HTTPS·HSTS (`adpulse.coreset.im`)
+- [x] 보안 헤더 (nosniff / SAMEORIGIN / Referrer-Policy / Permissions-Policy)
 - [x] `.gitignore`에 `.env`·키·DB·백업 제외 (로테이션은 운영 필요 시)
 - [x] SQLite 백업 cron (`backup_sqlite.py` 매일 03:15)
+- [x] SEO 일일 수집 cron (`collect_seo_daily.py` 매일 04:30)
 - [x] 로그인/가입/비번재설정 rate limit
 - [x] 가입 시 비밀번호 확인 + 이메일 인증 강제 (미인증 로그인/앱 사용 차단)
-- [ ] 이메일 인증·비번 재설정 실메일 스모크 (운영자)
+- [ ] 이메일 인증·비번 재설정 실메일 스모크 (운영자 · SMTP `email:true`)
 - [x] 배포 규칙: 커밋 → 푸시 → Oracle
 
 ---
 
-## Phase 6 — 출시 게이트 (Go / No-Go) `[대기]`
+## Phase 6 — 출시 게이트 (Go / No-Go) `[진행]`
 
-- [ ] `/privacy`, `/terms` 공개 (Phase 1 완료)
-- [ ] Google OAuth Production + 검증 완료(또는 임시 오픈 정책 합의)
-- [ ] 신규 가입 → Google 연동 → 대시보드 데이터 1회 성공 (Meta는 후순위)
-- [ ] 토큰 만료 재연결 UX
-- [ ] 백업·로그인·메일 리포트 스모크
-- [ ] 일반 계정에서 “테스트 중 앱” 경고 없음
+- [x] `/privacy`, `/terms`, `/support` 공개 200
+- [x] Google OAuth Production + **검증 검토 중** → 오픈 베타 임시 정책(고급→계속 안내) 합의
+- [ ] 신규 가입 → Google 연동 → 대시보드 데이터 1회 성공 (운영자 스모크 · Meta 후순위)
+- [x] 토큰 만료 재연결 UX
+- [x] 백업 cron + 1회 스모크 / 로그인·공개 URL 확인
+- [ ] 일반 계정에서 “테스트 중 앱” 경고 없음 (Google 검증 완료 후)
+- [ ] Google Ads API 액세스 레벨 점검
+- [ ] 콘솔 duckdns Authorized domain / Redirect URI 삭제
 
 ---
 
 ## 실행 순서
 
 ```
-Phase 1 완료
-→ Phase 2 (검증 제출·검토 중)
-→ Phase 3 UX 완료
-→ duckdns 레거시 정리
-→ Phase 5 운영
-→ Phase 6 Go
+Phase 1~3 완료
+→ Phase 2 검증 검토 중
+→ duckdns 레거시 정리 완료
+→ Phase 5 완료
+→ Phase 6 Go (운영자 스모크·Ads API)
 → Phase 4 Meta (마지막)
 ```
