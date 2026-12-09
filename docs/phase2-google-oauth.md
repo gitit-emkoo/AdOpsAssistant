@@ -60,7 +60,8 @@ Google은 홈/개인정보/약관/리다이렉트에 쓰인 도메인의 **소�
 Authorized domains에는 **`coreset.im`** 을 넣습니다.  
 Search Console에서 `https://adpulse.coreset.im` 또는 `coreset.im` DNS 소유 확인을 하면 검증이 한결 수월합니다.
 
-구 주소 `https://kwccadops.duckdns.org`는 당분간 서버에서 같이 응답할 수 있으나, OAuth·동의화면·북마크는 새 도메인으로 맞춥니다.
+구 주소 `https://kwccadops.duckdns.org`는 앱 호스트에서 제거했고 `https://adpulse.coreset.im`으로 301만 남깁니다.  
+OAuth Authorized domains / Redirect URI에서 duckdns 항목은 콘솔에서 삭제하세요.
 
 ---
 

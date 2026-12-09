@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Add adpulse.coreset.im alongside duckdns, issue cert, switch APP_BASE_URL.
+# Add adpulse.coreset.im, issue cert, switch APP_BASE_URL.
+# After cutover, run oracle_cleanup_duckdns.sh so duckdns is redirect-only.
 set -euo pipefail
 
 NEW_DOMAIN="adpulse.coreset.im"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DOMAIN="kwccadops.duckdns.org"
+# Legacy helper — prefer oracle_setup_domain_coreset.sh / oracle_cleanup_duckdns.sh
+DOMAIN="adpulse.coreset.im"
 ENV_FILE=/home/ubuntu/AdOpsAssistant/.env
 
 # Prefer EMAIL_FROM / EMAIL_TO for Let's Encrypt notices

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DOMAIN="kwccadops.duckdns.org"
+# Legacy helper — prefer oracle_setup_domain_coreset.sh / oracle_cleanup_duckdns.sh
+DOMAIN="adpulse.coreset.im"
 APP_UPSTREAM="127.0.0.1:8000"
 
 sudo apt-get update -y

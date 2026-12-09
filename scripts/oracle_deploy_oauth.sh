@@ -10,11 +10,11 @@ fi
 cd "$APP"
 source .venv/bin/activate
 pip install -q -r requirements.txt
-# ensure APP_BASE_URL is https duckdns
+# ensure APP_BASE_URL is production domain
 if grep -q '^APP_BASE_URL=' .env; then
-  sed -i 's|^APP_BASE_URL=.*|APP_BASE_URL=https://kwccadops.duckdns.org|' .env
+  sed -i 's|^APP_BASE_URL=.*|APP_BASE_URL=https://adpulse.coreset.im|' .env
 else
-  echo 'APP_BASE_URL=https://kwccadops.duckdns.org' >> .env
+  echo 'APP_BASE_URL=https://adpulse.coreset.im' >> .env
 fi
 sudo systemctl start adops
 sleep 3
