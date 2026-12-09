@@ -10,6 +10,7 @@ __pycache__/
 .ruff_cache/
 data/*.db
 data/*.sqlite
+data/backups/
 .DS_Store
 Thumbs.db
 dist/

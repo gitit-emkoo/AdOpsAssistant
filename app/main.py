@@ -111,6 +111,8 @@ from app.services.csrf import (
     should_check_csrf,
     tokens_match,
 )
+from app.services.rate_limit import allow as rate_limit_allow
+from app.services.rate_limit import client_ip as rate_limit_client_ip
 from app.services.onboarding import dismiss_onboarding, onboarding_state
 from app.services.account import (
     begin_totp_setup,
@@ -236,6 +238,32 @@ class CsrfMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(CsrfMiddleware)
+
+
+class AuthRateLimitMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        if request.method == "POST" and request.url.path in {
+            "/login",
+            "/login/2fa",
+            "/register",
+            "/forgot-password",
+            "/reset-password",
+        }:
+            ip = rate_limit_client_ip(request.headers.get, request.client.host if request.client else None)
+            if not rate_limit_allow(request.url.path, ip):
+                msg = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."
+                if request.url.path.startswith("/api/"):
+                    return JSONResponse({"detail": msg}, status_code=429)
+                return templates.TemplateResponse(
+                    request,
+                    "403.html",
+                    {"app_name": get_settings().app_name, "message": msg},
+                    status_code=429,
+                )
+        return await call_next(request)
+
+
+app.add_middleware(AuthRateLimitMiddleware)
 
 
 def _forbidden_page(

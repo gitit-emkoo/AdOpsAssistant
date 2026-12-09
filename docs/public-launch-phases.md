@@ -109,14 +109,14 @@
 
 ---
 
-## Phase 5 — 보안·운영 `[다음]`
+## Phase 5 — 보안·운영 `[진행]`
 
-- [ ] HTTPS·(가능하면) HSTS
-- [ ] 시크릿 로테이션, Git 시크릿 없음
-- [ ] SQLite 백업 cron 확인
-- [ ] 로그인/가입 rate limit
-- [ ] 이메일 인증·비번 재설정 실메일 스모크
-- [ ] 배포 규칙: 커밋 → 푸시 → Oracle
+- [x] HTTPS·HSTS (`adpulse.coreset.im`)
+- [x] `.gitignore`에 `.env`·키·DB·백업 제외 (로테이션은 운영 필요 시)
+- [x] SQLite 백업 cron (`backup_sqlite.py` 매일 03:15)
+- [x] 로그인/가입/비번재설정 rate limit
+- [ ] 이메일 인증·비번 재설정 실메일 스모크 (운영자)
+- [x] 배포 규칙: 커밋 → 푸시 → Oracle
 
 ---
 
