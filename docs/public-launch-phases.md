@@ -69,7 +69,7 @@
 - [x] Redirect: `https://adpulse.coreset.im/oauth/google/callback` (+ `/oauth/gsc/callback`)
 - [x] Scope 등록: `adwords` + `webmasters.readonly` + openid/email/profile
 - [x] **앱 검증(Verification)** 제출 + 데모 영상(검토 중)
-- [ ] Google Ads API 액세스 레벨 점검(Explorer → 필요 시 Basic)
+- [x] Google Ads API 액세스 레벨: **Explorer** (오픈 베타 충분 · Basic은 트래픽 늘면)
 - [x] 콘솔에서 duckdns Authorized domain / Redirect URI 삭제
 
 상세 체크리스트: [`docs/phase2-google-oauth.md`](./phase2-google-oauth.md)
@@ -94,8 +94,8 @@
 
 운영 URL: **`https://adpulse.coreset.im`**
 
-1. **Phase 6** 남은 운영자 확인: Google Ads API 액세스 레벨, Google 연동→대시보드 1회  
-2. Google 검증 메일 오면 대응  
+1. **Phase 6** 남은 운영자 확인: Google 연동 → 대시보드 데이터 1회  
+2. Google OAuth/브랜드 검증 메일 오면 대응 (이미 제출·검토 중)  
 3. **Phase 4 Meta는 맨 마지막**
 
 ---
@@ -131,7 +131,7 @@
 - [x] 백업 cron + 1회 스모크 / 로그인·공개 URL 확인
 - [x] 가입 인증·비밀번호 찾기 실메일 확인
 - [ ] 일반 계정에서 “테스트 중 앱” 경고 없음 (Google 검증 완료 후)
-- [ ] Google Ads API 액세스 레벨 점검
+- [x] Google Ads API 액세스 레벨: Explorer 확인
 - [x] 콘솔 duckdns Authorized domain / Redirect URI 삭제
 
 ---
