@@ -16,12 +16,13 @@
 | 항목 | 값 |
 |------|-----|
 | 앱 이름(동의화면) | `AdPulse` (부제: AI Assistant) |
-| 앱 홈페이지 | `https://kwccadops.duckdns.org` |
-| 개인정보 처리방침 | `https://kwccadops.duckdns.org/privacy` |
-| 이용약관 | `https://kwccadops.duckdns.org/terms` |
-| 지원 / 문의 | `https://kwccadops.duckdns.org/support` · `cokwcc@gmail.com` |
-| Redirect URI | `https://kwccadops.duckdns.org/oauth/google/callback` |
-| Redirect URI (Search Console) | `https://kwccadops.duckdns.org/oauth/gsc/callback` |
+| 앱 홈페이지 | `https://adpulse.coreset.im` |
+| 개인정보 처리방침 | `https://adpulse.coreset.im/privacy` |
+| 이용약관 | `https://adpulse.coreset.im/terms` |
+| 지원 / 문의 | `https://adpulse.coreset.im/support` · `cokwcc@gmail.com` |
+| Redirect URI | `https://adpulse.coreset.im/oauth/google/callback` |
+| Redirect URI (Search Console) | `https://adpulse.coreset.im/oauth/gsc/callback` |
+| Authorized domain | `coreset.im` |
 | Scope (Search Console, 별도 연동) | `https://www.googleapis.com/auth/webmasters.readonly` |
 | Scope (코드와 동일) | `https://www.googleapis.com/auth/adwords` |
 | 추가 스코프 | `openid` `email` `profile` |
@@ -55,8 +56,11 @@ cd "c:\kwccproject\ai agent"
 
 Google은 홈/개인정보/약관/리다이렉트에 쓰인 도메인의 **소유 확인(Search Console)** 을 요구합니다.
 
-`kwccadops.duckdns.org`는 **duckdns.org 공용 도메인**이라 소유 확인이 막힐 수 있습니다.  
-막히면 브랜딩과 함께 **자체 도메인**(예: `adops.내도메인.com`)으로 `APP_BASE_URL`·리다이렉트·정책 URL을 옮기는 것이 Phase 2 선행 조건이 됩니다.
+운영 도메인: **`https://adpulse.coreset.im`** (`APP_BASE_URL` 전환 완료).  
+Authorized domains에는 **`coreset.im`** 을 넣습니다.  
+Search Console에서 `https://adpulse.coreset.im` 또는 `coreset.im` DNS 소유 확인을 하면 검증이 한결 수월합니다.
+
+구 주소 `https://kwccadops.duckdns.org`는 당분간 서버에서 같이 응답할 수 있으나, OAuth·동의화면·북마크는 새 도메인으로 맞춥니다.
 
 ---
 

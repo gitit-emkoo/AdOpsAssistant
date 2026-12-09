@@ -1,8 +1,9 @@
 # AdOps Assistant 공개 출시 페이즈 (1~6)
 
-목표: 일반 사용자가 `https://kwccadops.duckdns.org`에서  
+목표: 일반 사용자가 `https://adpulse.coreset.im`에서  
 **가입 → 광고 연동(경고 최소화) → 대시보드 사용**.  
-결제는 보류(오픈 베타).
+결제는 보류(오픈 베타).  
+(구 주소 `kwccadops.duckdns.org` → 신규 도메인으로 이전)
 
 브랜드: **AdPulse** · pill `AI Assistant`  
 랜딩: `/` (비로그인) — 페인포인트 직격 카피 + 대시보드 목업
@@ -38,8 +39,9 @@
 
 공개 URL
 
-- https://kwccadops.duckdns.org/privacy
-- https://kwccadops.duckdns.org/terms
+- https://adpulse.coreset.im/privacy
+- https://adpulse.coreset.im/terms
+- https://adpulse.coreset.im/support
 
 브랜딩
 
@@ -66,7 +68,7 @@
 - [ ] OAuth 동의 화면: External + **In production**
 - [ ] 앱 이름·로고·홈·지원 메일·개인정보·약관 URL 입력
 - [ ] Authorized domains 소유 확인(가능하면 자체 도메인)
-- [ ] Redirect: `https://kwccadops.duckdns.org/oauth/google/callback`
+- [ ] Redirect: `https://adpulse.coreset.im/oauth/google/callback` (+ `/oauth/gsc/callback`)
 - [ ] Scope 등록: `https://www.googleapis.com/auth/adwords` (+ openid/email/profile)
 - [ ] **앱 검증(Verification)** 제출 + 데모 영상(비공개 YouTube)
 - [ ] Google Ads API 액세스 레벨 점검(Explorer → 필요 시 Basic)
@@ -91,18 +93,22 @@
 
 ---
 
-## 지금 운영자 할 일 (Phase 2)
+## 지금 운영자 할 일 (Phase 2 · 도메인 이전 후)
 
-앱 쪽 Phase 3 체크는 끝났습니다. 공개 출시 블로커는 **Google Cloud 콘솔**입니다.
+운영 URL: **`https://adpulse.coreset.im`** (HTTPS·`APP_BASE_URL` 적용됨)
 
-1. 프로젝트 Owner 계정(시크릿 창 권장)으로 로그인  
-2. [Credentials](https://console.cloud.google.com/apis/credentials?project=adops-assistant)  
-   - Redirect URI: `/oauth/google/callback`, `/oauth/gsc/callback`  
-3. [OAuth 동의 화면](https://console.cloud.google.com/apis/credentials/consent?project=adops-assistant)  
-   - External → **In production**  
-   - Scope: `adwords`, `webmasters.readonly`, openid/email/profile  
-4. (가능하면) 자체 도메인으로 Authorized domains 소유 확인  
-5. 검증 제출 + 데모 영상 — 상세: [`phase2-google-oauth.md`](./phase2-google-oauth.md)
+앱 쪽 Phase 3 체크는 끝났습니다. 공개 출시 블로커는 **Google Cloud 콘솔 URL을 새 도메인으로 맞추는 것**입니다.
+
+1. [Credentials](https://console.cloud.google.com/apis/credentials?project=adops-assistant-514312)  
+   - Redirect URI **추가**(duckdns는 당분간 유지 가능):  
+     - `https://adpulse.coreset.im/oauth/google/callback`  
+     - `https://adpulse.coreset.im/oauth/gsc/callback`  
+     - (Meta 쓰면) `https://adpulse.coreset.im/oauth/meta/callback`  
+2. [브랜딩](https://console.cloud.google.com/auth/branding?project=adops-assistant-514312)  
+   - 홈/개인정보/약관/지원 → `https://adpulse.coreset.im/...`  
+   - Authorized domain: `coreset.im`  
+3. Search Console에서 `adpulse.coreset.im` 또는 `coreset.im` 소유 확인  
+4. 검증 제출 + 데모 영상 — 상세: [`phase2-google-oauth.md`](./phase2-google-oauth.md)
 
 ---
 

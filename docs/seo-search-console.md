@@ -15,7 +15,7 @@ AdPulse에서 운영 사이트·블로그·가게 페이지의 **오가닉 검�
 - Scope: `https://www.googleapis.com/auth/webmasters.readonly` (+ openid email profile)
 - Redirect URI 추가 필요:
 
-  `https://<your-domain>/oauth/gsc/callback`
+  `https://adpulse.coreset.im/oauth/gsc/callback`
 
   로컬: `http://localhost:8000/oauth/gsc/callback`
 
