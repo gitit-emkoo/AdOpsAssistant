@@ -156,7 +156,6 @@ from app.services.tasks import (
     list_expenses,
     list_tasks,
     monthly_expense_summary,
-    seed_default_tasks_if_empty,
     set_task_done,
     update_task,
 )
@@ -355,7 +354,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 def on_startup() -> None:
     init_db()
     ensure_integration_table()
-    seed_default_tasks_if_empty()
+    # Do not auto-seed operator marketing tasks into the first / every user.
     # Ensure at least one demo snapshot exists for the UI.
     # Collection failures must not prevent the web app from starting.
     if not get_recent_metrics(1):
@@ -1047,8 +1046,12 @@ def verify_email_page(request: Request, token: str = ""):
     uid = consume_auth_token(token, purpose="verify") if token else None
     if uid:
         mark_email_verified(uid)
-        msg = "이메일 인증이 완료되었습니다. 로그인해 주세요."
-        return RedirectResponse("/login?message=" + quote(msg), status_code=303)
+        # 인증 직후 대시보드로 입장 (온보딩 카드는 홈에 표시)
+        session = create_session(uid)
+        resp = RedirectResponse("/", status_code=303)
+        set_session_cookie(resp, session)
+        set_csrf_cookie(resp)
+        return resp
     return _forbidden_page(request, "인증 링크가 만료되었거나 올바르지 않습니다.")
 
 

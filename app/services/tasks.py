@@ -899,14 +899,14 @@ def ensure_marketing_schedule_seed(*, user_id: int) -> None:
 
 
 def ensure_user_task_defaults(user_id: int) -> None:
-    """로그인 사용자 기준 기본/마케팅 할 일 시드."""
+    """신규/로그인 사용자: 기본 카테고리만. 개인 마케팅 시드는 자동 삽입하지 않음."""
     from app.services.categories import (
         ensure_default_categories,
         ensure_user_extra_categories,
     )
 
     ensure_default_categories(user_id=user_id)
-    # 이미 마케팅 시드가 있는 기존 계정: 브랜드 카테고리도 사용자 소유로 유지
+    # 예전에 마케팅 시드가 있는 계정만 브랜드 카테고리 유지
     with get_conn() as conn:
         seeded = conn.execute(
             "SELECT 1 FROM tasks WHERE user_id = ? AND notes = ? LIMIT 1",
@@ -914,5 +914,3 @@ def ensure_user_task_defaults(user_id: int) -> None:
         ).fetchone()
     if seeded:
         ensure_user_extra_categories(user_id=user_id)
-    ensure_recurring_defaults(user_id=user_id)
-    ensure_marketing_schedule_seed(user_id=user_id)

@@ -320,7 +320,12 @@ def settings_from_connection(conn: dict[str, Any], base: Settings | None = None)
 
 
 def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[Settings]:
-    """수집용: 연결된 모든 로그인 Settings. 없으면 .env 한 장."""
+    """수집용: 연결된 모든 로그인 Settings.
+
+    사용자 스코프(user_id 있음)인데 연결이 없으면 빈 목록 — .env 운영자 토큰으로
+    신규 계정 대시보드에 만료 경고가 뜨지 않게 한다.
+    크론/전역(user_id 없음)만 .env 폴백.
+    """
     base = get_settings()
     if not user_id:
         return [base]
@@ -336,10 +341,14 @@ def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[S
                 and c.get("refresh_token")
                 and c.get("account_ids_list")
             )
+            or (
+                platform == "google_search_console"
+                and c.get("refresh_token")
+            )
         )
     ]
     if not connected:
-        return [base]
+        return []
     return [settings_from_connection(c, base) for c in connected]
 
 
