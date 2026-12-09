@@ -13,6 +13,7 @@ AUTH_LIMITS: dict[str, tuple[int, int]] = {
     "/register": (10, 60),
     "/forgot-password": (8, 60),
     "/reset-password": (10, 60),
+    "/verify-email/resend": (5, 60),
 }
 
 _lock = Lock()

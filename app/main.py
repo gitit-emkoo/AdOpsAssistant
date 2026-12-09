@@ -24,11 +24,13 @@ from app.config import get_settings
 from app.db import init_db
 from app.services.active_ads import get_active_ads, get_campaign_adsets
 from app.services.auth import (
+    SESSION_COOKIE,
     authenticate,
     clear_session_cookie,
     create_session,
     create_user,
     current_user,
+    destroy_session,
     set_session_cookie,
 )
 from app.services.chat import ask, recent_chat
@@ -248,6 +250,7 @@ class AuthRateLimitMiddleware(BaseHTTPMiddleware):
             "/register",
             "/forgot-password",
             "/reset-password",
+            "/verify-email/resend",
         }:
             ip = rate_limit_client_ip(request.headers.get, request.client.host if request.client else None)
             if not rate_limit_allow(request.url.path, ip):
@@ -264,6 +267,48 @@ class AuthRateLimitMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(AuthRateLimitMiddleware)
+
+_UNVERIFIED_ALLOW_PREFIXES = ("/static/",)
+_UNVERIFIED_ALLOW_PATHS = {
+    "/login",
+    "/login/2fa",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+    "/verify-email/resend",
+    "/logout",
+    "/privacy",
+    "/terms",
+    "/support",
+    "/api/health",
+}
+
+
+class RequireEmailVerifiedMiddleware(BaseHTTPMiddleware):
+    """Block app use until email_verified; kick stale unverified sessions."""
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        if path.startswith(_UNVERIFIED_ALLOW_PREFIXES) or path in _UNVERIFIED_ALLOW_PATHS:
+            return await call_next(request)
+        user = current_user(request)
+        if user and not user.get("email_verified"):
+            destroy_session(request.cookies.get(SESSION_COOKIE))
+            msg = quote("이메일 인증 후 이용할 수 있습니다. 받은편지함의 인증 링크를 확인해 주세요.")
+            if path.startswith("/api/"):
+                resp = JSONResponse(
+                    {"detail": "이메일 인증이 필요합니다."},
+                    status_code=403,
+                )
+            else:
+                resp = RedirectResponse(f"/login?error={msg}", status_code=303)
+            clear_session_cookie(resp)
+            return resp
+        return await call_next(request)
+
+
+app.add_middleware(RequireEmailVerifiedMiddleware)
 
 
 def _forbidden_page(
@@ -471,8 +516,11 @@ def login_page(
     request: Request,
     error: str | None = None,
     message: str | None = None,
+    email: str | None = None,
+    resend: str | None = None,
 ) -> HTMLResponse:
-    if current_user(request):
+    user = current_user(request)
+    if user and user.get("email_verified"):
         return RedirectResponse("/", status_code=303)
     settings = get_settings()
     return templates.TemplateResponse(
@@ -486,7 +534,8 @@ def login_page(
             "submit_label": "로그인",
             "error": error,
             "message": message,
-            "email": "",
+            "email": email or "",
+            "show_resend_verify": resend == "1",
         },
     )
 
@@ -510,8 +559,25 @@ def login_submit(
                 "submit_label": "로그인",
                 "error": "이메일 또는 비밀번호가 올바르지 않습니다.",
                 "email": email,
+                "show_resend_verify": False,
             },
             status_code=400,
+        )
+    if not user.get("email_verified"):
+        return templates.TemplateResponse(
+            request,
+            "auth.html",
+            {
+                "app_name": get_settings().app_name,
+                "title": "로그인",
+                "mode": "login",
+                "form_action": "/login",
+                "submit_label": "로그인",
+                "error": "이메일 인증이 필요합니다. 가입 시 받은 인증 메일의 링크를 눌러 주세요.",
+                "email": email,
+                "show_resend_verify": True,
+            },
+            status_code=403,
         )
     if user_totp_enabled(int(user["id"])):
         pending = create_pending_2fa(int(user["id"]))
@@ -621,6 +687,7 @@ def register_submit(
     request: Request,
     email: str = Form(...),
     password: str = Form(...),
+    password2: str = Form(""),
     agree_terms: str | None = Form(None),
     agree_privacy: str | None = Form(None),
 ):
@@ -642,10 +709,13 @@ def register_submit(
                 "submit_label": "가입하기",
                 "error": message,
                 "email": email,
+                "show_resend_verify": False,
             },
             status_code=400,
         )
 
+    if password != password2:
+        return _register_error("비밀번호 확인이 일치하지 않습니다.")
     if agree_terms != "on" or agree_privacy != "on":
         return _register_error("이용약관과 개인정보 처리방침에 동의해 주세요.")
     try:
@@ -654,14 +724,24 @@ def register_submit(
         return _register_error(str(exc))
     ensure_user_task_defaults(int(user["id"]))
     try:
-        send_verify_email(user_id=int(user["id"]), email=user["email"])
+        result = send_verify_email(user_id=int(user["id"]), email=user["email"])
     except Exception:  # noqa: BLE001
-        pass
-    token = create_session(int(user["id"]))
-    resp = RedirectResponse("/connections?onboarding=1", status_code=303)
-    set_session_cookie(resp, token)
-    set_csrf_cookie(resp)
-    return resp
+        result = {"ok": False}
+    if not result.get("ok"):
+        return RedirectResponse(
+            "/login?resend=1&email="
+            + quote(user["email"])
+            + "&error="
+            + quote("가입은 완료됐지만 인증 메일 발송에 실패했습니다. 아래 버튼으로 다시 보내 주세요."),
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/login?resend=1&email="
+        + quote(user["email"])
+        + "&message="
+        + quote("가입되었습니다. 이메일로 보낸 인증 링크를 확인한 뒤 로그인해 주세요."),
+        status_code=303,
+    )
 
 
 def _totp_setup_from_cookie(email: str, secret: str | None) -> dict | None:
@@ -968,10 +1048,35 @@ def verify_email_page(request: Request, token: str = ""):
     if uid:
         mark_email_verified(uid)
         msg = "이메일 인증이 완료되었습니다. 로그인해 주세요."
-        if current_user(request):
-            return RedirectResponse("/", status_code=303)
         return RedirectResponse("/login?message=" + quote(msg), status_code=303)
     return _forbidden_page(request, "인증 링크가 만료되었거나 올바르지 않습니다.")
+
+
+@app.post("/verify-email/resend")
+def resend_verify_email_form(request: Request, email: str = Form(...)):
+    user = get_user_by_email(email)
+    sent_ok = True
+    if user and not bool(user.get("email_verified")):
+        try:
+            result = send_verify_email(user_id=int(user["id"]), email=user["email"])
+            sent_ok = bool(result.get("ok"))
+        except Exception:  # noqa: BLE001
+            sent_ok = False
+    if not sent_ok:
+        return RedirectResponse(
+            "/login?resend=1&email="
+            + quote(email.strip().lower())
+            + "&error="
+            + quote("인증 메일 발송에 실패했습니다. 잠시 후 다시 시도해 주세요."),
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/login?resend=1&email="
+        + quote(email.strip().lower())
+        + "&message="
+        + quote("인증 메일을 다시 보냈습니다. 받은편지함(스팸함)을 확인해 주세요."),
+        status_code=303,
+    )
 
 
 @app.post("/api/verify-email/resend")

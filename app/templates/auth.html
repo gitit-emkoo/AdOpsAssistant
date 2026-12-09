@@ -34,6 +34,8 @@
         <label class="muted" for="password">비밀번호</label>
         <input id="password" name="password" type="password" required autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" minlength="8" />
         {% if mode == 'register' %}
+        <label class="muted" for="password2">비밀번호 확인</label>
+        <input id="password2" name="password2" type="password" required autocomplete="new-password" minlength="8" />
         <label class="auth-consent">
           <input type="checkbox" name="agree_terms" required />
           <span><a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>에 동의합니다 (필수)</span>
@@ -45,6 +47,13 @@
         {% endif %}
         <button type="submit">{{ submit_label }}</button>
       </form>
+      {% if mode == 'login' and show_resend_verify %}
+      <form method="post" class="mini-form" action="/verify-email/resend" style="margin-top:0.75rem">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
+        <input type="hidden" name="email" value="{{ email or '' }}" />
+        <button type="submit">인증 메일 다시 보내기</button>
+      </form>
+      {% endif %}
       {% if mode == 'login' %}
       <p class="muted auth-switch"><a href="/forgot-password">비밀번호를 잊으셨나요?</a></p>
       {% endif %}

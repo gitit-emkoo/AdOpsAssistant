@@ -23,6 +23,7 @@ CSRF_EXEMPT_PATHS = {
     "/forgot-password",
     "/reset-password",
     "/verify-email",
+    "/verify-email/resend",
     "/api/health",
 }
 
