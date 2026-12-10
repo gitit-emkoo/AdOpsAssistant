@@ -276,6 +276,255 @@
     loadStickies();
   }
 
+  /* ---- Rail block order (memo / today) ---- */
+  const railReorder = document.getElementById("railReorder");
+  const ORDER_KEY = "adpulse.rail.blockOrder";
+  const KNOWN_BLOCKS = ["memo", "today"];
+
+  function readBlockOrder() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ORDER_KEY) || "null");
+      if (!Array.isArray(parsed)) return KNOWN_BLOCKS.slice();
+      const cleaned = parsed.filter((k) => KNOWN_BLOCKS.includes(k));
+      KNOWN_BLOCKS.forEach((k) => {
+        if (!cleaned.includes(k)) cleaned.push(k);
+      });
+      return cleaned;
+    } catch {
+      return KNOWN_BLOCKS.slice();
+    }
+  }
+
+  function saveBlockOrder() {
+    if (!railReorder) return;
+    const order = Array.from(railReorder.querySelectorAll("[data-rail-block]"))
+      .map((el) => el.dataset.railBlock)
+      .filter((k) => KNOWN_BLOCKS.includes(k));
+    try {
+      localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function applyBlockOrder(order) {
+    if (!railReorder) return;
+    (order || readBlockOrder()).forEach((key) => {
+      const el = railReorder.querySelector(`[data-rail-block="${key}"]`);
+      if (el) railReorder.appendChild(el);
+    });
+  }
+
+  function initRailReorderDnD() {
+    if (!railReorder) return;
+    applyBlockOrder(readBlockOrder());
+
+    const dropLine = document.createElement("div");
+    dropLine.className = "rail-drop-line";
+    dropLine.hidden = true;
+    railReorder.appendChild(dropLine);
+
+    let dragKey = null;
+    let dropBeforeKey = null;
+
+    function clearDragUi() {
+      railReorder.querySelectorAll(".is-dragging").forEach((el) => el.classList.remove("is-dragging"));
+      dropLine.hidden = true;
+      dragKey = null;
+      dropBeforeKey = null;
+    }
+
+    function placeDropLine(beforeKey) {
+      const blocks = Array.from(railReorder.querySelectorAll("[data-rail-block]"));
+      if (!blocks.length) {
+        dropLine.hidden = true;
+        return;
+      }
+      let y;
+      if (beforeKey) {
+        const target = blocks.find((b) => b.dataset.railBlock === beforeKey);
+        if (!target) {
+          dropLine.hidden = true;
+          return;
+        }
+        y = target.offsetTop - 4;
+      } else {
+        const last = blocks[blocks.length - 1];
+        y = last.offsetTop + last.offsetHeight + 2;
+      }
+      dropLine.style.top = `${Math.max(0, y)}px`;
+      dropLine.hidden = false;
+    }
+
+    railReorder.querySelectorAll(".rail-drag-handle").forEach((handle) => {
+      handle.addEventListener("dragstart", (ev) => {
+        const block = handle.closest("[data-rail-block]");
+        if (!block) return;
+        dragKey = block.dataset.railBlock;
+        block.classList.add("is-dragging");
+        ev.dataTransfer.effectAllowed = "move";
+        try {
+          ev.dataTransfer.setData("text/plain", dragKey);
+        } catch {
+          /* ignore */
+        }
+      });
+      handle.addEventListener("dragend", () => clearDragUi());
+    });
+
+    railReorder.addEventListener("dragover", (ev) => {
+      if (!dragKey) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "move";
+      const blocks = Array.from(railReorder.querySelectorAll("[data-rail-block]")).filter(
+        (b) => b.dataset.railBlock !== dragKey
+      );
+      if (!blocks.length) return;
+      let beforeKey = null;
+      for (const block of blocks) {
+        const rect = block.getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        if (ev.clientY < mid) {
+          beforeKey = block.dataset.railBlock;
+          break;
+        }
+      }
+      dropBeforeKey = beforeKey;
+      placeDropLine(beforeKey);
+    });
+
+    railReorder.addEventListener("drop", (ev) => {
+      if (!dragKey) return;
+      ev.preventDefault();
+      const dragged = railReorder.querySelector(`[data-rail-block="${dragKey}"]`);
+      if (!dragged) {
+        clearDragUi();
+        return;
+      }
+      if (dropBeforeKey) {
+        const beforeEl = railReorder.querySelector(`[data-rail-block="${dropBeforeKey}"]`);
+        if (beforeEl && beforeEl !== dragged) {
+          railReorder.insertBefore(dragged, beforeEl);
+        }
+      } else {
+        railReorder.appendChild(dragged);
+      }
+      // keep drop line last so it doesn't become a flex sibling of blocks
+      railReorder.appendChild(dropLine);
+      saveBlockOrder();
+      clearDragUi();
+    });
+  }
+
+  initRailReorderDnD();
+
+  /* ---- Today tasks rail ---- */
+  const todayRailList = document.getElementById("todayRailList");
+  const todayRailAddForm = document.getElementById("todayRailAddForm");
+  const todayRailAddInput = document.getElementById("todayRailAddInput");
+  let todayTasks = [];
+  let todayIsoCache = null;
+
+  function localTodayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function todayTaskHtml(task) {
+    const done = Boolean(task.completed);
+    const occ = escapeHtml(task.occurrence_date || todayIsoCache || "");
+    return `<label class="today-rail__item ${done ? "is-done" : ""}">
+      <input type="checkbox" data-today-toggle="${task.id}" data-occurrence="${occ}" ${done ? "checked" : ""} />
+      <span class="today-rail__title">${escapeHtml(task.title || "")}</span>
+    </label>`;
+  }
+
+  function renderTodayRail() {
+    if (!todayRailList) return;
+    if (!todayTasks.length) {
+      todayRailList.innerHTML = `<div class="today-rail__empty">오늘 할 일이 없습니다</div>`;
+      return;
+    }
+    todayRailList.innerHTML = todayTasks.map(todayTaskHtml).join("");
+  }
+
+  function emitTasksChanged(source) {
+    window.dispatchEvent(new CustomEvent("tasks:changed", { detail: { source } }));
+  }
+
+  async function loadTodayRail() {
+    if (!todayRailList) return;
+    const today = localTodayIso();
+    todayIsoCache = today;
+    const [y, m] = today.split("-").map((n) => Number(n));
+    const res = await apiFetch(`/api/tasks/calendar?year=${y}&month=${m}`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) return;
+    todayTasks = (data.events || []).filter((e) => e.occurrence_date === today);
+    renderTodayRail();
+  }
+
+  todayRailList?.addEventListener("change", async (event) => {
+    const toggle = event.target.closest("[data-today-toggle]");
+    if (!toggle) return;
+    const id = toggle.dataset.todayToggle;
+    const occurrence = toggle.dataset.occurrence || todayIsoCache;
+    const done = Boolean(toggle.checked);
+    const row = toggle.closest(".today-rail__item");
+    row?.classList.toggle("is-done", done);
+    const res = await apiFetch(`/api/tasks/${id}/toggle`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ occurrence_date: occurrence, done }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.ok === false) {
+      toggle.checked = !done;
+      row?.classList.toggle("is-done", !done);
+      return;
+    }
+    const item = todayTasks.find((t) => String(t.id) === String(id));
+    if (item) item.completed = done;
+    emitTasksChanged("rail");
+  });
+
+  todayRailAddForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const title = (todayRailAddInput?.value || "").trim();
+    if (!title) {
+      todayRailAddInput?.focus();
+      return;
+    }
+    const due = localTodayIso();
+    const res = await apiFetch("/api/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        category: "schedule",
+        due_date: due,
+        recurrence: "none",
+        visibility: "personal",
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.ok === false || data?.error) return;
+    if (todayRailAddInput) todayRailAddInput.value = "";
+    await loadTodayRail();
+    emitTasksChanged("rail");
+  });
+
+  if (todayRailList) {
+    loadTodayRail();
+    window.addEventListener("tasks:changed", (event) => {
+      if (event.detail?.source === "rail") return;
+      loadTodayRail();
+    });
+  }
+
   /* ---- Team ---- */
   let teamState = { has_team: false, active: null, members: [], teams: [] };
   try {

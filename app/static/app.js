@@ -1048,6 +1048,7 @@ async function loadCalendar(year, month, { preferToday = false } = {}) {
   }
   calendarState.popoverOpen = Boolean(calendarState.selectedDate);
   renderCalendar(data);
+  window.dispatchEvent(new CustomEvent("tasks:changed", { detail: { source: "calendar" } }));
 }
 
 calPrev?.addEventListener("click", () => {
@@ -1415,6 +1416,10 @@ if (taskForm) hideTaskDetail();
 
 if (taskCalendar) {
   loadCalendar(calendarState.year, calendarState.month, { preferToday: true });
+  window.addEventListener("tasks:changed", (event) => {
+    if (event.detail?.source !== "rail") return;
+    loadCalendar(calendarState.year, calendarState.month);
+  });
 }
 
 function classifyAdsError(note) {

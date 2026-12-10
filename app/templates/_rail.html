@@ -68,13 +68,39 @@
       <script type="application/json" id="teamBootstrap">{{ team | default({}) | tojson }}</script>
     </section>
 
-    <section class="rail-block rail-memo" id="stickyRail" aria-label="포스트잇 메모">
-      <div class="sticky-rail__head">
-        <h3>메모</h3>
-        <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
-      </div>
-      <div class="sticky-rail__list" id="stickyRailList"></div>
-    </section>
+    <div class="rail-reorder" id="railReorder">
+      <section class="rail-block rail-memo" id="stickyRail" data-rail-block="memo" aria-label="포스트잇 메모">
+        <div class="sticky-rail__head rail-block__drag-head">
+          <button type="button" class="rail-drag-handle" draggable="true" title="드래그하여 순서 변경" aria-label="메모 순서 변경">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="currentColor">
+              <circle cx="5" cy="4" r="1.2"></circle><circle cx="11" cy="4" r="1.2"></circle>
+              <circle cx="5" cy="8" r="1.2"></circle><circle cx="11" cy="8" r="1.2"></circle>
+              <circle cx="5" cy="12" r="1.2"></circle><circle cx="11" cy="12" r="1.2"></circle>
+            </svg>
+          </button>
+          <h3>메모</h3>
+          <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
+        </div>
+        <div class="sticky-rail__list" id="stickyRailList"></div>
+      </section>
+
+      <section class="rail-block rail-today" id="todayRail" data-rail-block="today" aria-label="오늘 할 일">
+        <div class="today-rail__head rail-block__drag-head">
+          <button type="button" class="rail-drag-handle" draggable="true" title="드래그하여 순서 변경" aria-label="오늘 할 일 순서 변경">
+            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="currentColor">
+              <circle cx="5" cy="4" r="1.2"></circle><circle cx="11" cy="4" r="1.2"></circle>
+              <circle cx="5" cy="8" r="1.2"></circle><circle cx="11" cy="8" r="1.2"></circle>
+              <circle cx="5" cy="12" r="1.2"></circle><circle cx="11" cy="12" r="1.2"></circle>
+            </svg>
+          </button>
+          <h3>오늘 할 일</h3>
+        </div>
+        <div class="today-rail__list" id="todayRailList"></div>
+        <form class="today-rail__add" id="todayRailAddForm" autocomplete="off">
+          <input type="text" id="todayRailAddInput" maxlength="200" placeholder="오늘 할 일 추가" />
+        </form>
+      </section>
+    </div>
   </div>
 
   <div class="app-rail__bottom">
