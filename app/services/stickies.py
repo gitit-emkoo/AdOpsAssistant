@@ -33,6 +33,32 @@ def list_notes(*, user_id: int) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def reorder_notes(*, user_id: int, ordered_ids: list[int]) -> list[dict[str, Any]]:
+    uid = int(user_id)
+    requested = [int(x) for x in ordered_ids]
+    with get_conn() as conn:
+        owned = {
+            int(r["id"])
+            for r in conn.execute(
+                "SELECT id FROM sticky_notes WHERE user_id = ?",
+                (uid,),
+            ).fetchall()
+        }
+        final = [nid for nid in requested if nid in owned]
+        final.extend(nid for nid in owned if nid not in final)
+        stamp = now_iso()
+        for order, nid in enumerate(final):
+            conn.execute(
+                """
+                UPDATE sticky_notes
+                SET sort_order = ?, updated_at = ?
+                WHERE id = ? AND user_id = ?
+                """,
+                (order, stamp, nid, uid),
+            )
+    return list_notes(user_id=uid)
+
+
 def create_note(
     *,
     user_id: int,
@@ -45,10 +71,10 @@ def create_note(
     stamp = now_iso()
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM sticky_notes WHERE user_id = ?",
+            "SELECT COALESCE(MIN(sort_order), 0) - 1 AS next_order FROM sticky_notes WHERE user_id = ?",
             (uid,),
         ).fetchone()
-        sort_order = int(row["next_order"] if row else 1)
+        sort_order = int(row["next_order"] if row else 0)
         cur = conn.execute(
             """
             INSERT INTO sticky_notes (user_id, body, color, sort_order, created_at, updated_at)

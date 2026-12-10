@@ -767,7 +767,15 @@ function localTodayIso() {
 }
 
 function eventsForDate(dateStr) {
-  return (calendarState.data?.events || []).filter((e) => e.occurrence_date === dateStr);
+  return (calendarState.data?.events || [])
+    .filter((e) => e.occurrence_date === dateStr)
+    .slice()
+    .sort((a, b) => {
+      const ao = Number(a.sort_order || 0);
+      const bo = Number(b.sort_order || 0);
+      if (ao !== bo) return ao - bo;
+      return Number(a.id || 0) - Number(b.id || 0);
+    });
 }
 
 function ensureSelectedDate(cells) {
@@ -800,6 +808,13 @@ function renderPopoverEvents(dateStr) {
         .join(" · ");
       const checked = ev.completed ? "checked" : "";
       return `<div class="cal-day-pop__item ${ev.completed ? "is-done" : ""} ${isTeam ? "is-team" : ""}" data-task-id="${ev.id}">
+        <button type="button" class="item-drag-handle" draggable="true" title="드래그하여 순서 변경" aria-label="할 일 순서 변경">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="currentColor">
+            <circle cx="5" cy="4" r="1.2"></circle><circle cx="11" cy="4" r="1.2"></circle>
+            <circle cx="5" cy="8" r="1.2"></circle><circle cx="11" cy="8" r="1.2"></circle>
+            <circle cx="5" cy="12" r="1.2"></circle><circle cx="11" cy="12" r="1.2"></circle>
+          </svg>
+        </button>
         <label class="cal-day-pop__check">
           <input type="checkbox" data-toggle-id="${ev.id}" data-occurrence="${ev.occurrence_date || dateStr}" ${checked} />
           <span class="cal-day-pop__box" aria-hidden="true"></span>
@@ -821,6 +836,93 @@ function renderPopoverEvents(dateStr) {
       </div>`;
     })
     .join("");
+}
+
+function bindCalPopoverReorder() {
+  if (!calPopoverList || calPopoverList.dataset.listReorderBound === "1") return;
+  calPopoverList.dataset.listReorderBound = "1";
+  const dropLine = document.createElement("div");
+  dropLine.className = "list-drop-line";
+  dropLine.hidden = true;
+  let dragEl = null;
+  let beforeEl = null;
+
+  function clearDragUi() {
+    calPopoverList.querySelectorAll(".is-dragging").forEach((el) => el.classList.remove("is-dragging"));
+    dropLine.hidden = true;
+    if (dropLine.parentElement) dropLine.remove();
+    dragEl = null;
+    beforeEl = null;
+  }
+
+  function items() {
+    return Array.from(calPopoverList.querySelectorAll(".cal-day-pop__item[data-task-id]"));
+  }
+
+  calPopoverList.addEventListener("dragstart", (ev) => {
+    const handle = ev.target.closest(".item-drag-handle");
+    if (!handle || !calPopoverList.contains(handle)) return;
+    const item = handle.closest(".cal-day-pop__item[data-task-id]");
+    if (!item) return;
+    dragEl = item;
+    item.classList.add("is-dragging");
+    ev.dataTransfer.effectAllowed = "move";
+    try {
+      ev.dataTransfer.setData("text/plain", item.dataset.taskId || "");
+    } catch {
+      /* ignore */
+    }
+  });
+
+  calPopoverList.addEventListener("dragend", () => clearDragUi());
+
+  calPopoverList.addEventListener("dragover", (ev) => {
+    if (!dragEl) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = "move";
+    const others = items().filter((el) => el !== dragEl);
+    beforeEl = null;
+    for (const el of others) {
+      const rect = el.getBoundingClientRect();
+      if (ev.clientY < rect.top + rect.height / 2) {
+        beforeEl = el;
+        break;
+      }
+    }
+    if (beforeEl) calPopoverList.insertBefore(dropLine, beforeEl);
+    else calPopoverList.appendChild(dropLine);
+    dropLine.hidden = false;
+  });
+
+  calPopoverList.addEventListener("drop", async (ev) => {
+    if (!dragEl) return;
+    ev.preventDefault();
+    if (beforeEl) calPopoverList.insertBefore(dragEl, beforeEl);
+    else calPopoverList.appendChild(dragEl);
+    clearDragUi();
+    const orderedIds = items()
+      .map((el) => Number(el.dataset.taskId))
+      .filter((n) => Number.isFinite(n));
+    const res = await apiFetch("/api/tasks/reorder", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ordered_ids: orderedIds }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.ok === false) {
+      notifyError(data?.error || "할 일 순서 저장에 실패했습니다.");
+      await loadCalendar(calendarState.year, calendarState.month);
+      return;
+    }
+    if (calendarState.data?.events) {
+      const orderMap = new Map(orderedIds.map((id, idx) => [String(id), idx]));
+      calendarState.data.events.forEach((ev) => {
+        const idx = orderMap.get(String(ev.id));
+        if (idx != null) ev.sort_order = idx;
+      });
+    }
+    window.dispatchEvent(new CustomEvent("tasks:changed", { detail: { source: "calendar" } }));
+  });
 }
 
 async function saveTaskTitle(id, titleEl) {
@@ -1415,6 +1517,7 @@ taskForm?.addEventListener("submit", async (event) => {
 if (taskForm) hideTaskDetail();
 
 if (taskCalendar) {
+  bindCalPopoverReorder();
   loadCalendar(calendarState.year, calendarState.month, { preferToday: true });
   window.addEventListener("tasks:changed", (event) => {
     if (event.detail?.source !== "rail") return;
@@ -1746,6 +1849,13 @@ function stickyNoteHtml(note) {
   const color = STICKY_COLORS.includes(note.color) ? note.color : "yellow";
   const body = escapeHtml(note.body || "");
   return `<article class="sticky-note is-${color}" data-sticky-id="${note.id}">
+    <button type="button" class="item-drag-handle" draggable="true" title="드래그하여 순서 변경" aria-label="메모 순서 변경">
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="currentColor">
+        <circle cx="5" cy="4" r="1.2"></circle><circle cx="11" cy="4" r="1.2"></circle>
+        <circle cx="5" cy="8" r="1.2"></circle><circle cx="11" cy="8" r="1.2"></circle>
+        <circle cx="5" cy="12" r="1.2"></circle><circle cx="11" cy="12" r="1.2"></circle>
+      </svg>
+    </button>
     <div class="sticky-note__body" contenteditable="true" spellcheck="false" data-sticky-body="${note.id}" data-original="${body}" data-placeholder="여기에 메모를 입력하세요" role="textbox">${body}</div>
     <div class="sticky-note__bar">
       <button type="button" data-sticky-color="${note.id}" title="색 변경">색</button>

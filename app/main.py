@@ -144,6 +144,7 @@ from app.services.stickies import (
     delete_note as delete_sticky_note,
     ensure_default_sticky,
     list_notes as list_sticky_notes,
+    reorder_notes as reorder_sticky_notes,
     update_note as update_sticky_note,
 )
 from app.services.tasks import (
@@ -157,6 +158,7 @@ from app.services.tasks import (
     list_expenses,
     list_tasks,
     monthly_expense_summary,
+    reorder_tasks,
     set_task_done,
     update_task,
 )
@@ -414,6 +416,10 @@ class StickyCreateRequest(BaseModel):
 class StickyUpdateRequest(BaseModel):
     body: str | None = None
     color: str | None = None
+
+
+class ReorderIdsRequest(BaseModel):
+    ordered_ids: list[int] = Field(default_factory=list)
 
 
 class CategoryCreateRequest(BaseModel):
@@ -1624,6 +1630,17 @@ def api_tasks_calendar(
     return calendar_month(year, month, user_id=int(user["id"]))
 
 
+@app.put("/api/tasks/reorder")
+def api_reorder_tasks(
+    payload: ReorderIdsRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    return reorder_tasks(
+        user_id=int(user["id"]),
+        ordered_ids=payload.ordered_ids or [],
+    )
+
+
 @app.post("/api/tasks")
 def api_create_task(
     payload: TaskRequest,
@@ -1753,6 +1770,18 @@ def api_patch_task_title(
 @app.get("/api/stickies")
 def api_list_stickies(user: dict = Depends(_require_user)) -> dict:
     return {"ok": True, "items": list_sticky_notes(user_id=int(user["id"]))}
+
+
+@app.put("/api/stickies/reorder")
+def api_reorder_stickies(
+    payload: ReorderIdsRequest,
+    user: dict = Depends(_require_user),
+) -> dict:
+    items = reorder_sticky_notes(
+        user_id=int(user["id"]),
+        ordered_ids=payload.ordered_ids or [],
+    )
+    return {"ok": True, "items": items}
 
 
 @app.post("/api/stickies")

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     recur_weekdays TEXT,
     active_from TEXT,
     active_until TEXT,
+    sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -580,6 +581,7 @@ def init_db() -> None:
         _ensure_column(conn, "tasks", "user_id", "user_id INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "tasks", "team_id", "team_id INTEGER")
         _ensure_column(conn, "tasks", "visibility", "visibility TEXT NOT NULL DEFAULT 'personal'")
+        _ensure_column(conn, "tasks", "sort_order", "sort_order INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "users", "active_team_id", "active_team_id INTEGER")
         _ensure_column(conn, "users", "onboarding_done", "onboarding_done INTEGER NOT NULL DEFAULT 0")
         # 기존 행은 DEFAULT 1로 채워짐. 신규 가입은 create_user에서 0으로 넣음.

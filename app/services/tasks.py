@@ -169,15 +169,20 @@ def create_task(
 
     ts = now_iso()
     with get_conn() as conn:
+        order_row = conn.execute(
+            "SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM tasks WHERE user_id = ?",
+            (int(user_id),),
+        ).fetchone()
+        sort_order = int(order_row["next_order"] if order_row else 1)
         cur = conn.execute(
             """
             INSERT INTO tasks (
                 user_id, team_id, visibility, title, category, due_date, amount, notes, status,
                 recurrence, recur_day, recur_weekday, recur_weekdays,
-                active_from, active_until,
+                active_from, active_until, sort_order,
                 created_at, updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 int(user_id),
@@ -194,6 +199,7 @@ def create_task(
                 weekdays_csv,
                 active_from,
                 active_until,
+                sort_order,
                 ts,
                 ts,
             ),
@@ -372,9 +378,14 @@ def calendar_month(
             _expand_recurring_events(recurring_dicts, completed, first, last)
         )
 
+    def _event_sort_key(e: dict[str, Any]) -> tuple[int, int]:
+        return (int(e.get("sort_order") or 0), int(e.get("id") or 0))
+
     by_date: dict[str, list[dict[str, Any]]] = {}
     for event in events:
         by_date.setdefault(event["occurrence_date"], []).append(event)
+    for day_events in by_date.values():
+        day_events.sort(key=_event_sort_key)
 
     cells: list[dict[str, Any]] = []
     for _ in range(start_pad):
@@ -402,10 +413,54 @@ def calendar_month(
         "month": month,
         "label": f"{year}년 {month}월",
         "cells": cells,
-        "events": sorted(events, key=lambda e: (e["occurrence_date"], e["id"])),
+        "events": sorted(
+            events,
+            key=lambda e: (e["occurrence_date"], *_event_sort_key(e)),
+        ),
         "prev": {"year": prev_year, "month": prev_month},
         "next": {"year": next_year, "month": next_month},
     }
+
+
+def reorder_tasks(*, user_id: int, ordered_ids: list[int]) -> dict[str, Any]:
+    """Update sort_order for accessible tasks to match ordered_ids."""
+    from app.services.teams import can_access_task
+
+    uid = int(user_id)
+    requested = [int(x) for x in ordered_ids]
+    if not requested:
+        return {"ok": True, "updated": 0}
+
+    with get_conn() as conn:
+        placeholders = ",".join("?" for _ in requested)
+        rows = conn.execute(
+            f"""
+            SELECT t.*, u.email AS owner_email
+            FROM tasks t
+            LEFT JOIN users u ON u.id = t.user_id
+            WHERE t.id IN ({placeholders})
+            """,
+            tuple(requested),
+        ).fetchall()
+        by_id = {int(r["id"]): dict(r) for r in rows}
+        allowed: list[int] = []
+        for tid in requested:
+            item = by_id.get(tid)
+            if not item:
+                continue
+            if can_access_task(user_id=uid, task=item):
+                allowed.append(tid)
+        stamp = now_iso()
+        for order, tid in enumerate(allowed):
+            conn.execute(
+                """
+                UPDATE tasks
+                SET sort_order = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (order, stamp, tid),
+            )
+    return {"ok": True, "updated": len(allowed)}
 
 
 def _owner_label(task: dict[str, Any]) -> str:

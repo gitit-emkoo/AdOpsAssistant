@@ -296,7 +296,7 @@ a.brand-title {
   justify-content: center;
   padding: 0;
 }
-.rail-reorder {
+.rail-stack {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
@@ -314,54 +314,56 @@ a.brand-title {
   min-width: 0;
   overflow: hidden;
 }
-.app-rail .rail-memo.is-dragging,
-.app-rail .rail-today.is-dragging {
-  opacity: 0.45;
-}
-.rail-block__drag-head {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
-}
-.rail-block__drag-head h3 {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.rail-drag-handle {
+.item-drag-handle {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.15rem;
+  height: 1.15rem;
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 4px;
   background: transparent;
-  color: #8b95a5;
+  color: #98a2b3;
   cursor: grab;
+  opacity: 0;
+  transition: opacity 0.12s ease;
 }
-.rail-drag-handle:hover {
-  color: #fff;
-  background: rgba(255,255,255,0.08);
-}
-.rail-drag-handle:active {
+.item-drag-handle:active {
   cursor: grabbing;
 }
-.rail-drop-line {
-  position: absolute;
-  left: 0;
-  right: 0;
+.item-drag-handle:hover {
+  color: #344054;
+  background: rgba(15, 23, 42, 0.06);
+}
+.sticky-note:hover > .item-drag-handle,
+.sticky-note:focus-within > .item-drag-handle,
+.today-rail__item:hover > .item-drag-handle,
+.today-rail__item:focus-within > .item-drag-handle,
+.cal-day-pop__item:hover > .item-drag-handle,
+.cal-day-pop__item:focus-within > .item-drag-handle {
+  opacity: 1;
+}
+.sticky-note.is-dragging,
+.today-rail__item.is-dragging,
+.cal-day-pop__item.is-dragging {
+  opacity: 0.45;
+}
+.list-drop-line {
   height: 2px;
+  margin: 0.1rem 0;
   border-radius: 999px;
+  background: #2960E2;
+  box-shadow: 0 0 0 2px rgba(41, 96, 226, 0.18);
+  pointer-events: none;
+}
+.app-rail .list-drop-line {
   background: #4DE3CE;
   box-shadow: 0 0 0 2px rgba(77, 227, 206, 0.2);
-  pointer-events: none;
-  z-index: 5;
 }
-.rail-drop-line[hidden] {
+.list-drop-line[hidden] {
   display: none !important;
 }
 .app-rail .sticky-rail__list,
@@ -386,7 +388,7 @@ a.brand-title {
 .today-rail__item {
   display: flex;
   align-items: flex-start;
-  gap: 0.4rem;
+  gap: 0.35rem;
   padding: 0.28rem 0.35rem;
   border-radius: 6px;
   background: rgba(255,255,255,0.04);
@@ -395,11 +397,27 @@ a.brand-title {
   line-height: 1.35;
   color: #e7ecf3;
 }
+.today-rail__item .item-drag-handle {
+  margin-top: 0.1rem;
+  color: #8b95a5;
+}
+.today-rail__item .item-drag-handle:hover {
+  color: #fff;
+  background: rgba(255,255,255,0.08);
+}
 .today-rail__item.is-done {
   opacity: 0.55;
 }
 .today-rail__item.is-done .today-rail__title {
   text-decoration: line-through;
+}
+.today-rail__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  cursor: pointer;
 }
 .today-rail__item input[type="checkbox"] {
   margin-top: 0.12rem;
@@ -1419,13 +1437,17 @@ article.panel > h2 { margin-bottom: 0.7rem; }
 }
 .cal-day-pop__item {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto auto 1fr auto auto;
   align-items: start;
-  gap: 0.35rem 0.4rem;
+  gap: 0.35rem 0.35rem;
   padding: 0.28rem 0.2rem;
   background: transparent;
   border: 0;
   border-radius: 6px;
+}
+.cal-day-pop__item .item-drag-handle {
+  margin-top: 0.1rem;
+  color: #98a2b3;
 }
 .cal-day-pop__item:hover {
   background: #f2f4f7;
@@ -2006,7 +2028,7 @@ article.panel > h2 { margin-bottom: 0.7rem; }
   }
   .rail-memo,
   .rail-today,
-  .rail-reorder { display: none; }
+  .rail-stack { display: none; }
   .app-main { padding: 0.75rem 0.85rem 4rem; max-width: none; }
 }
 @media (max-width: 720px) {
@@ -2165,6 +2187,17 @@ article.panel > h2 { margin-bottom: 0.7rem; }
   line-height: 1.4;
   color: #3f3a2f;
 }
+.sticky-note > .item-drag-handle {
+  position: absolute;
+  top: 0.25rem;
+  left: 0.2rem;
+  z-index: 2;
+  color: #5b5346;
+}
+.sticky-note > .item-drag-handle:hover {
+  color: #3f3a2f;
+  background: rgba(255, 255, 255, 0.55);
+}
 .app-rail .sticky-note {
   /* Keep notes inside the rail — no tilt, no wide shadow bleed */
   margin: 0;
@@ -2185,6 +2218,7 @@ article.panel > h2 { margin-bottom: 0.7rem; }
   word-break: break-word;
   white-space: pre-wrap;
   min-height: 2.4rem;
+  padding-left: 1.05rem;
 }
 .sticky-note__body:empty:before {
   content: attr(data-placeholder);

@@ -174,16 +174,93 @@
   const stickyAddDrawer = document.getElementById("stickyAddDrawer");
   let stickyNotes = [];
 
+  const DRAG_GRIP_SVG =
+    '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="currentColor">' +
+    '<circle cx="5" cy="4" r="1.2"></circle><circle cx="11" cy="4" r="1.2"></circle>' +
+    '<circle cx="5" cy="8" r="1.2"></circle><circle cx="11" cy="8" r="1.2"></circle>' +
+    '<circle cx="5" cy="12" r="1.2"></circle><circle cx="11" cy="12" r="1.2"></circle>' +
+    "</svg>";
+
   function stickyNoteHtml(note) {
     const color = STICKY_COLORS.includes(note.color) ? note.color : "yellow";
     const body = escapeHtml(note.body || "");
     return `<article class="sticky-note is-${color}" data-sticky-id="${note.id}">
+      <button type="button" class="item-drag-handle" draggable="true" title="드래그하여 순서 변경" aria-label="메모 순서 변경">${DRAG_GRIP_SVG}</button>
       <div class="sticky-note__body" contenteditable="true" spellcheck="false" data-sticky-body="${note.id}" data-original="${body}" data-placeholder="여기에 메모를 입력하세요" role="textbox">${body}</div>
       <div class="sticky-note__bar">
         <button type="button" data-sticky-color="${note.id}" title="색 변경">색</button>
         <button type="button" data-sticky-delete="${note.id}" title="삭제">×</button>
       </div>
     </article>`;
+  }
+
+  function bindListReorder(root, { itemSelector, idAttr, onReorder }) {
+    if (!root || root.dataset.listReorderBound === "1") return;
+    root.dataset.listReorderBound = "1";
+    const dropLine = document.createElement("div");
+    dropLine.className = "list-drop-line";
+    dropLine.hidden = true;
+    let dragEl = null;
+    let beforeEl = null;
+
+    function clearDragUi() {
+      root.querySelectorAll(".is-dragging").forEach((el) => el.classList.remove("is-dragging"));
+      dropLine.hidden = true;
+      if (dropLine.parentElement) dropLine.remove();
+      dragEl = null;
+      beforeEl = null;
+    }
+
+    function items() {
+      return Array.from(root.querySelectorAll(itemSelector));
+    }
+
+    root.addEventListener("dragstart", (ev) => {
+      const handle = ev.target.closest(".item-drag-handle");
+      if (!handle || !root.contains(handle)) return;
+      const item = handle.closest(itemSelector);
+      if (!item) return;
+      dragEl = item;
+      item.classList.add("is-dragging");
+      ev.dataTransfer.effectAllowed = "move";
+      try {
+        ev.dataTransfer.setData("text/plain", item.getAttribute(idAttr) || "");
+      } catch {
+        /* ignore */
+      }
+    });
+
+    root.addEventListener("dragend", () => clearDragUi());
+
+    root.addEventListener("dragover", (ev) => {
+      if (!dragEl) return;
+      ev.preventDefault();
+      ev.dataTransfer.dropEffect = "move";
+      const others = items().filter((el) => el !== dragEl);
+      beforeEl = null;
+      for (const el of others) {
+        const rect = el.getBoundingClientRect();
+        if (ev.clientY < rect.top + rect.height / 2) {
+          beforeEl = el;
+          break;
+        }
+      }
+      if (beforeEl) root.insertBefore(dropLine, beforeEl);
+      else root.appendChild(dropLine);
+      dropLine.hidden = false;
+    });
+
+    root.addEventListener("drop", async (ev) => {
+      if (!dragEl) return;
+      ev.preventDefault();
+      if (beforeEl) root.insertBefore(dragEl, beforeEl);
+      else root.appendChild(dragEl);
+      clearDragUi();
+      const orderedIds = items()
+        .map((el) => Number(el.getAttribute(idAttr)))
+        .filter((n) => Number.isFinite(n));
+      if (onReorder) await onReorder(orderedIds);
+    });
   }
 
   function renderStickyLists() {
@@ -258,9 +335,35 @@
     });
   }
 
+  async function persistStickyOrder(orderedIds) {
+    const res = await apiFetch("/api/stickies/reorder", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ordered_ids: orderedIds }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.ok === false) return;
+    if (Array.isArray(data?.items)) {
+      stickyNotes = data.items;
+    } else {
+      const byId = new Map(stickyNotes.map((n) => [String(n.id), n]));
+      stickyNotes = orderedIds.map((id) => byId.get(String(id))).filter(Boolean);
+    }
+  }
+
   if (stickyRailList || stickyDrawerList) {
     bindStickyRoot(stickyRailList);
     bindStickyRoot(stickyDrawerList);
+    bindListReorder(stickyRailList, {
+      itemSelector: ".sticky-note[data-sticky-id]",
+      idAttr: "data-sticky-id",
+      onReorder: persistStickyOrder,
+    });
+    bindListReorder(stickyDrawerList, {
+      itemSelector: ".sticky-note[data-sticky-id]",
+      idAttr: "data-sticky-id",
+      onReorder: persistStickyOrder,
+    });
     stickyAddRail?.addEventListener("click", () => createStickyNote());
     stickyAddDrawer?.addEventListener("click", () => createStickyNote());
     stickyFab?.addEventListener("click", () => {
@@ -275,148 +378,6 @@
     });
     loadStickies();
   }
-
-  /* ---- Rail block order (memo / today) ---- */
-  const railReorder = document.getElementById("railReorder");
-  const ORDER_KEY = "adpulse.rail.blockOrder";
-  const KNOWN_BLOCKS = ["memo", "today"];
-
-  function readBlockOrder() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(ORDER_KEY) || "null");
-      if (!Array.isArray(parsed)) return KNOWN_BLOCKS.slice();
-      const cleaned = parsed.filter((k) => KNOWN_BLOCKS.includes(k));
-      KNOWN_BLOCKS.forEach((k) => {
-        if (!cleaned.includes(k)) cleaned.push(k);
-      });
-      return cleaned;
-    } catch {
-      return KNOWN_BLOCKS.slice();
-    }
-  }
-
-  function saveBlockOrder() {
-    if (!railReorder) return;
-    const order = Array.from(railReorder.querySelectorAll("[data-rail-block]"))
-      .map((el) => el.dataset.railBlock)
-      .filter((k) => KNOWN_BLOCKS.includes(k));
-    try {
-      localStorage.setItem(ORDER_KEY, JSON.stringify(order));
-    } catch {
-      /* ignore */
-    }
-  }
-
-  function applyBlockOrder(order) {
-    if (!railReorder) return;
-    (order || readBlockOrder()).forEach((key) => {
-      const el = railReorder.querySelector(`[data-rail-block="${key}"]`);
-      if (el) railReorder.appendChild(el);
-    });
-  }
-
-  function initRailReorderDnD() {
-    if (!railReorder) return;
-    applyBlockOrder(readBlockOrder());
-
-    const dropLine = document.createElement("div");
-    dropLine.className = "rail-drop-line";
-    dropLine.hidden = true;
-    railReorder.appendChild(dropLine);
-
-    let dragKey = null;
-    let dropBeforeKey = null;
-
-    function clearDragUi() {
-      railReorder.querySelectorAll(".is-dragging").forEach((el) => el.classList.remove("is-dragging"));
-      dropLine.hidden = true;
-      dragKey = null;
-      dropBeforeKey = null;
-    }
-
-    function placeDropLine(beforeKey) {
-      const blocks = Array.from(railReorder.querySelectorAll("[data-rail-block]"));
-      if (!blocks.length) {
-        dropLine.hidden = true;
-        return;
-      }
-      let y;
-      if (beforeKey) {
-        const target = blocks.find((b) => b.dataset.railBlock === beforeKey);
-        if (!target) {
-          dropLine.hidden = true;
-          return;
-        }
-        y = target.offsetTop - 4;
-      } else {
-        const last = blocks[blocks.length - 1];
-        y = last.offsetTop + last.offsetHeight + 2;
-      }
-      dropLine.style.top = `${Math.max(0, y)}px`;
-      dropLine.hidden = false;
-    }
-
-    railReorder.querySelectorAll(".rail-drag-handle").forEach((handle) => {
-      handle.addEventListener("dragstart", (ev) => {
-        const block = handle.closest("[data-rail-block]");
-        if (!block) return;
-        dragKey = block.dataset.railBlock;
-        block.classList.add("is-dragging");
-        ev.dataTransfer.effectAllowed = "move";
-        try {
-          ev.dataTransfer.setData("text/plain", dragKey);
-        } catch {
-          /* ignore */
-        }
-      });
-      handle.addEventListener("dragend", () => clearDragUi());
-    });
-
-    railReorder.addEventListener("dragover", (ev) => {
-      if (!dragKey) return;
-      ev.preventDefault();
-      ev.dataTransfer.dropEffect = "move";
-      const blocks = Array.from(railReorder.querySelectorAll("[data-rail-block]")).filter(
-        (b) => b.dataset.railBlock !== dragKey
-      );
-      if (!blocks.length) return;
-      let beforeKey = null;
-      for (const block of blocks) {
-        const rect = block.getBoundingClientRect();
-        const mid = rect.top + rect.height / 2;
-        if (ev.clientY < mid) {
-          beforeKey = block.dataset.railBlock;
-          break;
-        }
-      }
-      dropBeforeKey = beforeKey;
-      placeDropLine(beforeKey);
-    });
-
-    railReorder.addEventListener("drop", (ev) => {
-      if (!dragKey) return;
-      ev.preventDefault();
-      const dragged = railReorder.querySelector(`[data-rail-block="${dragKey}"]`);
-      if (!dragged) {
-        clearDragUi();
-        return;
-      }
-      if (dropBeforeKey) {
-        const beforeEl = railReorder.querySelector(`[data-rail-block="${dropBeforeKey}"]`);
-        if (beforeEl && beforeEl !== dragged) {
-          railReorder.insertBefore(dragged, beforeEl);
-        }
-      } else {
-        railReorder.appendChild(dragged);
-      }
-      // keep drop line last so it doesn't become a flex sibling of blocks
-      railReorder.appendChild(dropLine);
-      saveBlockOrder();
-      clearDragUi();
-    });
-  }
-
-  initRailReorderDnD();
 
   /* ---- Today tasks rail ---- */
   const todayRailList = document.getElementById("todayRailList");
@@ -436,10 +397,13 @@
   function todayTaskHtml(task) {
     const done = Boolean(task.completed);
     const occ = escapeHtml(task.occurrence_date || todayIsoCache || "");
-    return `<label class="today-rail__item ${done ? "is-done" : ""}">
-      <input type="checkbox" data-today-toggle="${task.id}" data-occurrence="${occ}" ${done ? "checked" : ""} />
-      <span class="today-rail__title">${escapeHtml(task.title || "")}</span>
-    </label>`;
+    return `<div class="today-rail__item ${done ? "is-done" : ""}" data-task-id="${task.id}">
+      <button type="button" class="item-drag-handle" draggable="true" title="드래그하여 순서 변경" aria-label="할 일 순서 변경">${DRAG_GRIP_SVG}</button>
+      <label class="today-rail__check">
+        <input type="checkbox" data-today-toggle="${task.id}" data-occurrence="${occ}" ${done ? "checked" : ""} />
+        <span class="today-rail__title">${escapeHtml(task.title || "")}</span>
+      </label>
+    </div>`;
   }
 
   function renderTodayRail() {
@@ -449,6 +413,19 @@
       return;
     }
     todayRailList.innerHTML = todayTasks.map(todayTaskHtml).join("");
+  }
+
+  async function persistTaskOrder(orderedIds) {
+    const res = await apiFetch("/api/tasks/reorder", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ordered_ids: orderedIds }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || data?.ok === false) return false;
+    const byId = new Map(todayTasks.map((t) => [String(t.id), t]));
+    todayTasks = orderedIds.map((id) => byId.get(String(id))).filter(Boolean);
+    return true;
   }
 
   function emitTasksChanged(source) {
@@ -518,6 +495,14 @@
   });
 
   if (todayRailList) {
+    bindListReorder(todayRailList, {
+      itemSelector: ".today-rail__item[data-task-id]",
+      idAttr: "data-task-id",
+      onReorder: async (orderedIds) => {
+        const ok = await persistTaskOrder(orderedIds);
+        if (ok) emitTasksChanged("rail");
+      },
+    });
     loadTodayRail();
     window.addEventListener("tasks:changed", (event) => {
       if (event.detail?.source === "rail") return;
