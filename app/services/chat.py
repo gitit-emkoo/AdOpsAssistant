@@ -313,22 +313,53 @@ def ask(
                 )
 
     task_ctx = _task_context(user_id)
+    profile = None
+    if user_id is not None:
+        from app.services.business_profile import ai_profile_instruction, get_profile
+
+        profile = get_profile(int(user_id))
     instruction_parts = [
         f"사용자가 물은 광고 기간은 '{period['label']}' ({period['start']} ~ {period['end']}) 입니다.",
-        "광고 질문이면 metrics / active_campaigns / adsets_by_campaign 을 사용하세요.",
+        "광고 질문이면 metrics / active_campaigns / adsets_by_campaign / platform_totals 을 사용하세요.",
         "할 일·일정·캘린더 질문이면 today_tasks / open_tasks / due_soon 을 우선 사용하세요.",
         "없는 수치·없는 일정은 추측하지 마세요.",
+        "답변은 쉬운 한국어로 쓰고, 전문 용어는 괄호로 병기하세요. 예: 보고 누른 비율 (CTR).",
     ]
+    if profile:
+        instruction_parts.insert(0, ai_profile_instruction(profile))
     if wants_tasks and not wants_metrics:
         instruction_parts.insert(
             0,
             "이번 질문은 할 일/일정 중심입니다. 광고 수치는 묻지 않으면 생략하세요.",
         )
 
+    platform_totals: dict[str, dict[str, float]] = {}
+    for row in metrics:
+        plat = str(row.get("platform") or "unknown")
+        bucket = platform_totals.setdefault(
+            plat, {"spend": 0.0, "clicks": 0.0, "installs": 0.0, "conversions": 0.0, "conversion_value": 0.0}
+        )
+        bucket["spend"] += float(row.get("spend") or 0)
+        bucket["clicks"] += float(row.get("clicks") or 0)
+        bucket["installs"] += float(row.get("installs") or 0)
+        bucket["conversions"] += float(row.get("conversions") or 0)
+        bucket["conversion_value"] += float(row.get("conversion_value") or 0)
+
     context = {
         "period": period,
+        "business_profile": {
+            "audience": (profile or {}).get("audience"),
+            "business_type": (profile or {}).get("business_type"),
+            "goal": (profile or {}).get("goal"),
+            "focus_metrics": (profile or {}).get("focus_metrics"),
+            "channels": (profile or {}).get("channels"),
+        }
+        if profile
+        else None,
         "metrics": metrics if wants_metrics or not wants_tasks else [],
+        "platform_totals": platform_totals if wants_metrics or not wants_tasks else {},
         "active_campaigns": active_campaigns if wants_metrics or not wants_tasks else [],
+        "running_campaign_count": len(active_campaigns),
         "adsets_by_campaign": adsets_by_campaign,
         "tasks": task_ctx["open_tasks"],
         "today_tasks": task_ctx["today_tasks"],

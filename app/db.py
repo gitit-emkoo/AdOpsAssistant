@@ -87,6 +87,18 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS user_business_profiles (
+    user_id INTEGER PRIMARY KEY,
+    audience TEXT NOT NULL DEFAULT 'unknown',
+    business_type TEXT NOT NULL DEFAULT '',
+    channels_json TEXT NOT NULL DEFAULT '[]',
+    goal TEXT NOT NULL DEFAULT '',
+    focus_metrics_json TEXT NOT NULL DEFAULT '[]',
+    profile_done INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
 CREATE TABLE IF NOT EXISTS auth_tokens (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,

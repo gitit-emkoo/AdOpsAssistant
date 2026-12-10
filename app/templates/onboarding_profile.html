@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>내 사업 알려주기 · {{ app_name }}</title>
+  {% include "_favicon.html" %}
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261210profile1" />
+</head>
+<body>
+  <main class="auth-wrap">
+    <article class="panel auth-card" style="max-width:34rem">
+      <p class="eyebrow auth-brand">
+        <img class="brand-mark brand-mark--auth" src="/static/logo.png?v=20261209pulse" width="28" height="28" alt="" />
+        <span>{{ app_name }}</span>
+      </p>
+      <h1>{% if editing %}사업 정보 수정{% else %}어떤 사업을 하시나요?{% endif %}</h1>
+      <p class="muted" style="margin:0 0 1rem">
+        답하신 내용으로 <strong>지금 돌아가는 광고</strong>와 <strong>중요한 결과만</strong> 먼저 보여 드립니다.
+        잘 모르면 ‘추천해 주세요’를 고르면 됩니다. 나중에 언제든 바꿀 수 있어요.
+      </p>
+      {% if error %}
+      <script type="application/json" id="flashBootstrap">{{ {"message": error, "level": "danger", "title": "확인"} | tojson }}</script>
+      {% endif %}
+
+      <form method="post" action="{{ form_action }}" class="mini-form">
+        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
+
+        <fieldset style="border:0;margin:0;padding:0">
+          <legend class="muted" style="font-weight:650;margin-bottom:0.35rem">1. 사업 종류</legend>
+          <div style="display:grid;gap:0.35rem">
+            {% for b in business_types %}
+            <label class="auth-consent" style="align-items:flex-start">
+              <input type="radio" name="business_type" value="{{ b.id }}" required
+                {% if profile.business_type == b.id %}checked{% endif %} />
+              <span>{{ b.label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <fieldset style="border:0;margin:1rem 0 0;padding:0">
+          <legend class="muted" style="font-weight:650;margin-bottom:0.35rem">2. 광고를 어디에 하시나요?</legend>
+          <div style="display:grid;gap:0.35rem">
+            {% for c in channels %}
+            <label class="auth-consent">
+              <input type="radio" name="channels" value="{{ c.id }}" required
+                {% if channel_choice == c.id %}checked{% endif %} />
+              <span>{{ c.label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <fieldset style="border:0;margin:1rem 0 0;padding:0">
+          <legend class="muted" style="font-weight:650;margin-bottom:0.35rem">3. 광고로 이루고 싶은 목표</legend>
+          <div style="display:grid;gap:0.45rem">
+            {% for g in goals %}
+            <label class="auth-consent" style="align-items:flex-start">
+              <input type="radio" name="goal" value="{{ g.id }}" required
+                {% if profile.goal == g.id %}checked{% endif %} />
+              <span>
+                <strong>{{ g.label }}</strong>
+                {% if g.hint %}<br /><span class="muted" style="font-size:0.85rem">{{ g.hint }}</span>{% endif %}
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <label class="auth-consent" style="margin-top:1rem">
+          <input type="checkbox" name="use_recommendations" value="on"
+            {% if not profile.profile_done %}checked{% endif %} />
+          <span>잘 모르는 항목은 업종에 맞게 추천값으로 채워 주세요</span>
+        </label>
+
+        <button type="submit" style="margin-top:1rem">
+          {% if editing %}저장하고 대시보드로{% else %}이걸로 시작하기{% endif %}
+        </button>
+      </form>
+      {% if editing %}
+      <p class="muted auth-switch"><a href="/">나중에 · 대시보드로</a></p>
+      {% endif %}
+    </article>
+  </main>
+  {% include "_notify_modal.html" %}
+  <script src="/static/notify.js?v=20261207brand1"></script>
+</body>
+</html>

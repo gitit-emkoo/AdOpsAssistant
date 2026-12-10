@@ -117,6 +117,14 @@ from app.services.csrf import (
 from app.services.rate_limit import allow as rate_limit_allow
 from app.services.rate_limit import client_ip as rate_limit_client_ip
 from app.services.onboarding import dismiss_onboarding, onboarding_state
+from app.services.business_profile import (
+    channel_choice_from_list,
+    dashboard_metric_cards,
+    get_profile,
+    is_profile_done,
+    profile_options_for_template,
+    save_profile,
+)
 from app.services.account import (
     begin_totp_setup,
     change_password,
@@ -284,6 +292,7 @@ _UNVERIFIED_ALLOW_PATHS = {
     "/terms",
     "/support",
     "/api/health",
+    "/onboarding/profile",
 }
 
 
@@ -1053,9 +1062,9 @@ def verify_email_page(request: Request, token: str = ""):
     uid = consume_auth_token(token, purpose="verify") if token else None
     if uid:
         mark_email_verified(uid)
-        # 인증 직후 대시보드로 입장 (온보딩 카드는 홈에 표시)
         session = create_session(uid)
-        resp = RedirectResponse("/", status_code=303)
+        dest = "/onboarding/profile" if not is_profile_done(uid) else "/"
+        resp = RedirectResponse(dest, status_code=303)
         set_session_cookie(resp, session)
         set_csrf_cookie(resp)
         return resp
@@ -1107,6 +1116,62 @@ def logout(request: Request):
     return resp
 
 
+@app.get("/onboarding/profile", response_class=HTMLResponse)
+def onboarding_profile_page(request: Request, error: str | None = None):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    if not user.get("email_verified"):
+        return RedirectResponse(
+            "/login?error=" + quote("이메일 인증 후 이용해 주세요."),
+            status_code=303,
+        )
+    uid = int(user["id"])
+    profile = get_profile(uid)
+    opts = profile_options_for_template(profile)
+    editing = bool(profile.get("profile_done"))
+    return templates.TemplateResponse(
+        request,
+        "onboarding_profile.html",
+        {
+            "app_name": get_settings().app_name,
+            "form_action": "/onboarding/profile",
+            "editing": editing,
+            "error": error,
+            "channel_choice": channel_choice_from_list(profile.get("channels")),
+            **opts,
+        },
+    )
+
+
+@app.post("/onboarding/profile")
+def onboarding_profile_submit(
+    request: Request,
+    business_type: str = Form(...),
+    channels: str = Form(...),
+    goal: str = Form(...),
+    use_recommendations: str | None = Form(None),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    uid = int(user["id"])
+    try:
+        save_profile(
+            uid,
+            business_type=business_type,
+            channels=channels,
+            goal=goal,
+            use_recommendations=(use_recommendations == "on"),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            "/onboarding/profile?error=" + quote(str(exc)[:160]),
+            status_code=303,
+        )
+    return RedirectResponse("/?onboarding=1", status_code=303)
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request):
     user = current_user(request)
@@ -1130,7 +1195,10 @@ def home(request: Request):
                 "beta_full": seats_left <= 0,
             },
         )
-    settings = settings_for_user(int(user["id"]))
+    uid = int(user["id"])
+    if not is_profile_done(uid):
+        return RedirectResponse("/onboarding/profile", status_code=303)
+    settings = settings_for_user(uid)
     integrations = integration_overview()
     selected_date = date.today() - timedelta(days=1)
     metrics_end = selected_date
@@ -1139,20 +1207,22 @@ def home(request: Request):
         get_metrics_between(
             metrics_start.isoformat(),
             metrics_end.isoformat(),
-            user_id=int(user["id"]),
+            user_id=uid,
         )
     )
     metrics_kpi = {
         "spend": sum(float(m.get("spend") or 0) for m in selected_metrics),
+        "impressions": sum(int(m.get("impressions") or 0) for m in selected_metrics),
         "clicks": sum(int(m.get("clicks") or 0) for m in selected_metrics),
         "installs": sum(float(m.get("installs") or 0) for m in selected_metrics),
+        "conversions": sum(float(m.get("conversions") or 0) for m in selected_metrics),
+        "conversion_value": sum(float(m.get("conversion_value") or 0) for m in selected_metrics),
     }
     installs = metrics_kpi["installs"]
     metrics_kpi["cpi"] = (
         metrics_kpi["spend"] / installs if installs else None
     )
     today = date.today()
-    uid = int(user["id"])
     ensure_user_task_defaults(uid)
     task_calendar = calendar_month(today.year, today.month, user_id=uid)
     active_ads = get_active_ads(user_id=uid)
@@ -1161,6 +1231,9 @@ def home(request: Request):
     categories = ensure_default_categories(user_id=uid)
     team_info = team_overview(user_id=uid)
     board = onboarding_state(uid)
+    profile = get_profile(uid)
+    running_count = len(active_ads.get("items") or []) if active_ads else 0
+    focus_cards = dashboard_metric_cards(profile, metrics_kpi, running_count=running_count)
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -1170,6 +1243,8 @@ def home(request: Request):
             "demo_mode": settings.demo_mode,
             "metrics": selected_metrics,
             "metrics_kpi": metrics_kpi,
+            "focus_cards": focus_cards,
+            "business_profile": profile,
             "selected_metric_date": selected_date.isoformat(),
             "metrics_start": metrics_start.isoformat(),
             "metrics_end": metrics_end.isoformat(),

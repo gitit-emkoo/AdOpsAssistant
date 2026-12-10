@@ -24,6 +24,7 @@ CSRF_EXEMPT_PATHS = {
     "/reset-password",
     "/verify-email",
     "/verify-email/resend",
+    "/onboarding/profile",
     "/api/health",
 }
 
