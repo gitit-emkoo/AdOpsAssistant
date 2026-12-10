@@ -18,9 +18,9 @@
       </p>
       <h1>{{ title }}</h1>
       {% if mode == 'login' %}
-      <p class="muted" style="margin:0 0 0.85rem">광고 성과·할 일·리포트를 한곳에서 운영하세요. 현재 오픈 베타로 무료 제공됩니다.</p>
+      <p class="muted" style="margin:0 0 0.85rem">Meta·Google 현황을 한눈에 보고, AI 진단·다음 액션까지. 오픈 베타로 무료입니다.</p>
       {% else %}
-      <p class="muted" style="margin:0 0 0.85rem">오픈 베타 · 결제 없이 누구나 가입할 수 있습니다.</p>
+      <p class="muted" style="margin:0 0 0.85rem">오픈 베타 · 결제 없이 가입. 사업 목표만 알려 주시면 맞춤 점검이 시작됩니다.</p>
       {% endif %}
       {% if error %}
       <script type="application/json" id="flashBootstrap">{{ {"message": error, "level": "danger", "title": "오류"} | tojson }}</script>
