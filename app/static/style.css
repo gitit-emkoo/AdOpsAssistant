@@ -319,24 +319,25 @@ a.brand-title {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.2rem;
+  height: 1.2rem;
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #98a2b3;
+  color: #667085;
   cursor: grab;
-  opacity: 0;
-  transition: opacity 0.12s ease;
+  opacity: 0.85;
+  transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 .item-drag-handle:active {
   cursor: grabbing;
 }
 .item-drag-handle:hover {
-  color: #344054;
-  background: rgba(15, 23, 42, 0.06);
+  color: #101828;
+  background: rgba(15, 23, 42, 0.08);
+  opacity: 1;
 }
 .sticky-note:hover > .item-drag-handle,
 .sticky-note:focus-within > .item-drag-handle,
@@ -399,11 +400,12 @@ a.brand-title {
 }
 .today-rail__item .item-drag-handle {
   margin-top: 0.1rem;
-  color: #8b95a5;
+  color: #c5ccd6;
+  opacity: 1;
 }
 .today-rail__item .item-drag-handle:hover {
   color: #fff;
-  background: rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.12);
 }
 .today-rail__item.is-done {
   opacity: 0.55;
@@ -1447,7 +1449,8 @@ article.panel > h2 { margin-bottom: 0.7rem; }
 }
 .cal-day-pop__item .item-drag-handle {
   margin-top: 0.1rem;
-  color: #98a2b3;
+  color: #667085;
+  opacity: 1;
 }
 .cal-day-pop__item:hover {
   background: #f2f4f7;
@@ -2189,14 +2192,16 @@ article.panel > h2 { margin-bottom: 0.7rem; }
 }
 .sticky-note > .item-drag-handle {
   position: absolute;
-  top: 0.25rem;
-  left: 0.2rem;
+  top: 0.28rem;
+  left: 0.22rem;
   z-index: 2;
   color: #5b5346;
+  background: rgba(255, 255, 255, 0.55);
+  opacity: 1;
 }
 .sticky-note > .item-drag-handle:hover {
   color: #3f3a2f;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.9);
 }
 .app-rail .sticky-note {
   /* Keep notes inside the rail — no tilt, no wide shadow bleed */

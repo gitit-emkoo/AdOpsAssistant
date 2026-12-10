@@ -77,6 +77,7 @@
         <div class="sticky-rail__list" id="stickyRailList"></div>
       </section>
 
+      {% if rail_active == 'home' %}
       <section class="rail-block rail-today" id="todayRail" aria-label="오늘 할 일">
         <div class="today-rail__head">
           <h3>오늘 할 일</h3>
@@ -86,6 +87,7 @@
           <input type="text" id="todayRailAddInput" maxlength="200" placeholder="오늘 할 일 추가" />
         </form>
       </section>
+      {% endif %}
     </div>
   </div>
 
