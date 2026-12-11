@@ -131,11 +131,12 @@
 
 ---
 
-## Phase 4 — Meta 공개 점검 `[맨 마지막]`
+## Phase 4 — Meta 공개 점검 `[맨 마지막 · 콘솔 검수 대기]`
 
-- [ ] Meta 앱 Live / `ads_read` 등 검수 상태
-- [ ] 프로덕션 콜백만 노출
-- [ ] 장기 토큰 안내 유지
+- [ ] Meta 앱 **Live** + `ads_read` / `business_management` Advanced Access 검수
+- [x] 프로덕션 콜백: `https://adpulse.coreset.im/oauth/meta/callback` (서버 `APP_BASE_URL` 확인)
+- [x] 서버 `META_APP_ID` / `META_APP_SECRET` 설정됨 · 연동 UI(`/connections`) 노출
+- [x] 장기 토큰 안내 유지 (재연결 UX)
 
 ---
 
