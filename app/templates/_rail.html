@@ -68,27 +68,13 @@
       <script type="application/json" id="teamBootstrap">{{ team | default({}) | tojson }}</script>
     </section>
 
-    <div class="rail-stack" id="railStack">
-      <section class="rail-block rail-memo" id="stickyRail" aria-label="포스트잇 메모">
-        <div class="sticky-rail__head">
-          <h3>메모</h3>
-          <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
-        </div>
-        <div class="sticky-rail__list" id="stickyRailList"></div>
-      </section>
-
-      {% if rail_active == 'home' %}
-      <section class="rail-block rail-today" id="todayRail" aria-label="오늘 할 일">
-        <div class="today-rail__head">
-          <h3>오늘 할 일</h3>
-        </div>
-        <div class="today-rail__list" id="todayRailList"></div>
-        <form class="today-rail__add" id="todayRailAddForm" autocomplete="off">
-          <input type="text" id="todayRailAddInput" maxlength="200" placeholder="오늘 할 일 추가" />
-        </form>
-      </section>
-      {% endif %}
-    </div>
+    <section class="rail-block rail-memo" id="stickyRail" aria-label="포스트잇 메모">
+      <div class="sticky-rail__head">
+        <h3>메모</h3>
+        <button type="button" class="sticky-add" id="stickyAddRail" title="메모 추가">+</button>
+      </div>
+      <div class="sticky-rail__list" id="stickyRailList"></div>
+    </section>
   </div>
 
   <div class="app-rail__bottom">

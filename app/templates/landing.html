@@ -2,12 +2,12 @@
 <html lang="ko" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{{ app_name }} · {{ app_tagline }} — 소규모 광고주를 위한 AI 진단·제안</title>
-  <meta name="description" content="Meta·Google을 한눈에 보고, AI가 이상 징후와 다음 액션까지 제안합니다. 전담 마케팅팀이 없어도 매일 점검할 수 있는 운영 솔루션. 오픈 베타 선착순 {{ beta_seat_limit }}명 무료." />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>{{ app_name }} · 광고의 맥박을 매일 짚어드립니다</title>
+  <meta name="description" content="Meta·Google 광고를 한곳에 모으고, AI가 이상 징후를 진단해 오늘 할 일을 제안합니다. 전담 마케터가 없어도 됩니다. 오픈 베타 선착순 {{ beta_seat_limit }}명 무료." />
   {% include "_favicon.html" %}
-  <meta property="og:title" content="{{ app_name }} · {{ app_tagline }}" />
-  <meta property="og:description" content="숫자만 모아 주지 않습니다. 소규모 광고주에게 진단과 다음 한 걸음을 제안합니다. 오픈 베타 선착순 {{ beta_seat_limit }}명 무료." />
+  <meta property="og:title" content="{{ app_name }} · 광고의 맥박을 매일 짚어드립니다" />
+  <meta property="og:description" content="숫자는 보이는데 판단은 혼자 해야 한다면. AI 진단과 오늘 할 일까지. 오픈 베타 선착순 {{ beta_seat_limit }}명 무료." />
   <meta property="og:image" content="/static/logo.png?v=20261209pulse" />
   <script>
     (function () {
@@ -20,259 +20,249 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261210pos1" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261210pulse2" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
 <body class="lp">
   <div class="lp-preload" id="lpPreload" aria-hidden="true">
-    <img src="/static/logo.png?v=20261209pulse" width="56" height="56" alt="" />
+    <span class="lp-preload__trace" aria-hidden="true"></span>
   </div>
 
-  <div class="lp-atmosphere" aria-hidden="true"></div>
-
-  <header class="lp-top">
-    <a class="lp-brand" href="/">
-      <img class="lp-brand__mark" src="/static/logo.png?v=20261209pulse" width="36" height="36" alt="" />
-      <span class="lp-brand__name">{{ app_name }}</span>
-      <span class="lp-brand__pill"><span class="lp-brand__pill-inner">{{ app_tagline }}</span></span>
-    </a>
-    <nav class="lp-top__nav" aria-label="계정">
-      <button type="button" class="lp-theme" id="lpThemeToggle" aria-label="다크 모드 전환" title="테마">
-        <span class="lp-theme__sun" aria-hidden="true"></span>
-        <span class="lp-theme__moon" aria-hidden="true"></span>
-      </button>
-      <a class="lp-link" href="/login">로그인</a>
-      <a class="lp-btn lp-btn--ghost" href="#demo">데모 보기</a>
-      {% if allow_register and not beta_full %}
-      <a class="lp-btn lp-btn--primary lp-btn--sm" href="{{ start_href }}">베타 참여</a>
-      {% elif allow_register %}
-      <a class="lp-btn lp-btn--primary lp-btn--sm" href="/support">문의하기</a>
-      {% endif %}
-    </nav>
+  <header class="lp-nav">
+    <div class="w lp-nav__inner">
+      <a class="lp-logo" href="/" aria-label="{{ app_name }} 홈">
+        <img src="/static/logo.png?v=20261209pulse" width="28" height="28" alt="" />
+        <span class="lp-logo__text">Ad<i>Pulse</i></span>
+      </a>
+      <div class="lp-nav__actions">
+        <button type="button" class="lp-theme" id="lpThemeToggle" aria-label="테마 전환" title="테마">
+          <span class="lp-theme__sun" aria-hidden="true"></span>
+          <span class="lp-theme__moon" aria-hidden="true"></span>
+        </button>
+        <a class="lp-btn lp-btn--ghost" href="/login">로그인</a>
+        {% if allow_register and not beta_full %}
+        <a class="lp-btn" href="{{ start_href }}">베타 시작</a>
+        {% endif %}
+      </div>
+    </div>
   </header>
 
   <main>
-    <section class="lp-hero" aria-labelledby="lpHeroTitle">
-      <div class="lp-hero__copy">
-        <p class="lp-beta-pill">
-          오픈 베타 · 선착순 {{ beta_seat_limit }}명 무료
-          {% if beta_full %}
-          <span>· 모집 마감</span>
-          {% else %}
-          <span>· {{ beta_seat_used }}/{{ beta_seat_limit }} 참여 중 · {{ beta_seats_left }}자리 남음</span>
-          {% endif %}
-        </p>
-        <h1 id="lpHeroTitle" class="lp-hero__title">광고 탭은 두 개면 충분하다고요?<br />문제는 그다음입니다</h1>
-        <p class="lp-hero__lead">
-          소규모 사업은 전담 마케팅팀이 없어도, 매일 “지금 괜찮은지 / 뭘 고칠지”는 필요합니다.
-          AdPulse는 Meta·Google 현황을 한곳에 모아 주고,
-          <strong>AI가 진단하고 다음 액션까지 제안</strong>하는 운영 솔루션입니다.
-        </p>
-        <div class="lp-hero__cta">
-          {% if allow_register and not beta_full %}
-          <a class="lp-btn lp-btn--primary" href="{{ start_href }}">오픈 베타 무료로 시작</a>
-          {% else %}
-          <a class="lp-btn lp-btn--primary" href="/support">베타 문의하기</a>
-          {% endif %}
-          <a class="lp-btn lp-btn--secondary" href="#why">왜 필요한지</a>
-        </div>
-        <ul class="lp-hero__points">
-          <li>
-            <strong>한눈 현황</strong>
-            <span>돌고 있는지·얼마 쓰는지·목표 지표를 한 페이지에서</span>
-          </li>
-          <li>
-            <strong>AI 크로스 진단</strong>
-            <span>채널을 오가며 숫자만 보는 대신, 이상과 원인을 말로 받습니다</span>
-          </li>
-          <li>
-            <strong>해결 제안까지</strong>
-            <span>할 일·메일 리포트로 “다음에 뭘 할지”까지 이어집니다</span>
-          </li>
-        </ul>
+    <section class="hero" aria-labelledby="lpBrand" id="demo">
+      <div class="hero__vital">
+        <canvas id="heroEcgCanvas" class="hero__ecg-canvas" aria-hidden="true"></canvas>
+        <aside class="hero__callout" aria-label="이상 징후 알림">
+          <div class="hero__callout-iso">
+            <div class="hero__callout-face">
+              <p class="hero__callout-kicker">점검 필요</p>
+              <p class="hero__callout-text">리타겟 비용 상승</p>
+            </div>
+            <span class="hero__callout-side" aria-hidden="true"></span>
+            <span class="hero__callout-tail" aria-hidden="true"></span>
+          </div>
+        </aside>
       </div>
 
-      <div class="lp-hero__visual" id="demo">
-        <div class="lp-mock lp-mock--compact" role="img" aria-label="현황 카드와 AI 진단 제안 미리보기">
-          <aside class="lp-mock__rail">
-            <div class="lp-mock__brand">
-              <img src="/static/logo.png?v=20261209pulse" width="16" height="16" alt="" />
-              <span>{{ app_name }}</span>
-            </div>
-            <div class="lp-mock__nav is-on">대시보드</div>
-            <div class="lp-mock__nav">리포트</div>
-            <div class="lp-mock__nav is-muted">연동</div>
-            <div class="lp-mock__status">
-              <span><i class="lp-dot lp-dot--ok"></i> Meta</span>
-              <span><i class="lp-dot lp-dot--ok"></i> Google</span>
-            </div>
-          </aside>
-          <div class="lp-mock__main">
-            <div class="lp-mock__strip">
-              <strong>오늘 · 점검 필요</strong>
-              <span>문의당 비용 ↑ · Meta 전환 둔화</span>
-            </div>
-            <div class="lp-mock__split">
-              <div class="lp-mock__table">
-                <div class="lp-mock__row lp-mock__row--head"><span>캠페인</span><span>지출</span><span></span></div>
-                <div class="lp-mock__row"><span>봄 시즌</span><span>₩182k</span><span class="ok">ON</span></div>
-                <div class="lp-mock__row"><span>검색브랜드</span><span>₩96k</span><span class="ok">ON</span></div>
-                <div class="lp-mock__row"><span>리타겟</span><span>₩74k</span><span class="warn">점검</span></div>
-              </div>
-              <div class="lp-chat">
-                <div class="lp-chat__bubble lp-chat__bubble--user">오늘 뭐부터 볼까?</div>
-                <div class="lp-chat__bubble lp-chat__bubble--ai" data-typing>
-                  Meta 리타겟 문의당 비용이 올랐어요. 소재 2개 교체부터 해보세요.
-                </div>
-              </div>
-            </div>
+      <div class="w hero__fore">
+        <div class="hero__copy">
+          <p id="lpBrand" class="hero__brand">Ad<span>Pulse</span></p>
+          <h1 id="lpHeroTitle" class="hero__title">광고의 맥박을 매일 짚어드립니다</h1>
+          <p class="hero__lead">
+            Meta·Google을 한곳에 모으고, AI가 이상 징후를 진단해 오늘 할 일 하나를 제안합니다.
+          </p>
+          <div class="cta">
+            {% if allow_register and not beta_full %}
+            <a class="lp-btn" href="{{ start_href }}">무료 베타 시작하기</a>
+            {% else %}
+            <a class="lp-btn" href="/support">베타 문의하기</a>
+            {% endif %}
+            <a class="lp-btn lp-btn--ghost" href="#diagnosis">예시 진단 보기</a>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="lp-section lp-why" id="why" aria-labelledby="lpWhyTitle">
-      <div class="lp-section__inner">
-        <h2 id="lpWhyTitle" class="lp-section__title">“두 사이트만 들어가면 되는데?”<br />그 생각이 가장 흔한 함정입니다</h2>
-        <p class="lp-section__body">
-          매체 관리자를 열어 숫자만 확인하는 건 가능합니다.
-          다만 소규모일수록 <strong>전담 진단·주간 리뷰 체계가 없고</strong>,
-          “이상인지 / 예산 옮길지 / 소재를 바꿀지”를 매일 스스로 판단해야 합니다.
-          중견·대기업은 팀과 프로세스가 그 일을 대신하지만,
-          우리는 그 빈자리를 <strong>진단과 제안</strong>으로 채웁니다.
-        </p>
-        <div class="lp-contrast" role="list">
-          <article class="lp-contrast__card" role="listitem">
-            <p class="lp-contrast__label">흔한 생각</p>
-            <h3>탭 두 개면 충분</h3>
-            <p>Meta 열고, Google 열고, 숫자 훑고 끝. 이상은 나중에 알게 됩니다.</p>
+    <div class="w">
+      <section class="sec" aria-labelledby="lpPainTitle">
+        <h2 id="lpPainTitle">숫자는 보이는데, 판단은 혼자 해야 합니다</h2>
+        <p class="lead">관리자 화면은 숫자를 보여줄 뿐, 지금 괜찮은지는 알려주지 않습니다.</p>
+        <div class="pain">
+          <article class="pain__item">
+            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true"><path d="" data-mini-wave="wobble" /></svg>
+            <h3>이상한 건가?</h3>
+            <p>어제보다 비용이 올랐는데 원래 그런 날인지, 문제인지 구분하기 어렵습니다.</p>
           </article>
-          <article class="lp-contrast__card lp-contrast__card--accent" role="listitem">
-            <p class="lp-contrast__label">AdPulse</p>
-            <h3>현황 → 진단 → 다음 한 걸음</h3>
-            <p>한눈 현황 뒤에, 왜 이상한지와 무엇을 할지까지 이어서 제안합니다.</p>
+          <article class="pain__item">
+            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true"><path d="" data-mini-wave="split" /></svg>
+            <h3>예산을 옮길까?</h3>
+            <p>Meta와 Google을 따로 열어 보면 어느 쪽에 더 써야 하는지 비교가 안 됩니다.</p>
+          </article>
+          <article class="pain__item">
+            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true"><path d="" data-mini-wave="flat" /></svg>
+            <h3>소재를 바꿀까?</h3>
+            <p>성과가 떨어진 원인이 소재인지, 타깃인지, 시기인지 알기 어렵습니다.</p>
           </article>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="lp-section lp-features" id="features" aria-labelledby="lpFeaturesTitle">
-      <div class="lp-section__inner">
-        <h2 id="lpFeaturesTitle" class="lp-section__title">리포트 취합이 아니라,<br />매일 쓰는 운영 솔루션</h2>
-        <ol class="lp-feature-grid">
+      <section class="sec" aria-labelledby="lpStepsTitle">
+        <h2 id="lpStepsTitle">연결하고, 목표를 알려주면 시작됩니다</h2>
+        <ol class="steps">
           <li>
-            <span class="lp-feature-grid__num">01</span>
-            <h3>사업에 맞춘 한눈 현황</h3>
-            <p>목표·중요 지표를 알려 주시면, 지출·전환·문의당 비용처럼 지금 볼 숫자만 앞으로 꺼냅니다.</p>
+            <b>사업 유형과 목표 선택</b>
+            <span>쇼핑몰, 예약·문의, 앱 중에서 고르고 목표 지표를 정합니다.</span>
           </li>
           <li>
-            <span class="lp-feature-grid__num">02</span>
-            <h3>Meta×Google AI 크로스 진단</h3>
-            <p>채널을 따로 보지 말고, 함께 비교해 이상 징후와 원인을 쉬운 말로 받습니다.</p>
+            <b>Meta·Google 계정 연동</b>
+            <span>광고 계정을 연결하면 캠페인 집행 상태와 성과를 가져옵니다.</span>
           </li>
           <li>
-            <span class="lp-feature-grid__num">03</span>
-            <h3>해결 제안 · 할 일 · 메일</h3>
-            <p>“다음에 뭘 할지”를 할 일과 메일 리포트로 남겨, 혼자 운영해도 루틴이 생깁니다.</p>
+            <b>매일 진단과 할 일 받기</b>
+            <span>대시보드와 메일로 이상 징후, 원인 추정, 다음 행동을 받습니다.</span>
           </li>
         </ol>
-      </div>
-    </section>
+        {# 추후: 연동→목표→진단 6~8초 무음 루프 WebM/MP4 1개 #}
+        <div class="media-slot" hidden>
+          <video muted loop playsinline poster="" aria-label="제품 사용 흐름"></video>
+        </div>
+      </section>
 
-    <section class="lp-section lp-usecases" aria-labelledby="lpUseTitle">
-      <div class="lp-section__inner">
-        <h2 id="lpUseTitle" class="lp-section__title">이런 분들께 맞습니다</h2>
-        <div class="lp-carousel" data-carousel>
-          <div class="lp-carousel__track" data-carousel-track>
-            <article class="lp-slide">
-              <div class="lp-slide__visual lp-slide__visual--status"></div>
-              <h3>사장님 · 1인 운영</h3>
-              <p>마케팅 전담이 없어도, 아침에 “괜찮은지 / 뭘 고칠지”만 확실히 알고 싶을 때.</p>
-            </article>
-            <article class="lp-slide">
-              <div class="lp-slide__visual lp-slide__visual--chat"></div>
-              <h3>소규모 브랜드</h3>
-              <p>Meta·Google을 같이 쓰지만, 리포트 취합보다 진단과 액션이 필요할 때.</p>
-            </article>
-            <article class="lp-slide">
-              <div class="lp-slide__visual lp-slide__visual--team"></div>
-              <h3>소규모 팀</h3>
-              <p>복잡한 BI 대신, 쉬운 말로 공유하고 할 일로 바로 넘기고 싶을 때.</p>
-            </article>
-            <article class="lp-slide">
-              <div class="lp-slide__visual lp-slide__visual--connect"></div>
-              <h3>실무 대행·프리랜서</h3>
-              <p>고객 계정의 상태·이상·다음 제안까지 짧게 브리핑해야 할 때.</p>
-            </article>
+      <section class="sec" aria-labelledby="lpMetricsTitle">
+        <h2 id="lpMetricsTitle">사업에 맞는 지표만 앞에 놓습니다</h2>
+        <p class="lead">모든 지표를 보여주는 대신, 사업 유형별로 먼저 봐야 할 숫자를 고릅니다.</p>
+        <div class="tabs" role="tablist" id="metricTabs" aria-label="사업 유형"></div>
+        <div class="metrics" id="metricPanel" role="tabpanel"></div>
+      </section>
+
+      <section class="sec" id="diagnosis" aria-labelledby="lpDxTitle">
+        <h2 id="lpDxTitle">상태 확인부터 다음 행동까지, 한 장으로</h2>
+        <p class="lead">집행 여부, 이상 징후, 채널 비교 진단, 제안이 한 화면에 정리됩니다.</p>
+        <div class="chart">
+          <div class="chart__hd mono">
+            <span>오늘의 진단서</span>
+            <span>예시 데이터</span>
+          </div>
+          <div class="rows">
+            <div><span>Meta · 봄 시즌</span><span class="tag ok">집행 중</span><span>정상 범위</span></div>
+            <div><span>Meta · 리타겟</span><span class="tag wn">점검</span><span>문의당 비용이 7일 평균보다 높음</span></div>
+            <div><span>Google · 브랜드 검색</span><span class="tag ok">집행 중</span><span>정상 범위</span></div>
+          </div>
+          <div class="dx">
+            <h3>AI 진단</h3>
+            <p id="dxType" data-typewriter>Google 브랜드 검색은 안정적인데 Meta 리타겟만 문의당 비용이 올랐습니다. 비용 상승 전에 클릭률이 먼저 떨어졌으므로 소재 피로일 가능성이 높습니다.</p>
+            <div class="act">오늘 할 일: 리타겟 소재 2개를 교체하고, 3일 뒤 문의당 비용을 다시 확인하세요.</div>
           </div>
         </div>
-        <p class="lp-carousel__hint">좌우로 드래그하세요</p>
-      </div>
-    </section>
+        <p class="note">화면의 수치와 문구는 이해를 돕기 위한 예시입니다. 실제 제품 캡처로 교체할 예정입니다.</p>
+      </section>
 
-    <section class="lp-section lp-faq" aria-labelledby="lpFaqTitle">
-      <div class="lp-section__inner lp-section__inner--narrow">
-        <h2 id="lpFaqTitle" class="lp-section__title">자주 묻는 질문</h2>
-        <div class="lp-faq__list">
-          <details class="lp-faq__item" open>
-            <summary>오픈 베타는 정말 무료인가요? 결제는요?</summary>
-            <p>선착순 {{ beta_seat_limit }}명까지는 결제 없이 이용합니다. 결제 연동은 아직 없습니다. {{ beta_seat_limit }}명 이후 유료 전환을 검토할 예정이며, 베타 참여자에게 먼저 안내합니다.</p>
+      <section class="sec" aria-labelledby="lpDiffTitle">
+        <h2 id="lpDiffTitle">숫자를 모으는 도구와 다릅니다</h2>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr><th scope="col"></th><th scope="col">취합형 대시보드</th><th scope="col">{{ app_name }}</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">보여주는 것</th><td>매체별 숫자</td><td>사업 목표에 맞춘 핵심 지표</td></tr>
+              <tr><th scope="row">이상 판단</th><td>사용자가 직접</td><td>AI가 이상 징후와 원인 추정</td></tr>
+              <tr><th scope="row">다음 행동</th><td>없음</td><td>할 일과 메일 리포트로 제안</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="sec" aria-labelledby="lpTrustTitle">
+        <h2 id="lpTrustTitle">광고 계정 연결, 이렇게 다룹니다</h2>
+        <div class="trust">
+          <article>
+            <span class="trust__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3H9zm3 4a1.5 1.5 0 0 1 .8 2.78V18h-1.6v-2.22A1.5 1.5 0 0 1 12 13z"/></svg>
+            </span>
+            <h3>조회 중심 연동</h3>
+            <p>광고를 수정하지 않고 성과와 집행 상태를 가져오는 권한을 기준으로 안내합니다.</p>
+          </article>
+          <article>
+            <span class="trust__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 2a2 2 0 0 0-2 2v16l7-3 7 3V4a2 2 0 0 0-2-2H7zm0 2h10v13.1l-5-2.14-5 2.14V4z"/></svg>
+            </span>
+            <h3>연동 해제</h3>
+            <p>설정에서 언제든 연결을 끊을 수 있습니다.</p>
+          </article>
+          <article>
+            <span class="trust__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6zm0 2.5L17.5 9H14V5.5zM8 13h8v2H8v-2zm0 4h6v2H8v-2z"/></svg>
+            </span>
+            <h3>처리 방침 공개</h3>
+            <p>수집 항목과 보관 기간을 <a href="/privacy">개인정보 처리방침</a>에 명시합니다.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="sec" aria-labelledby="lpFaqTitle">
+        <h2 id="lpFaqTitle">자주 묻는 질문</h2>
+        <div class="faq">
+          <details open>
+            <summary>베타는 무료인가요?</summary>
+            <p>선착순 {{ beta_seat_limit }}명까지 결제 없이 이용합니다. 결제 연동은 아직 없으며, 유료 전환은 베타 참여자에게 먼저 안내합니다.</p>
           </details>
-          <details class="lp-faq__item">
-            <summary>관리자 두 개만 보면 되는데, 왜 AdPulse가 필요한가요?</summary>
-            <p>숫자 확인은 관리자로도 됩니다. AdPulse의 핵심은 <strong>현황 취합이 아니라 진단과 다음 액션 제안</strong>입니다. 전담 마케팅팀이 없는 소규모일수록, “이상한지 / 무엇을 고칠지”를 매일 대신 정리해 주는 쪽이 가치가 큽니다.</p>
+          <details>
+            <summary>관리자 두 개만 보면 되는데, 왜 필요한가요?</summary>
+            <p>숫자 확인은 관리자로도 됩니다. {{ app_name }}의 핵심은 현황 취합이 아니라 <strong>진단과 다음 액션 제안</strong>입니다.</p>
           </details>
-          <details class="lp-faq__item">
-            <summary>통합 리포트 대시보드랑 뭐가 다른가요?</summary>
-            <p>예쁘게 숫자를 모아 주는 도구가 아닙니다. 실행 상태 확인 → AI 크로스 진단 → 할 일·메일까지 이어지는 <strong>매일 쓰는 운영 루프</strong>에 맞춰져 있습니다.</p>
+          <details>
+            <summary>어떤 채널을 지원하나요?</summary>
+            <p>현재 Meta, Google Ads, Google Search Console을 지원합니다. 이후 GA4, X, TikTok 확장을 우선 검토합니다.</p>
           </details>
-          <details class="lp-faq__item">
-            <summary>지금 어떤 광고 채널을 지원하나요?</summary>
-            <p>현재 Meta와 Google Ads, Google Search Console(검색 노출)을 지원합니다. 이후에는 GA4·X(트위터)·TikTok 확장을 우선하고, Meta 공개 검수는 맨 마지막에 진행합니다.</p>
+          <details>
+            <summary>광고 관리자를 대체하나요?</summary>
+            <p>아닙니다. 세부 세팅은 각 채널에서 하고, 일상 점검·진단·다음 행동은 {{ app_name }}에서 처리합니다.</p>
           </details>
-          <details class="lp-faq__item">
-            <summary>AI에게 어떤 걸 물어볼 수 있나요?</summary>
-            <p>진행 중 캠페인, 성과 비교, 이상 징후, “오늘 뭐부터 볼까?”처럼 운영 질문을 대화로 하면 진단과 제안 형태로 답합니다.</p>
-          </details>
-          <details class="lp-faq__item">
-            <summary>기존 광고 관리자를 완전히 대체하나요?</summary>
-            <p>세부 세팅·깊은 관리는 각 채널에서 이어가시고, 일상 점검·진단·다음 액션은 AdPulse에서 더 빠르게 처리하도록 돕습니다.</p>
+          <details>
+            <summary>AI에게 무엇을 물어볼 수 있나요?</summary>
+            <p>진행 중인 캠페인, 성과 비교, 이상 징후, “오늘 뭐부터 볼까?” 같은 운영 질문에 진단과 제안으로 답합니다.</p>
           </details>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="lp-cta" aria-labelledby="lpCtaTitle">
-      {% if beta_full %}
-      <h2 id="lpCtaTitle" class="lp-cta__title">오픈 베타 모집이<br />마감되었습니다</h2>
-      <p class="lp-cta__lead">유료 전환·추가 모집 소식은 지원 메일로 문의해 주세요. 결제 연동은 아직 없습니다.</p>
-      <div class="lp-cta__actions">
-        <a class="lp-btn lp-btn--primary lp-btn--lg" href="/support">문의하기</a>
-        <a class="lp-btn lp-btn--secondary lp-btn--lg" href="/login">로그인</a>
-      </div>
-      {% else %}
-      <h2 id="lpCtaTitle" class="lp-cta__title">오픈 베타<br />{{ beta_seats_left }}자리 남았습니다</h2>
-      <p class="lp-cta__lead">선착순 {{ beta_seat_limit }}명 · 결제 없음. 사업 목표만 알려 주시면, 진단에 맞는 점검을 바로 시작합니다.</p>
-      <div class="lp-cta__actions">
-        <a class="lp-btn lp-btn--primary lp-btn--lg" href="{{ start_href }}">무료로 시작하기</a>
-        <a class="lp-btn lp-btn--secondary lp-btn--lg" href="/support">문의하기</a>
-      </div>
-      {% endif %}
-    </section>
+      <section class="end" aria-labelledby="lpEndTitle">
+        <svg class="end__wave" viewBox="0 0 420 40" aria-hidden="true">
+          <path id="endWave" fill="none" stroke="var(--lp-ok)" stroke-width="2.5" stroke-linejoin="round" d="" />
+        </svg>
+        {% if beta_full %}
+        <h2 id="lpEndTitle">오픈 베타 모집이 마감되었습니다</h2>
+        <p class="lead">유료 전환·추가 모집 소식은 지원으로 문의해 주세요.</p>
+        <a class="lp-btn" href="/support">문의하기</a>
+        {% elif beta_show_remaining %}
+        <p class="lp-beta">오픈 베타 · {{ beta_seats_left }}자리 남음</p>
+        <h2 id="lpEndTitle">오늘부터 광고의 맥박을 확인하세요</h2>
+        <p class="lead">선착순 {{ beta_seat_limit }}명 무료. 결제 정보는 필요 없습니다.</p>
+        <a class="lp-btn" href="{{ start_href }}">무료 베타 시작하기</a>
+        {% else %}
+        <p class="lp-beta">오픈 베타 · 선착순 {{ beta_seat_limit }}명 무료</p>
+        <h2 id="lpEndTitle">오늘부터 광고의 맥박을 확인하세요</h2>
+        <p class="lead">결제 정보는 필요 없습니다.</p>
+        <a class="lp-btn" href="{{ start_href }}">무료 베타 시작하기</a>
+        {% endif %}
+      </section>
+    </div>
   </main>
 
   <footer class="lp-foot">
-    <div class="lp-foot__brand">
-      <img class="lp-brand__mark lp-brand__mark--sm" src="/static/logo.png?v=20261209pulse" width="28" height="28" alt="" />
-      <span class="lp-brand__name">{{ app_name }}</span>
-    </div>
-    <p class="lp-foot__links">
-      <a href="/terms">이용약관</a>
-      <a href="/privacy">개인정보 처리방침</a>
-      <a href="/support">고객 지원</a>
-      <a href="mailto:{{ support_email }}">{{ support_email }}</a>
-    </p>
+    <a href="/terms">이용약관</a>
+    <a href="/privacy">개인정보 처리방침</a>
+    <a href="/support">고객 지원</a>
+    <a href="mailto:{{ support_email }}">{{ support_email }}</a>
   </footer>
 
-  <script src="/static/landing.js?v=20261210pos1"></script>
+  <script src="/static/landing.js?v=20261210pulse2"></script>
+  <script type="module" src="/static/landing-hero-ecg.js?v=20261210pulse2"></script>
 </body>
 </html>

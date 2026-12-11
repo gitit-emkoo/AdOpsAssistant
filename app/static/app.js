@@ -831,8 +831,10 @@ function renderPopoverEvents(dateStr) {
           >${escapeHtml(ev.title)}</div>
           ${metaBits ? `<div class="cal-day-pop__item-meta">${escapeHtml(metaBits)}</div>` : ""}
         </div>
-        <button type="button" class="cal-day-pop__delete" data-delete-id="${ev.id}" title="삭제" aria-label="삭제">×</button>
-        <button type="button" class="cal-day-pop__more" data-edit-id="${ev.id}" title="상세 수정" aria-label="상세 수정">⋯</button>
+        <div class="cal-day-pop__ops">
+          <button type="button" class="cal-day-pop__delete" data-delete-id="${ev.id}" title="삭제" aria-label="삭제">×</button>
+          <button type="button" class="cal-day-pop__more" data-edit-id="${ev.id}" title="상세 수정" aria-label="상세 수정">⋯</button>
+        </div>
       </div>`;
     })
     .join("");
