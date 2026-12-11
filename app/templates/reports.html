@@ -160,7 +160,7 @@
           <div class="recipient-box" style="margin-top:1rem">
             <h3 style="margin:0 0 0.45rem">메일 수신자</h3>
             <p class="muted" style="margin:0 0 0.55rem;font-size:0.8rem">
-              아래에 넣은 주소로 리포트가 갑니다.
+              아래에 넣은 주소로 <strong>리포트</strong>와 <strong>이상징후·광고 시작/종료 알림</strong>이 함께 갑니다. (약 30분마다 점검, 새 이상이 있을 때만 발송)
               {% if not report_recipients %}비어 있으면 서버 기본 수신자로 보냅니다. {% endif %}
               SMTP {% if smtp_ready %}<span style="color:var(--ok)">연결됨</span>{% else %}<span style="color:var(--danger)">미설정</span>{% endif %}.
             </p>
@@ -215,6 +215,7 @@
           <ol class="muted" style="margin-top:1.2rem;padding-left:1.2rem;font-size:0.85rem">
             <li>기본 화면은 지난달입니다.</li>
             <li>매월 1일 오전에 지난달 리포트 메일이 자동 발송됩니다.</li>
+            <li>이상징후·광고 시작/종료 알림도 같은 수신자로 갑니다.</li>
             <li>데이터가 비어 있으면 ‘데이터 채우기’로 가져옵니다.</li>
           </ol>
         </aside>

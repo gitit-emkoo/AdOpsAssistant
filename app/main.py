@@ -52,14 +52,18 @@ from app.services.integrations import (
     integration_overview,
 )
 from app.services.oauth import (
+    PLATFORM_GA4,
     PLATFORM_GSC,
+    exchange_ga4_code,
     exchange_google_code,
     exchange_gsc_code,
     exchange_meta_code,
+    ga4_authorize_url,
     google_authorize_url,
     gsc_authorize_url,
     meta_authorize_url,
     refresh_meta_available_accounts,
+    save_ga4_connection,
     save_google_connection,
     save_gsc_connection,
     save_meta_connection,
@@ -2085,6 +2089,8 @@ def _request_oauth_base_url(request: Request) -> str:
 def _oauth_state_expired_flash(provider: str) -> str:
     if provider == "gsc":
         label = "Search Console"
+    elif provider == "ga4":
+        label = "GA4"
     elif provider == "google":
         label = "Google"
     else:
@@ -2121,9 +2127,31 @@ def connections_page(
     try:
         probe_google_connections(uid, platform="google_ads")
         probe_google_connections(uid, platform="google_search_console")
+        probe_google_connections(uid, platform="google_analytics")
     except Exception:  # noqa: BLE001
         pass
     status = connection_status_summary(uid)
+    # GA4: attach last-7d sessions/users for connected properties (best-effort)
+    try:
+        from app.collectors.ga4 import fetch_last_7d_summary
+
+        for card in status.get("google_analytics", {}).get("connections") or []:
+            if card.get("status") != "connected" or not card.get("selected_properties"):
+                continue
+            conn = get_connection(uid, PLATFORM_GA4, connection_id=card.get("id"))
+            if not conn or not conn.get("refresh_token"):
+                continue
+            metrics = {}
+            for pid in (card.get("selected_properties") or [])[:3]:
+                try:
+                    metrics[str(pid)] = fetch_last_7d_summary(
+                        str(conn["refresh_token"]), str(pid)
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    metrics[str(pid)] = {"error": str(exc)[:120]}
+            card["metrics_7d"] = metrics
+    except Exception:  # noqa: BLE001
+        pass
     settings = settings_for_user(uid)
     integrations = integration_overview()
     board = onboarding_state(uid)
@@ -2131,11 +2159,18 @@ def connections_page(
     flash_action = None
     if flash and ("OAuth state" in flash or "OAuth 로그인 세션" in flash or "로그인 세션(OAuth state)" in flash):
         flash_title = "연동 세션 만료"
-        if retry in ("/oauth/google/start", "/oauth/meta/start", "/oauth/gsc/start"):
+        if retry in (
+            "/oauth/google/start",
+            "/oauth/meta/start",
+            "/oauth/gsc/start",
+            "/oauth/ga4/start",
+        ):
             flash_action = {
                 "label": "다시 연결하기",
                 "href": retry,
             }
+        elif "Analytics" in flash or "GA4" in flash:
+            flash_action = {"label": "GA4 다시 연결", "href": "/oauth/ga4/start"}
         elif "Search Console" in flash:
             flash_action = {"label": "Search Console 다시 연결", "href": "/oauth/gsc/start"}
         elif "Google" in flash:
@@ -2601,6 +2636,159 @@ async def oauth_gsc_select(request: Request):
     return RedirectResponse(
         "/connections?flash="
         + quote("Search Console 사이트 선택 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/connections/ga4/disconnect")
+async def disconnect_ga4(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    cid = form.get("connection_id")
+    connection_id = int(cid) if cid else None
+    delete_connection(int(user["id"]), PLATFORM_GA4, connection_id=connection_id)
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("GA4 로그인을 해제했습니다.")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.get("/oauth/ga4/start")
+def oauth_ga4_start(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    if not (settings.google_ads_client_id and settings.google_ads_client_secret):
+        return RedirectResponse(
+            "/connections?flash=GOOGLE_ADS_CLIENT_ID/SECRET%20필요&level=danger",
+            status_code=303,
+        )
+    base_url = _request_oauth_base_url(request)
+    state = save_oauth_state(
+        int(user["id"]), PLATFORM_GA4, {"mode": "add", "base_url": base_url}
+    )
+    try:
+        url = ga4_authorize_url(state, settings, base_url=base_url)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/oauth/ga4/callback")
+def oauth_ga4_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    if error:
+        return RedirectResponse(
+            "/connections?flash=" + quote("GA4 동의 취소") + "&level=warn",
+            status_code=303,
+        )
+    if not code or not state:
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("GA4 콜백 파라미터 없음")
+            + "&level=danger",
+            status_code=303,
+        )
+    consumed = consume_oauth_state(state, PLATFORM_GA4)
+    if not consumed:
+        user = current_user(request)
+        uid = int(user["id"]) if user else None
+        if recent_platform_connection(PLATFORM_GA4, user_id=uid):
+            return RedirectResponse(
+                "/connections?flash="
+                + quote("GA4 로그인이 이미 반영되었습니다. 속성을 확인하세요.")
+                + "&level=ok",
+                status_code=303,
+            )
+        return RedirectResponse(
+            "/connections?flash="
+            + quote(_oauth_state_expired_flash("ga4"))
+            + "&level=danger&retry="
+            + quote("/oauth/ga4/start"),
+            status_code=303,
+        )
+    user_id, oauth_payload = consumed
+    try:
+        payload = exchange_ga4_code(
+            code,
+            base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request),
+        )
+        conn = save_ga4_connection(user_id, payload)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote('GA4 연동 실패: ' + str(exc)[:100])}&level=danger",
+            status_code=303,
+        )
+    if (conn or {}).get("status") == "pending_select":
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("GA4 로그인 추가됨. 속성을 선택하세요.")
+            + "&level=ok",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("GA4 연결 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/oauth/ga4/select")
+async def oauth_ga4_select(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    selected = [str(v) for v in form.getlist("property_ids") if str(v).strip()]
+    cid_raw = form.get("connection_id")
+    connection_id = int(cid_raw) if cid_raw else None
+    conn = get_connection(int(user["id"]), PLATFORM_GA4, connection_id=connection_id)
+    if not conn or not conn.get("refresh_token"):
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("먼저 GA4 연결을 하세요")
+            + "&level=danger",
+            status_code=303,
+        )
+    try:
+        save_ga4_connection(
+            int(user["id"]),
+            {
+                "refresh_token": conn.get("refresh_token"),
+                "access_token": conn.get("access_token"),
+                "available_properties": (conn.get("meta") or {}).get(
+                    "available_properties"
+                )
+                or [],
+                "connection_key": conn.get("connection_key"),
+                "label": conn.get("label"),
+            },
+            selected_property_ids=selected,
+            connection_key=conn.get("connection_key"),
+            label=conn.get("label"),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("GA4 속성 선택 완료")
         + "&level=ok",
         status_code=303,
     )

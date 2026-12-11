@@ -1,4 +1,4 @@
-"""OAuth helpers for Meta, Google Ads, and Google Search Console."""
+"""OAuth helpers for Meta, Google Ads, Search Console, and GA4."""
 
 from __future__ import annotations
 
@@ -24,10 +24,14 @@ GOOGLE_ADS_SCOPE = (
 GOOGLE_GSC_SCOPE = (
     "https://www.googleapis.com/auth/webmasters.readonly openid email profile"
 )
+GOOGLE_GA4_SCOPE = (
+    "https://www.googleapis.com/auth/analytics.readonly openid email profile"
+)
 GOOGLE_ADS_SEARCH_URL = (
     "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers"
 )
 PLATFORM_GSC = "google_search_console"
+PLATFORM_GA4 = "google_analytics"
 
 
 def _base_url(
@@ -54,6 +58,12 @@ def gsc_redirect_uri(
     settings: Settings | None = None, *, base_url: str | None = None
 ) -> str:
     return f"{_base_url(settings, base_url=base_url)}/oauth/gsc/callback"
+
+
+def ga4_redirect_uri(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
+    return f"{_base_url(settings, base_url=base_url)}/oauth/ga4/callback"
 
 
 def meta_authorize_url(
@@ -112,6 +122,28 @@ def gsc_authorize_url(
         "redirect_uri": gsc_redirect_uri(settings, base_url=base_url),
         "response_type": "code",
         "scope": GOOGLE_GSC_SCOPE,
+        "access_type": "offline",
+        "prompt": "select_account consent",
+        "include_granted_scopes": "true",
+        "state": state,
+    }
+    return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
+
+
+def ga4_authorize_url(
+    state: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
+    settings = settings or get_settings()
+    if not settings.google_ads_client_id:
+        raise RuntimeError("GOOGLE_ADS_CLIENT_ID 가 없습니다.")
+    params = {
+        "client_id": settings.google_ads_client_id,
+        "redirect_uri": ga4_redirect_uri(settings, base_url=base_url),
+        "response_type": "code",
+        "scope": GOOGLE_GA4_SCOPE,
         "access_type": "offline",
         "prompt": "select_account consent",
         "include_granted_scopes": "true",
@@ -652,6 +684,139 @@ def save_gsc_connection(
         meta_json={
             "account_count": len(sites),
             "available_sites": available,
+            "available_count": len(available),
+        },
+    )
+
+
+def exchange_ga4_code(
+    code: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
+    from app.collectors.ga4 import list_properties
+
+    settings = settings or get_settings()
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": settings.google_ads_client_id,
+                "client_secret": settings.google_ads_client_secret,
+                "redirect_uri": ga4_redirect_uri(settings, base_url=base_url),
+                "grant_type": "authorization_code",
+            },
+        )
+        data = resp.json()
+        if resp.status_code >= 400:
+            raise RuntimeError(f"GA4 토큰 교환 실패: {data}")
+        refresh = data.get("refresh_token")
+        access = data.get("access_token")
+        if not refresh:
+            raise RuntimeError(
+                "refresh_token이 없습니다. Google 동의 화면에서 다시 허용해 주세요."
+            )
+        if not access:
+            access = _google_access_token(refresh, settings)
+        properties = list_properties(str(access))
+        identity = {"id": "", "email": "", "name": ""}
+        try:
+            info = client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access}"},
+            )
+            if info.status_code < 400:
+                body = info.json()
+                identity = {
+                    "id": str(body.get("sub") or ""),
+                    "email": str(body.get("email") or ""),
+                    "name": str(body.get("name") or body.get("email") or ""),
+                }
+        except Exception:  # noqa: BLE001
+            pass
+    return {
+        "refresh_token": refresh,
+        "access_token": access,
+        "available_properties": properties,
+        "connection_key": identity.get("id")
+        or identity.get("email")
+        or "default",
+        "label": identity.get("email")
+        or identity.get("name")
+        or identity.get("id")
+        or "Google Analytics",
+    }
+
+
+def save_ga4_connection(
+    user_id: int,
+    payload: dict[str, Any],
+    *,
+    selected_property_ids: list[str] | None = None,
+    status: str | None = None,
+    connection_key: str | None = None,
+    label: str | None = None,
+) -> dict[str, Any]:
+    available_raw = payload.get("available_properties") or []
+    available: list[dict[str, str]] = []
+    for row in available_raw:
+        if not isinstance(row, dict):
+            continue
+        pid = str(row.get("property_id") or "").strip()
+        if not pid:
+            continue
+        available.append(
+            {
+                "property_id": pid,
+                "display_name": str(row.get("display_name") or pid),
+                "account": str(row.get("account") or ""),
+            }
+        )
+    available_ids = {a["property_id"] for a in available}
+
+    if selected_property_ids is not None:
+        selected: list[str] = []
+        for raw in selected_property_ids:
+            pid = str(raw or "").strip()
+            if not pid:
+                continue
+            if available_ids and pid not in available_ids:
+                continue
+            if pid not in selected:
+                selected.append(pid)
+        if not selected:
+            raise RuntimeError("추적할 GA4 속성을 하나 이상 선택하세요.")
+        props = selected
+        final_status = status or "connected"
+    else:
+        if len(available) == 1:
+            props = [available[0]["property_id"]]
+            final_status = status or "connected"
+        else:
+            props = []
+            final_status = status or ("pending_select" if available else "connected")
+
+    key = connection_key or payload.get("connection_key") or "default"
+    display = label if label is not None else payload.get("label") or key
+    # Keep available list when re-selecting from existing connection meta
+    if not available and payload.get("available_properties"):
+        available = list(payload.get("available_properties") or [])
+    return upsert_connection(
+        user_id,
+        PLATFORM_GA4,
+        connection_key=str(key),
+        label=str(display or ""),
+        access_token=payload.get("access_token"),
+        refresh_token=payload.get("refresh_token"),
+        expires_at=None,
+        account_ids=props,
+        login_customer_id="",
+        status=final_status,
+        meta_json={
+            "account_count": len(props),
+            "available_properties": available,
             "available_count": len(available),
         },
     )

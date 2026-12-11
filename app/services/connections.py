@@ -512,14 +512,54 @@ def _gsc_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _ga4_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
+    extra = conn.get("meta") or {}
+    available = extra.get("available_properties") or []
+    normalized: list[dict[str, str]] = []
+    for row in available:
+        if not isinstance(row, dict):
+            continue
+        pid = str(row.get("property_id") or "").strip()
+        if not pid:
+            continue
+        normalized.append(
+            {
+                "property_id": pid,
+                "display_name": str(row.get("display_name") or pid),
+                "account": str(row.get("account") or ""),
+            }
+        )
+    selected = list(conn.get("account_ids_list") or [])
+    status = conn.get("status") or "disconnected"
+    return {
+        "id": conn.get("id"),
+        "connection_key": conn.get("connection_key") or "default",
+        "label": conn.get("label") or conn.get("connection_key") or "Google Analytics",
+        "status": status,
+        "account_ids": selected,
+        "selected_properties": selected,
+        "available_properties": normalized,
+        "metrics_7d": extra.get("metrics_7d") or {},
+        "needs_reconnect": status == "needs_reconnect",
+        "auth_error": str((conn.get("meta") or {}).get("auth_error") or ""),
+        "needs_select": bool(
+            conn.get("refresh_token")
+            and status != "needs_reconnect"
+            and (status == "pending_select" or normalized)
+        ),
+    }
+
+
 def connection_status_summary(user_id: int) -> dict[str, Any]:
     settings = get_settings()
     meta_list = list_connections(user_id, "meta")
     google_list = list_connections(user_id, "google_ads")
     gsc_list = list_connections(user_id, "google_search_console")
+    ga4_list = list_connections(user_id, "google_analytics")
     meta_cards = [_connection_card(c, "meta") for c in meta_list if c]
     google_cards = [_connection_card(c, "google_ads") for c in google_list if c]
     gsc_cards = [_gsc_connection_card(c) for c in gsc_list if c]
+    ga4_cards = [_ga4_connection_card(c) for c in ga4_list if c]
     meta_ready = any(c.get("status") == "connected" and c.get("account_ids") for c in meta_cards)
     google_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in google_cards
@@ -529,6 +569,10 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
         c.get("status") == "connected" and c.get("account_ids") for c in gsc_cards
     )
     gsc_needs_reconnect = any(c.get("status") == "needs_reconnect" for c in gsc_cards)
+    ga4_ready = any(
+        c.get("status") == "connected" and c.get("account_ids") for c in ga4_cards
+    )
+    ga4_needs_reconnect = any(c.get("status") == "needs_reconnect" for c in ga4_cards)
 
     def _platform_status(
         *,
@@ -576,6 +620,18 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
             ),
             "env_fallback": False,
             "needs_reconnect": gsc_needs_reconnect,
+        },
+        "google_analytics": {
+            "connected": ga4_ready,
+            "connections": ga4_cards,
+            "account_ids": [a for c in ga4_cards for a in (c.get("account_ids") or [])],
+            "status": _platform_status(
+                ready=ga4_ready,
+                cards=ga4_cards,
+                needs_reconnect=ga4_needs_reconnect,
+            ),
+            "env_fallback": False,
+            "needs_reconnect": ga4_needs_reconnect,
         },
         "meta_app_ready": settings.meta_app_credentials_ready,
         "google_oauth_ready": bool(

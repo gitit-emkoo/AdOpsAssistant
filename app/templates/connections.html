@@ -33,7 +33,7 @@
       <div class="onboard-card" id="onboardCard">
         <div class="onboard-card__head">
           <strong>시작하기 · 1/2 계정 연동</strong>
-          <span class="muted">Meta 또는 Google Ads를 연결한 뒤, 리포트 메일 수신자를 등록하세요.</span>
+          <span class="muted">Meta 또는 Google Ads를 연결한 뒤, 리포트·이상징후 알림 메일 수신자를 등록하세요.</span>
         </div>
         <ol class="onboard-steps">
           <li class="{% if status.meta.connected or status.google_ads.connected %}is-done{% endif %}">
@@ -275,6 +275,84 @@
           <div class="form-actions" style="margin-top:1rem">
             {% if status.google_oauth_ready %}
               <a class="btn-link-primary" href="/oauth/gsc/start">Search Console 연결</a>
+            {% else %}
+              <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+            {% endif %}
+          </div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>웹 분석 (GA4)</h2>
+            {% if status.google_analytics.needs_reconnect %}
+              <span class="platform-badge">재연결 필요</span>
+            {% elif status.google_analytics.connected %}
+              <span class="platform-badge google">연결 {{ status.google_analytics.connections|length }}개</span>
+            {% elif status.google_analytics.status == 'pending_select' %}
+              <span class="platform-badge">속성 선택 필요</span>
+            {% else %}
+              <span class="platform-badge">미연결</span>
+            {% endif %}
+          </div>
+          <p class="muted" style="margin-top:0">Google Analytics 4 속성을 연결하면 최근 7일 세션·활성 사용자를 연동 화면에서 바로 확인할 수 있습니다.</p>
+
+          {% for conn in status.google_analytics.connections %}
+          <section class="conn-block">
+            <div class="panel-head" style="margin-bottom:0.4rem">
+              <strong>{{ conn.label }}</strong>
+              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+            </div>
+            {% if conn.needs_reconnect %}
+            <p class="hint-error" style="margin:0.35rem 0">GA4 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
+            {% endif %}
+            {% if conn.selected_properties and conn.status == 'connected' %}
+            <ul class="account-selected-list">
+              {% for pid in conn.selected_properties %}
+              <li>
+                <strong>속성 {{ pid }}</strong>
+                {% set m = (conn.metrics_7d or {}).get(pid) %}
+                {% if m and not m.error %}
+                <small class="muted"> · 7일 세션 {{ m.sessions|int }} · 활성사용자 {{ m.active_users|int }}</small>
+                {% elif m and m.error %}
+                <small class="muted"> · 수치 조회 실패</small>
+                {% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if conn.needs_select and conn.available_properties %}
+            <form method="post" action="/oauth/ga4/select" class="mini-form account-pick" style="margin-top:0.6rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <p class="muted" style="margin:0">추적할 GA4 속성</p>
+              <div class="account-check-list">
+                {% for prop in conn.available_properties %}
+                <label class="account-check">
+                  <input type="checkbox" name="property_ids" value="{{ prop.property_id }}"
+                    {% if prop.property_id in conn.account_ids %}checked{% endif %} />
+                  <span>
+                    <strong>{{ prop.display_name }}</strong>
+                    <small class="muted">{{ prop.property_id }}{% if prop.account %} · {{ prop.account }}{% endif %}</small>
+                  </span>
+                </label>
+                {% endfor %}
+              </div>
+              <button type="submit">선택 저장</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/connections/ga4/disconnect" style="margin-top:0.5rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <button type="submit" class="ghost btn-sm">이 GA4 로그인 해제</button>
+            </form>
+          </section>
+          {% else %}
+          <p class="muted">아직 연결된 GA4 로그인이 없습니다.</p>
+          {% endfor %}
+
+          <div class="form-actions" style="margin-top:1rem">
+            {% if status.google_oauth_ready %}
+              <a class="btn-link-primary" href="/oauth/ga4/start">GA4 연결</a>
             {% else %}
               <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
             {% endif %}
