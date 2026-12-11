@@ -1180,6 +1180,8 @@ def home(request: Request):
         seat_limit = max(1, int(settings.open_beta_seat_limit or 100))
         seat_used = count_users()
         seats_left = max(0, seat_limit - seat_used)
+        # 잔여 좌석 노출은 약 20% 이하부터 (희소성 메시지)
+        show_remaining = seats_left > 0 and seats_left <= max(1, int(seat_limit * 0.2))
         return templates.TemplateResponse(
             request,
             "landing.html",
@@ -1193,6 +1195,7 @@ def home(request: Request):
                 "beta_seat_used": seat_used,
                 "beta_seats_left": seats_left,
                 "beta_full": seats_left <= 0,
+                "beta_show_remaining": show_remaining,
             },
         )
     uid = int(user["id"])

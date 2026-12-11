@@ -20,7 +20,7 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261210pulse2" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261211tag1" />
   <script type="importmap">
   {
     "imports": {
@@ -32,7 +32,52 @@
 </head>
 <body class="lp">
   <div class="lp-preload" id="lpPreload" aria-hidden="true">
-    <span class="lp-preload__trace" aria-hidden="true"></span>
+    <div class="lp-preload__brand">
+      <svg class="lp-preload__pulse" viewBox="0 0 160 80" role="img" aria-label="AdPulse">
+        <defs>
+          <linearGradient id="lpPreloadGrad" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stop-color="#4de3ce" />
+            <stop offset="48%" stop-color="#2960e2" />
+            <stop offset="100%" stop-color="#9670fc" />
+          </linearGradient>
+          <filter id="lpPreloadGlow" x="-20%" y="-40%" width="140%" height="180%">
+            <feGaussianBlur stdDeviation="2.4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <path
+          class="lp-preload__pulse-path lp-preload__pulse-path--glow"
+          d="M12 40 H30 L38 26 L46 48 L70 8 L92 72 L116 24 L130 40 H148"
+          fill="none"
+          stroke="url(#lpPreloadGrad)"
+          stroke-width="7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          filter="url(#lpPreloadGlow)"
+          aria-hidden="true"
+        />
+        <path
+          class="lp-preload__pulse-path"
+          id="lpPreloadPulse"
+          d="M12 40 H30 L38 26 L46 48 L70 8 L92 72 L116 24 L130 40 H148"
+          fill="none"
+          stroke="url(#lpPreloadGrad)"
+          stroke-width="5.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <p class="lp-preload__word">Ad<span>Pulse</span></p>
+    </div>
+  </div>
+
+  <div class="lp-atmosphere" id="lpAtmosphere" aria-hidden="true">
+    <span class="lp-atmosphere__glow lp-atmosphere__glow--a" data-depth="0.035"></span>
+    <span class="lp-atmosphere__glow lp-atmosphere__glow--b" data-depth="0.055"></span>
+    <span class="lp-atmosphere__glow lp-atmosphere__glow--c" data-depth="0.025"></span>
   </div>
 
   <header class="lp-nav">
@@ -40,13 +85,16 @@
       <a class="lp-logo" href="/" aria-label="{{ app_name }} 홈">
         <img src="/static/logo.png?v=20261209pulse" width="28" height="28" alt="" />
         <span class="lp-logo__text">Ad<i>Pulse</i></span>
+        <span class="lp-logo__pill" aria-label="{{ app_tagline }}">
+          <span class="lp-logo__pill-inner">AI Assistant</span>
+        </span>
       </a>
       <div class="lp-nav__actions">
         <button type="button" class="lp-theme" id="lpThemeToggle" aria-label="테마 전환" title="테마">
           <span class="lp-theme__sun" aria-hidden="true"></span>
           <span class="lp-theme__moon" aria-hidden="true"></span>
         </button>
-        <a class="lp-btn lp-btn--ghost" href="/login">로그인</a>
+        <a class="lp-btn lp-btn--ghost" href="/login"><span class="lp-btn__inner">로그인</span></a>
         {% if allow_register and not beta_full %}
         <a class="lp-btn" href="{{ start_href }}">베타 시작</a>
         {% endif %}
@@ -58,14 +106,22 @@
     <section class="hero" aria-labelledby="lpBrand" id="demo">
       <div class="hero__vital">
         <canvas id="heroEcgCanvas" class="hero__ecg-canvas" aria-hidden="true"></canvas>
-        <aside class="hero__callout" aria-label="이상 징후 알림">
+        <aside class="hero__callout hero__callout--below" data-callout="detect" aria-label="이상 징후 감지">
+          <div class="hero__callout-iso">
+            <div class="hero__callout-face">
+              <p class="hero__callout-kicker">AI 감지</p>
+              <p class="hero__callout-text">이상징후 감지</p>
+            </div>
+            <span class="hero__callout-side" aria-hidden="true"></span>
+          </div>
+        </aside>
+        <aside class="hero__callout hero__callout--above" data-callout="alert" aria-label="이상 징후 알림">
           <div class="hero__callout-iso">
             <div class="hero__callout-face">
               <p class="hero__callout-kicker">점검 필요</p>
               <p class="hero__callout-text">리타겟 비용 상승</p>
             </div>
             <span class="hero__callout-side" aria-hidden="true"></span>
-            <span class="hero__callout-tail" aria-hidden="true"></span>
           </div>
         </aside>
       </div>
@@ -83,29 +139,37 @@
             {% else %}
             <a class="lp-btn" href="/support">베타 문의하기</a>
             {% endif %}
-            <a class="lp-btn lp-btn--ghost" href="#diagnosis">예시 진단 보기</a>
+            <a class="lp-btn lp-btn--ghost" href="#diagnosis"><span class="lp-btn__inner">예시 진단 보기</span></a>
           </div>
         </div>
       </div>
     </section>
 
     <div class="w">
-      <section class="sec" aria-labelledby="lpPainTitle">
+      <section class="sec sec--after-hero" aria-labelledby="lpPainTitle">
         <h2 id="lpPainTitle">숫자는 보이는데, 판단은 혼자 해야 합니다</h2>
         <p class="lead">관리자 화면은 숫자를 보여줄 뿐, 지금 괜찮은지는 알려주지 않습니다.</p>
         <div class="pain">
           <article class="pain__item">
-            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true"><path d="" data-mini-wave="wobble" /></svg>
+            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true" data-wave-draw>
+              <path class="pain__wave-path pain__wave-path--blue" data-mini-wave="wobble" d="" />
+            </svg>
             <h3>이상한 건가?</h3>
             <p>어제보다 비용이 올랐는데 원래 그런 날인지, 문제인지 구분하기 어렵습니다.</p>
           </article>
           <article class="pain__item">
-            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true"><path d="" data-mini-wave="split" /></svg>
+            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true" data-wave-draw>
+              <path class="pain__wave-path pain__wave-path--blue" data-mini-wave="split-a" d="" />
+              <path class="pain__wave-path pain__wave-path--danger" data-mini-wave="split-x" d="" />
+              <path class="pain__wave-path pain__wave-path--danger" data-mini-wave="split-b" d="" />
+            </svg>
             <h3>예산을 옮길까?</h3>
             <p>Meta와 Google을 따로 열어 보면 어느 쪽에 더 써야 하는지 비교가 안 됩니다.</p>
           </article>
           <article class="pain__item">
-            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true"><path d="" data-mini-wave="flat" /></svg>
+            <svg class="pain__wave" viewBox="0 0 160 36" aria-hidden="true" data-wave-draw>
+              <path class="pain__wave-path pain__wave-path--violet" data-mini-wave="flat" d="" />
+            </svg>
             <h3>소재를 바꿀까?</h3>
             <p>성과가 떨어진 원인이 소재인지, 타깃인지, 시기인지 알기 어렵습니다.</p>
           </article>
@@ -136,9 +200,12 @@
 
       <section class="sec" aria-labelledby="lpMetricsTitle">
         <h2 id="lpMetricsTitle">사업에 맞는 지표만 앞에 놓습니다</h2>
-        <p class="lead">모든 지표를 보여주는 대신, 사업 유형별로 먼저 봐야 할 숫자를 고릅니다.</p>
+        <p class="lead">지표는 같지만, 사업 유형에 따라 아침에 켜지는 것만 달라집니다.</p>
         <div class="tabs" role="tablist" id="metricTabs" aria-label="사업 유형"></div>
-        <div class="metrics" id="metricPanel" role="tabpanel"></div>
+        <div class="metric-board" id="metricPanel" role="tabpanel" aria-live="polite">
+          <ul class="metric-board__chips" id="metricChipList" aria-label="전체 지표"></ul>
+          <ol class="metric-board__active" id="metricActiveList" aria-label="이 유형에서 켜지는 지표"></ol>
+        </div>
       </section>
 
       <section class="sec" id="diagnosis" aria-labelledby="lpDxTitle">
@@ -262,7 +329,7 @@
     <a href="mailto:{{ support_email }}">{{ support_email }}</a>
   </footer>
 
-  <script src="/static/landing.js?v=20261210pulse2"></script>
-  <script type="module" src="/static/landing-hero-ecg.js?v=20261210pulse2"></script>
+  <script src="/static/landing.js?v=20261211chip2"></script>
+  <script type="module" src="/static/landing-hero-ecg.js?v=20261211acryl3"></script>
 </body>
 </html>
