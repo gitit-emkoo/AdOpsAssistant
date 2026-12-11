@@ -6,7 +6,7 @@
   <title>{{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261211todo2" />
   <style id="cal-day-pop-critical">
     #taskCalendar { position: relative; overflow: visible; }
     #calPopover.cal-day-pop {
@@ -76,11 +76,19 @@
     #calPopover .weekday-chip input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
     #calPopover .weekday-chip:has(input:checked) { background: #14181f; border-color: #14181f; color: #fff; }
     #calPopover .cal-day-pop__item {
-      display: grid; grid-template-columns: auto 1fr auto auto; align-items: start;
-      gap: 0.35rem 0.4rem; padding: 0.28rem 0.2rem; border-radius: 6px; background: transparent; border: 0;
+      display: flex !important; flex-wrap: nowrap !important; align-items: flex-start !important;
+      gap: 0.3rem; padding: 0.28rem 0.15rem; border-radius: 6px; background: transparent; border: 0;
+      text-align: left !important; width: 100%; box-sizing: border-box;
     }
     #calPopover .cal-day-pop__item:hover { background: #f2f4f7; }
-    #calPopover .cal-day-pop__check { position: relative; width: 1.05rem; height: 1.05rem; margin-top: 0.12rem; cursor: pointer; }
+    #calPopover .cal-day-pop__item .item-drag-handle {
+      flex: 0 0 1.15rem; width: 1.15rem; height: 1.15rem; margin-top: 0.12rem;
+      opacity: 1; color: #667085; cursor: grab;
+    }
+    #calPopover .cal-day-pop__check {
+      position: relative; flex: 0 0 1.05rem; width: 1.05rem; height: 1.05rem;
+      margin-top: 0.14rem; cursor: pointer;
+    }
     #calPopover .cal-day-pop__check input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
     #calPopover .cal-day-pop__box {
       display: block; width: 1.05rem; height: 1.05rem; border: 1.5px solid #98a2b3;
@@ -91,16 +99,23 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 4.8 8.5 9.5 3.5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       background-size: 0.72rem; background-repeat: no-repeat; background-position: center;
     }
+    #calPopover .cal-day-pop__main { flex: 1 1 auto; min-width: 0; text-align: left !important; }
     #calPopover .cal-day-pop__item-title {
+      display: block; width: 100%; text-align: left !important;
       font-size: 0.8rem; font-weight: 550; word-break: break-word; outline: none;
-      border-radius: 4px; padding: 0.05rem 0.15rem; line-height: 1.35;
+      border-radius: 4px; padding: 0.05rem 0.1rem; line-height: 1.35;
     }
     #calPopover .cal-day-pop__item-title:focus { background: #fff; box-shadow: 0 0 0 1.5px #98a2b3; }
-    #calPopover .cal-day-pop__item-meta { font-size: 0.66rem; color: #98a2b3; padding: 0.05rem 0.15rem 0; }
+    #calPopover .cal-day-pop__item-meta { font-size: 0.66rem; color: #98a2b3; padding: 0.05rem 0.1rem 0; text-align: left !important; }
+    #calPopover .cal-day-pop__ops {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 0.05rem;
+      margin-top: 0.02rem; align-self: flex-start;
+    }
     #calPopover .cal-day-pop__delete,
     #calPopover .cal-day-pop__more {
       opacity: 0; border: 0; background: transparent; color: #667085; cursor: pointer;
       width: 1.35rem; height: 1.35rem; border-radius: 5px; font-size: 0.95rem; line-height: 1; padding: 0;
+      flex: 0 0 auto;
     }
     #calPopover .cal-day-pop__item:hover .cal-day-pop__delete,
     #calPopover .cal-day-pop__item:hover .cal-day-pop__more,
@@ -640,7 +655,7 @@
 
   {% include "_notify_modal.html" %}
   <script src="/static/notify.js?v=20261207confirm1"></script>
-  <script src="/static/shell.js?v=20261211todo1"></script>
-  <script src="/static/app.js?v=20261211todo1"></script>
+  <script src="/static/shell.js?v=20261211todo2"></script>
+  <script src="/static/app.js?v=20261211todo2"></script>
 </body>
 </html>
