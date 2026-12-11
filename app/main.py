@@ -94,6 +94,11 @@ from app.services.report_recipients import (
     delete_recipient as delete_report_recipient,
     list_recipients as list_report_recipients,
 )
+from app.services.slack_webhooks import (
+    clear_webhook as clear_slack_webhook,
+    save_webhook as save_slack_webhook,
+    webhook_status as slack_webhook_status,
+)
 from app.services.teams import (
     create_team,
     get_active_team,
@@ -1427,6 +1432,7 @@ def reports_page(
             "flash_level": level or "ok",
             "report_recipients": recipients,
             "smtp_ready": get_settings().smtp_configured,
+            "slack_webhook": slack_webhook_status(user_id=uid),
             "team": team_overview(user_id=uid),
             "demo_mode": settings.demo_mode,
             "llm_ready": get_settings().llm_configured,
@@ -1557,6 +1563,50 @@ def reports_recipients_delete(
         return RedirectResponse("/login", status_code=303)
     ok = delete_report_recipient(user_id=int(user["id"]), recipient_id=int(recipient_id))
     msg = "수신자를 삭제했습니다" if ok else "삭제할 수신자를 찾지 못했습니다"
+    level = "ok" if ok else "danger"
+    return RedirectResponse(
+        f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
+        status_code=303,
+    )
+
+
+@app.post("/reports/slack/save")
+def reports_slack_save(
+    request: Request,
+    webhook_url: str = Form(...),
+    year: int = Form(...),
+    month: int = Form(...),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    try:
+        save_slack_webhook(user_id=int(user["id"]), webhook_url=webhook_url)
+        msg = "Slack Incoming Webhook을 저장했습니다"
+        level = "ok"
+    except ValueError as exc:
+        msg = str(exc)
+        level = "danger"
+    except Exception:
+        msg = "Slack Webhook 저장에 실패했습니다"
+        level = "danger"
+    return RedirectResponse(
+        f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
+        status_code=303,
+    )
+
+
+@app.post("/reports/slack/clear")
+def reports_slack_clear(
+    request: Request,
+    year: int = Form(...),
+    month: int = Form(...),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    ok = clear_slack_webhook(user_id=int(user["id"]))
+    msg = "Slack Webhook을 제거했습니다" if ok else "저장된 Slack Webhook이 없습니다"
     level = "ok" if ok else "danger"
     return RedirectResponse(
         f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",

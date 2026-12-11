@@ -1,4 +1,4 @@
-"""이상감지·광고 시작/종료 알림 메일.
+"""이상감지·광고 시작/종료 알림 (메일 + Slack).
 
 사용:
   python scripts/send_alerts.py
@@ -23,7 +23,7 @@ from app.services.alerts import run_alerts_all_users, run_alerts_for_user
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--no-send", action="store_true", help="메일은 보내지 않고 감지만")
+    parser.add_argument("--no-send", action="store_true", help="메일/슬랙은 보내지 않고 감지만")
     parser.add_argument("--user-id", type=int, default=None, help="특정 사용자만")
     args = parser.parse_args()
 

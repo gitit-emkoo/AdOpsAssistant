@@ -208,6 +208,7 @@ def delete_user_account(user_id: int, *, password: str) -> None:
             "sticky_notes",
             "task_categories",
             "report_email_recipients",
+            "alert_slack_webhooks",
             "metric_snapshots",
         ):
             conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (uid,))

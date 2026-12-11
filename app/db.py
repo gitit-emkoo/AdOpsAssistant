@@ -232,8 +232,16 @@ CREATE TABLE IF NOT EXISTS alert_events (
     payload_json TEXT,
     alert_date TEXT NOT NULL,
     emailed_at TEXT,
+    slacked_at TEXT,
     created_at TEXT NOT NULL,
     UNIQUE(user_id, fingerprint),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS alert_slack_webhooks (
+    user_id INTEGER PRIMARY KEY,
+    webhook_url TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
     FOREIGN KEY(user_id) REFERENCES users(id)
 );
 
@@ -636,6 +644,7 @@ def init_db() -> None:
         _migrate_assign_user_id(conn, "metric_snapshots")
         _migrate_tasks_weekdays(conn)
         _migrate_maptotable_rename(conn)
+        _ensure_column(conn, "alert_events", "slacked_at", "slacked_at TEXT")
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

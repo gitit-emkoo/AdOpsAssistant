@@ -102,7 +102,7 @@
 
 **다음 실행 순서**  
 1. UI/UX·랜딩 포지셔닝 (1차 완료 · 진단 액션카드까지)  
-2. **이상감지 · 알림** — 1차 **메일** (광고 시작/종료 + 지출 급변). 슬랙 웹훅 2차. 카카오 알림톡은 중계사 이후.  
+2. **이상감지 · 알림** — **메일 + 슬랙 Incoming Webhook** (광고 시작/종료 + 지출 급변). 카카오 알림톡은 중계사 이후.  
 3. 채널 확장: **GA4 (연동 MVP 추가) → X → TikTok**  
    - GA4: OAuth `analytics.readonly` · 속성 선택 · 연동 화면 7일 세션/활성사용자  
    - 콘솔에 Redirect `{APP_BASE_URL}/oauth/ga4/callback` + Analytics Admin/Data API 활성화 필요  
@@ -110,13 +110,13 @@
 4. **Phase 4 Meta 공개** (맨 마지막)  
 5. 결제 (100명 이후)  
 
-**알림 1차 (구현 중)**  
+**알림 (메일·슬랙)**  
 - 주기: **30분마다** 점검 (`*/30` cron)  
-- 흐름: 점검 → 이상(시작/종료/급변 등)이 **새로** 잡히면 메일 (이상 없으면 메일 없음)  
+- 흐름: 점검 → 이상(시작/종료/급변 등)이 **새로** 잡히면 메일/슬랙 (이상 없으면 발송 없음)  
 - 감지: 캠페인 시작/종료(diff), 집행 0건, 지출 ±50% 급변, 클릭↓·비용 유지  
-- 전달: 기존 SMTP + `report_email_recipients`  
+- 전달: SMTP + `report_email_recipients` · Slack Incoming Webhook(`alert_slack_webhooks`, 리포트 화면)  
 - 실행: `python scripts/send_alerts.py` (`--no-send` 감지만)  
-- 보류: 슬랙 Incoming Webhook, 카카오 알림톡(중계사)  
+- 보류: 카카오 알림톡(중계사)  
 - 사용자 증가 시: 유료화·쿼터에 맞춰 간격 조정 가능
 
 

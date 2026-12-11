@@ -1,7 +1,7 @@
-"""이상감지·캠페인 시작/종료 알림 (1차: 메일).
+"""이상감지·캠페인 시작/종료 알림 (메일 + 슬랙 Incoming Webhook).
 
-30분마다 점검 → 새로 잡힌 이상만 메일.
-(같은 이상 fingerprint는 재발송하지 않음. 슬랙/카카오는 이후 채널 추가.)
+30분마다 점검 → 새로 잡힌 이상만 전달.
+(같은 이상 fingerprint는 재발송하지 않음. 카카오 알림톡은 중계사 이후.)
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from app.config import Settings, get_settings
 from app.db import get_conn, now_iso
 from app.services.emailer import send_email
 from app.services.report_recipients import ensure_default_recipient, resolve_recipients
+from app.services.slack_webhooks import get_webhook, post_alert_message
 
 
 # 지출 급변: 전일 지출이 이 금액 이상일 때만 (원)
@@ -362,13 +363,19 @@ def detect_no_running(
     return []
 
 
-def _pending_email_alerts(user_id: int, alert_date: str) -> list[dict[str, Any]]:
+def _pending_channel_alerts(
+    user_id: int,
+    alert_date: str,
+    *,
+    channel: str,
+) -> list[dict[str, Any]]:
+    col = "emailed_at" if channel == "email" else "slacked_at"
     with get_conn() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT id, alert_type, title, body, alert_date, created_at
             FROM alert_events
-            WHERE user_id = ? AND alert_date = ? AND emailed_at IS NULL
+            WHERE user_id = ? AND alert_date = ? AND {col} IS NULL
             ORDER BY id ASC
             """,
             (int(user_id), alert_date),
@@ -376,13 +383,14 @@ def _pending_email_alerts(user_id: int, alert_date: str) -> list[dict[str, Any]]
     return [dict(r) for r in rows]
 
 
-def _mark_emailed(ids: list[int]) -> None:
+def _mark_channel(ids: list[int], *, channel: str) -> None:
     if not ids:
         return
+    col = "emailed_at" if channel == "email" else "slacked_at"
     stamp = now_iso()
     with get_conn() as conn:
         conn.executemany(
-            "UPDATE alert_events SET emailed_at = ? WHERE id = ?",
+            f"UPDATE alert_events SET {col} = ? WHERE id = ?",
             [(stamp, int(i)) for i in ids],
         )
 
@@ -408,7 +416,7 @@ def _build_email(app_name: str, alert_date: str, alerts: list[dict[str, Any]]) -
       <p style="margin:0 0 16px;color:#6b7385;">{_esc(alert_date)} · {len(alerts)}건</p>
       <ul style="padding-left:18px;margin:0;">{items_html}</ul>
       <p style="margin:20px 0 0;color:#6b7385;font-size:13px;">
-        이상감지·광고 시작/종료 알림입니다. (슬랙/카카오는 추후 지원)
+        이상감지·광고 시작/종료 알림입니다. (슬랙 Incoming Webhook 연동 시 동일 내용 전달)
       </p>
     </div>
     """
@@ -460,27 +468,56 @@ def run_alerts_for_user(
     )
     created.extend(detect_metric_anomalies(user_id, alert_date=alert_date, settings=settings))
 
-    pending = _pending_email_alerts(user_id, alert_date)
+    pending_email = _pending_channel_alerts(user_id, alert_date, channel="email")
+    pending_slack = _pending_channel_alerts(user_id, alert_date, channel="slack")
     email_result: dict[str, Any] = {"ok": False, "skipped": True, "reason": "no_pending"}
+    slack_result: dict[str, Any] = {"ok": False, "skipped": True, "reason": "no_pending"}
 
-    if pending and send:
-        ensure_default_recipient(user_id=user_id, email=_user_email(user_id))
-        recipients = resolve_recipients(user_id=user_id)
-        subject, html, text = _build_email(settings.app_name, alert_date, pending)
-        email_result = send_email(
-            subject,
-            html,
-            text_body=text,
-            settings=settings,
-            recipients=recipients,
-            category="alert",
-        )
-        if email_result.get("ok"):
-            _mark_emailed([int(a["id"]) for a in pending])
-    elif pending and not send:
-        email_result = {"ok": True, "skipped": True, "reason": "no-send", "pending": len(pending)}
-    elif not pending:
-        email_result = {"ok": True, "skipped": True, "reason": "nothing_to_send"}
+    if send:
+        if pending_email:
+            ensure_default_recipient(user_id=user_id, email=_user_email(user_id))
+            recipients = resolve_recipients(user_id=user_id)
+            subject, html, text = _build_email(settings.app_name, alert_date, pending_email)
+            email_result = send_email(
+                subject,
+                html,
+                text_body=text,
+                settings=settings,
+                recipients=recipients,
+                category="alert",
+            )
+            if email_result.get("ok"):
+                _mark_channel([int(a["id"]) for a in pending_email], channel="email")
+        else:
+            email_result = {"ok": True, "skipped": True, "reason": "nothing_to_send"}
+
+        webhook = get_webhook(user_id=user_id)
+        if pending_slack and webhook:
+            slack_result = post_alert_message(
+                webhook_url=webhook,
+                app_name=settings.app_name,
+                alert_date=alert_date,
+                alerts=pending_slack,
+            )
+            if slack_result.get("ok"):
+                _mark_channel([int(a["id"]) for a in pending_slack], channel="slack")
+        elif pending_slack and not webhook:
+            slack_result = {"ok": True, "skipped": True, "reason": "no_webhook"}
+        else:
+            slack_result = {"ok": True, "skipped": True, "reason": "nothing_to_send"}
+    else:
+        email_result = {
+            "ok": True,
+            "skipped": True,
+            "reason": "no-send",
+            "pending": len(pending_email),
+        }
+        slack_result = {
+            "ok": True,
+            "skipped": True,
+            "reason": "no-send",
+            "pending": len(pending_slack),
+        }
 
     return {
         "ok": True,
@@ -489,8 +526,10 @@ def run_alerts_for_user(
         "active_count": len(items),
         "fetch_errors": errors[:5],
         "created": created,
-        "pending": len(pending),
+        "pending": len(pending_email),
+        "pending_slack": len(pending_slack),
         "email": email_result,
+        "slack": slack_result,
     }
 
 

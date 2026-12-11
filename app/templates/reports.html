@@ -189,6 +189,33 @@
             </form>
           </div>
 
+          <div class="recipient-box" style="margin-top:1rem">
+            <h3 style="margin:0 0 0.45rem">Slack 알림</h3>
+            <p class="muted" style="margin:0 0 0.55rem;font-size:0.8rem">
+              Slack Incoming Webhook을 넣으면 이상징후·광고 시작/종료 알림이 메일과 같이 갑니다.
+              {% if slack_webhook.configured %}
+              연결됨 · <code style="font-size:0.75rem">{{ slack_webhook.masked }}</code>
+              {% else %}
+              미연결.
+              {% endif %}
+            </p>
+            <form method="post" action="/reports/slack/save" class="mini-form recipient-add">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="year" value="{{ report.year }}" />
+              <input type="hidden" name="month" value="{{ report.month }}" />
+              <input type="url" name="webhook_url" placeholder="https://hooks.slack.com/services/…" required style="min-width:0;flex:1" />
+              <button type="submit" class="ghost">저장</button>
+            </form>
+            {% if slack_webhook.configured %}
+            <form method="post" action="/reports/slack/clear" style="margin-top:0.45rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="year" value="{{ report.year }}" />
+              <input type="hidden" name="month" value="{{ report.month }}" />
+              <button type="submit" class="ghost btn-sm">Webhook 제거</button>
+            </form>
+            {% endif %}
+          </div>
+
           <form method="post" action="/reports/email" class="mini-form" style="margin-top:0.85rem">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
             <input type="hidden" name="year" value="{{ report.year }}" />
@@ -215,7 +242,7 @@
           <ol class="muted" style="margin-top:1.2rem;padding-left:1.2rem;font-size:0.85rem">
             <li>기본 화면은 지난달입니다.</li>
             <li>매월 1일 오전에 지난달 리포트 메일이 자동 발송됩니다.</li>
-            <li>이상징후·광고 시작/종료 알림도 같은 수신자로 갑니다.</li>
+            <li>이상징후·광고 시작/종료 알림은 메일 수신자 + (설정 시) Slack으로 갑니다.</li>
             <li>데이터가 비어 있으면 ‘데이터 채우기’로 가져옵니다.</li>
           </ol>
         </aside>
