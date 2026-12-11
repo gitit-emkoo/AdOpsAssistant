@@ -20,7 +20,7 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261211tag1" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261211cmp1" />
   <script type="importmap">
   {
     "imports": {
@@ -210,21 +210,54 @@
 
       <section class="sec" id="diagnosis" aria-labelledby="lpDxTitle">
         <h2 id="lpDxTitle">상태 확인부터 다음 행동까지, 한 장으로</h2>
-        <p class="lead">집행 여부, 이상 징후, 채널 비교 진단, 제안이 한 화면에 정리됩니다.</p>
-        <div class="chart">
-          <div class="chart__hd mono">
-            <span>오늘의 진단서</span>
-            <span>예시 데이터</span>
-          </div>
-          <div class="rows">
-            <div><span>Meta · 봄 시즌</span><span class="tag ok">집행 중</span><span>정상 범위</span></div>
-            <div><span>Meta · 리타겟</span><span class="tag wn">점검</span><span>문의당 비용이 7일 평균보다 높음</span></div>
-            <div><span>Google · 브랜드 검색</span><span class="tag ok">집행 중</span><span>정상 범위</span></div>
-          </div>
-          <div class="dx">
-            <h3>AI 진단</h3>
-            <p id="dxType" data-typewriter>Google 브랜드 검색은 안정적인데 Meta 리타겟만 문의당 비용이 올랐습니다. 비용 상승 전에 클릭률이 먼저 떨어졌으므로 소재 피로일 가능성이 높습니다.</p>
-            <div class="act">오늘 할 일: 리타겟 소재 2개를 교체하고, 3일 뒤 문의당 비용을 다시 확인하세요.</div>
+        <p class="lead">이상 징후를 보고, 근거를 펼쳐 보고, 오늘 할 일을 승인하거나 미룹니다.</p>
+        <div class="dx-stage" aria-label="오늘의 액션 카드 예시">
+          <aside class="dx-stage__rail" aria-label="캠페인 상태">
+            <p class="dx-stage__rail-hd mono">오늘 상태</p>
+            <ul class="dx-stage__list">
+              <li>
+                <span>Meta · 봄 시즌</span>
+                <span class="tag ok">집행 중</span>
+              </li>
+              <li class="is-alert">
+                <span>Meta · 리타겟</span>
+                <span class="tag wn">점검</span>
+              </li>
+              <li>
+                <span>Google · 브랜드</span>
+                <span class="tag ok">집행 중</span>
+              </li>
+            </ul>
+            <p class="dx-stage__rail-note">예시 데이터</p>
+          </aside>
+
+          <div class="dx-action" id="dxActionDeck" data-action-deck>
+            <div class="dx-action__top">
+              <span class="dx-action__kicker mono">오늘의 액션</span>
+              <div class="dx-action__pager" role="group" aria-label="액션 카드 넘기기">
+                <button type="button" class="dx-action__nav" data-action-prev aria-label="이전 카드">‹</button>
+                <span class="dx-action__page mono" data-action-page>1 / 3</span>
+                <button type="button" class="dx-action__nav" data-action-next aria-label="다음 카드">›</button>
+              </div>
+            </div>
+            <h3 class="dx-action__title" data-action-title>Meta 리타겟 소재 2개를 교체하세요</h3>
+            <div class="dx-action__metric">
+              <p class="dx-action__metric-label mono">문의당 비용 · 7일 대비</p>
+              <p class="dx-action__metric-value" data-action-metric>+38%</p>
+              <p class="dx-action__metric-sub" data-action-sub>₩12,400 → ₩17,100</p>
+            </div>
+            <details class="dx-action__why">
+              <summary>AI 판단 근거 보기</summary>
+              <p data-action-why>
+                Google 브랜드 검색은 안정적인데 Meta 리타겟만 올랐습니다. 비용 상승 전에 클릭률이 먼저 떨어졌으므로 소재 피로 가능성이 높습니다.
+              </p>
+            </details>
+            <div class="dx-action__btns">
+              <button type="button" class="dx-action__btn dx-action__btn--ok" data-action-demo="approve">승인</button>
+              <button type="button" class="dx-action__btn dx-action__btn--no" data-action-demo="reject" aria-label="거절">✕</button>
+              <button type="button" class="dx-action__btn dx-action__btn--ask" data-action-demo="ask">AI와 상의</button>
+            </div>
+            <p class="dx-action__toast" data-action-toast hidden aria-live="polite"></p>
           </div>
         </div>
         <p class="note">화면의 수치와 문구는 이해를 돕기 위한 예시입니다. 실제 제품 캡처로 교체할 예정입니다.</p>
@@ -232,49 +265,86 @@
 
       <section class="sec" aria-labelledby="lpDiffTitle">
         <h2 id="lpDiffTitle">숫자를 모으는 도구와 다릅니다</h2>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr><th scope="col"></th><th scope="col">취합형 대시보드</th><th scope="col">{{ app_name }}</th></tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">보여주는 것</th><td>매체별 숫자</td><td>사업 목표에 맞춘 핵심 지표</td></tr>
-              <tr><th scope="row">이상 판단</th><td>사용자가 직접</td><td>AI가 이상 징후와 원인 추정</td></tr>
-              <tr><th scope="row">다음 행동</th><td>없음</td><td>할 일과 메일 리포트로 제안</td></tr>
-            </tbody>
-          </table>
+        <p class="lead">취합만 하는 화면과, 판단·다음 행동까지 넘기는 도구는 하는 일이 다릅니다.</p>
+        <div class="compare" aria-label="취합형 대시보드와 {{ app_name }} 비교">
+          <article class="compare__card compare__card--them">
+            <p class="compare__eyebrow mono">다른 도구</p>
+            <h3 class="compare__name">취합형 대시보드</h3>
+            <p class="compare__pitch">숫자를 한곳에 모아 보여 줍니다.</p>
+            <ul class="compare__points">
+              <li>
+                <span class="compare__k">보여주는 것</span>
+                <span class="compare__v">매체별 숫자</span>
+              </li>
+              <li>
+                <span class="compare__k">이상 판단</span>
+                <span class="compare__v">사용자가 직접</span>
+              </li>
+              <li>
+                <span class="compare__k">다음 행동</span>
+                <span class="compare__v">없음</span>
+              </li>
+            </ul>
+          </article>
+
+          <div class="compare__vs" aria-hidden="true">
+            <span>vs</span>
+          </div>
+
+          <article class="compare__card compare__card--ours">
+            <p class="compare__eyebrow mono">AdPulse</p>
+            <h3 class="compare__name">{{ app_name }}</h3>
+            <p class="compare__pitch">이상 징후를 짚고, 오늘 할 일까지 넘깁니다.</p>
+            <ul class="compare__points">
+              <li>
+                <span class="compare__k">보여주는 것</span>
+                <span class="compare__v">사업 목표에 맞춘 핵심 지표</span>
+              </li>
+              <li>
+                <span class="compare__k">이상 판단</span>
+                <span class="compare__v">AI가 이상 징후와 원인 추정</span>
+              </li>
+              <li>
+                <span class="compare__k">다음 행동</span>
+                <span class="compare__v">할 일과 메일 리포트로 제안</span>
+              </li>
+            </ul>
+          </article>
         </div>
+        <p class="compare__foot">숫자는 같고, <strong>판단과 다음 행동</strong>이 다릅니다.</p>
       </section>
 
       <section class="sec" aria-labelledby="lpTrustTitle">
         <h2 id="lpTrustTitle">광고 계정 연결, 이렇게 다룹니다</h2>
-        <div class="trust">
-          <article>
-            <span class="trust__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V6a5 5 0 0 0-5-5zm-3 8V6a3 3 0 1 1 6 0v3H9zm3 4a1.5 1.5 0 0 1 .8 2.78V18h-1.6v-2.22A1.5 1.5 0 0 1 12 13z"/></svg>
-            </span>
-            <h3>조회 중심 연동</h3>
-            <p>광고를 수정하지 않고 성과와 집행 상태를 가져오는 권한을 기준으로 안내합니다.</p>
-          </article>
-          <article>
-            <span class="trust__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M7 2a2 2 0 0 0-2 2v16l7-3 7 3V4a2 2 0 0 0-2-2H7zm0 2h10v13.1l-5-2.14-5 2.14V4z"/></svg>
-            </span>
-            <h3>연동 해제</h3>
-            <p>설정에서 언제든 연결을 끊을 수 있습니다.</p>
-          </article>
-          <article>
-            <span class="trust__icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6zm0 2.5L17.5 9H14V5.5zM8 13h8v2H8v-2zm0 4h6v2H8v-2z"/></svg>
-            </span>
-            <h3>처리 방침 공개</h3>
-            <p>수집 항목과 보관 기간을 <a href="/privacy">개인정보 처리방침</a>에 명시합니다.</p>
-          </article>
-        </div>
+        <p class="lead">연결은 가볍게, 권한과 해제는 분명히 안내합니다.</p>
+        <ol class="trust">
+          <li class="trust__item">
+            <span class="trust__num mono" aria-hidden="true">01</span>
+            <div class="trust__body">
+              <h3>조회 중심 연동</h3>
+              <p>광고를 수정하지 않고 성과와 집행 상태를 가져오는 권한을 기준으로 안내합니다.</p>
+            </div>
+          </li>
+          <li class="trust__item">
+            <span class="trust__num mono" aria-hidden="true">02</span>
+            <div class="trust__body">
+              <h3>언제든 연동 해제</h3>
+              <p>설정에서 연결을 끊으면 이후 데이터 수집을 멈춥니다.</p>
+            </div>
+          </li>
+          <li class="trust__item">
+            <span class="trust__num mono" aria-hidden="true">03</span>
+            <div class="trust__body">
+              <h3>처리 방침 공개</h3>
+              <p>수집 항목과 보관 기간을 <a href="/privacy">개인정보 처리방침</a>에 명시합니다.</p>
+            </div>
+          </li>
+        </ol>
       </section>
 
       <section class="sec" aria-labelledby="lpFaqTitle">
         <h2 id="lpFaqTitle">자주 묻는 질문</h2>
+        <p class="lead">베타·연동·역할 범위에 대해 먼저 묻는 내용입니다.</p>
         <div class="faq">
           <details open>
             <summary>베타는 무료인가요?</summary>
@@ -329,7 +399,7 @@
     <a href="mailto:{{ support_email }}">{{ support_email }}</a>
   </footer>
 
-  <script src="/static/landing.js?v=20261211chip2"></script>
+  <script src="/static/landing.js?v=20261211dx1"></script>
   <script type="module" src="/static/landing-hero-ecg.js?v=20261211acryl3"></script>
 </body>
 </html>

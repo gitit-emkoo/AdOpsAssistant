@@ -352,44 +352,76 @@
     show("쇼핑몰");
   }
 
-  /* —— Diagnosis typewriter —— */
-  const dx = document.querySelector("[data-typewriter]");
-  if (dx) {
-    const full = dx.textContent.trim();
-    if (reduceMotion) {
-      dx.textContent = full;
-    } else {
-      dx.textContent = "";
-      dx.classList.add("is-typing");
-      let i = 0;
-      const start = () => {
-        const tick = () => {
-          i += 1;
-          dx.textContent = full.slice(0, i);
-          if (i < full.length) {
-            window.setTimeout(tick, 14 + Math.random() * 18);
-          } else {
-            dx.classList.remove("is-typing");
-          }
-        };
-        tick();
-      };
-      // start after ECG alert roughly appears, or when scrolled into view
-      const io = "IntersectionObserver" in window
-        ? new IntersectionObserver(
-            (entries) => {
-              entries.forEach((entry) => {
-                if (entry.isIntersecting) {
-                  io.disconnect();
-                  window.setTimeout(start, 200);
-                }
-              });
-            },
-            { threshold: 0.35 }
-          )
-        : null;
-      if (io) io.observe(dx);
-      else window.setTimeout(start, 4200);
+  /* —— Diagnosis action deck (Triple Whale–style mock) —— */
+  const deck = document.querySelector("[data-action-deck]");
+  if (deck) {
+    const ACTIONS = [
+      {
+        title: "Meta 리타겟 소재 2개를 교체하세요",
+        metric: "+38%",
+        sub: "문의당 비용 · ₩12,400 → ₩17,100",
+        why: "Google 브랜드 검색은 안정적인데 Meta 리타겟만 올랐습니다. 비용 상승 전에 클릭률이 먼저 떨어졌으므로 소재 피로 가능성이 높습니다.",
+      },
+      {
+        title: "리타겟 일예산을 20% 낮춰 보세요",
+        metric: "₩84,000",
+        sub: "오늘 예상 소진 · 점검 캠페인",
+        why: "문의당 비용이 목표 범위를 넘긴 채 예산만 빠르게 소진되고 있습니다. 소재 교체 전까지 노출을 줄이면 낭비를 막을 수 있습니다.",
+      },
+      {
+        title: "Google 브랜드 검색 예산을 유지하세요",
+        metric: "정상",
+        sub: "전환율 · 7일 평균 대비 −2%",
+        why: "브랜드 검색은 정상 범위입니다. 리타겟 이상이 안정될 때까지 예산을 옮기지 않는 편이 낫습니다.",
+      },
+    ];
+    let idx = 0;
+    const titleEl = deck.querySelector("[data-action-title]");
+    const metricEl = deck.querySelector("[data-action-metric]");
+    const subEl = deck.querySelector("[data-action-sub]");
+    const whyEl = deck.querySelector("[data-action-why]");
+    const pageEl = deck.querySelector("[data-action-page]");
+    const toastEl = deck.querySelector("[data-action-toast]");
+    const whyDetails = deck.querySelector(".dx-action__why");
+
+    function renderAction(i) {
+      const card = ACTIONS[i];
+      if (!card) return;
+      titleEl.textContent = card.title;
+      metricEl.textContent = card.metric;
+      subEl.textContent = card.sub;
+      whyEl.textContent = card.why;
+      pageEl.textContent = i + 1 + " / " + ACTIONS.length;
+      if (whyDetails) whyDetails.open = false;
+      if (toastEl) {
+        toastEl.hidden = true;
+        toastEl.textContent = "";
+      }
     }
+
+    deck.querySelector("[data-action-prev]")?.addEventListener("click", () => {
+      idx = (idx - 1 + ACTIONS.length) % ACTIONS.length;
+      renderAction(idx);
+    });
+    deck.querySelector("[data-action-next]")?.addEventListener("click", () => {
+      idx = (idx + 1) % ACTIONS.length;
+      renderAction(idx);
+    });
+
+    const toastMap = {
+      approve: "승인으로 표시했습니다. (예시)",
+      reject: "오늘은 보류로 표시했습니다. (예시)",
+      ask: "AI 채팅으로 이어질 자리입니다. (예시)",
+    };
+    deck.querySelectorAll("[data-action-demo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.getAttribute("data-action-demo");
+        if (!toastEl || !toastMap[key]) return;
+        toastEl.hidden = false;
+        toastEl.textContent = toastMap[key];
+      });
+    });
+
+    renderAction(0);
   }
 })();
