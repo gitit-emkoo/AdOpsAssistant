@@ -6,7 +6,7 @@
   <title>검색 노출 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261212report2" />
 </head>
 <body>
   <div class="shell">
@@ -18,8 +18,24 @@
       <div class="page-head">
         <div>
           <h1>검색 노출</h1>
-          <p class="muted">Google Search Console 기준으로 추적 키워드의 노출·클릭·CTR·평균순위를 매일 기록합니다. 데이터는 보통 2~3일 지연됩니다.</p>
+          <p class="muted">Search Console 기준으로 추적 키워드의 노출·클릭·순위를 매일 기록합니다. 데이터는 보통 2~3일 지연됩니다.</p>
         </div>
+        {% if active_site %}
+        <div class="report-head-actions">
+          {% if prev_day %}
+          <a class="ghost btn-sm" href="/seo?site_id={{ active_site.id }}&date={{ prev_day }}">이전날</a>
+          {% endif %}
+          {% if next_day %}
+          <a class="ghost btn-sm" href="/seo?site_id={{ active_site.id }}&date={{ next_day }}">다음날</a>
+          {% endif %}
+          <form method="post" action="/seo/sync" style="margin:0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="site_id" value="{{ active_site.id }}" />
+            <input type="hidden" name="metric_date" value="{{ metric_date or default_metric_date }}" />
+            <button type="submit" class="btn-link-primary btn-sm">지금 동기화</button>
+          </form>
+        </div>
+        {% endif %}
       </div>
 
       {% if flash %}
@@ -27,7 +43,7 @@
       {% endif %}
 
       {% if alerts %}
-      <div class="onboard-card" style="margin-bottom:1rem">
+      <div class="onboard-card">
         <div class="onboard-card__head">
           <strong>동기화 주의</strong>
           <span class="muted">{% for err in alerts %}{{ err }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
@@ -38,37 +54,45 @@
       {% if not gsc_connected and not sites %}
       <main class="layout">
         <article class="panel">
+          <p class="report-kicker">시작하기</p>
           <h2>Search Console 연결</h2>
-          <p class="muted">내 홈페이지·스마트스토어·블로그·가게 페이지를 Google Search Console에 등록하고 소유 확인한 뒤 AdPulse에 연결하세요.</p>
+          <p class="muted">홈페이지·스마트스토어·블로그·가게 페이지를 Search Console에 등록·소유 확인한 뒤 연결하세요.</p>
           <ol class="onboard-steps">
             <li><a href="https://search.google.com/search-console" target="_blank" rel="noopener">Search Console</a>에서 속성 추가·소유 확인</li>
             <li><a href="/connections">계정 연동</a>에서 Search Console 연결</li>
             <li>추적할 검색어를 추가하고 매일 노출을 확인</li>
           </ol>
-          <div class="form-actions">
+          <div class="form-actions" style="margin-top:1rem">
             <a class="btn-link-primary" href="/oauth/gsc/start">Search Console 연결</a>
-            <a class="ghost btn-sm" href="/connections">계정 연동으로 이동</a>
+            <a class="ghost btn-sm" href="/connections">계정 연동</a>
           </div>
         </article>
       </main>
       {% else %}
 
+      {% set ns = namespace(imp=0, clk=0, tracked=0) %}
+      {% for row in daily %}
+        {% set ns.tracked = ns.tracked + 1 %}
+        {% if row.impressions and not row.missing %}{% set ns.imp = ns.imp + row.impressions %}{% endif %}
+        {% if row.clicks and not row.missing %}{% set ns.clk = ns.clk + row.clicks %}{% endif %}
+      {% endfor %}
+
       <main class="layout layout--report">
-        <article class="panel">
-          <div class="panel-head">
-            <div>
-              <h2>일일 추적</h2>
-              <p class="muted">
-                기준일 <strong>{{ metric_date or default_metric_date }}</strong>
-                · 권장 기준일 {{ default_metric_date }}
-                {% if active_site and active_site.last_synced_at %}
-                · 최근 동기화 {{ active_site.last_synced_at }}
-                {% endif %}
-              </p>
-            </div>
-            <div class="form-actions" style="margin:0;flex-wrap:wrap">
+        <div class="report-main">
+          <article class="panel report-hero">
+            <div class="panel-head">
+              <div>
+                <p class="report-kicker">일일 추적</p>
+                <h2>기준일 {{ metric_date or default_metric_date }}</h2>
+                <p class="muted">
+                  권장 기준일 {{ default_metric_date }}
+                  {% if active_site and active_site.last_synced_at %}
+                  · 최근 동기화 {{ active_site.last_synced_at }}
+                  {% endif %}
+                </p>
+              </div>
               {% if sites|length > 1 %}
-              <form method="get" action="/seo" class="mini-form" style="display:flex;gap:0.4rem;align-items:center;margin:0">
+              <form method="get" action="/seo" class="mini-form" style="margin:0;display:flex;gap:0.4rem;align-items:center">
                 <label class="muted" for="sitePick">사이트</label>
                 <select id="sitePick" name="site_id" onchange="this.form.submit()">
                   {% for s in sites %}
@@ -78,97 +102,163 @@
                 {% if metric_date %}<input type="hidden" name="date" value="{{ metric_date }}" />{% endif %}
               </form>
               {% elif active_site %}
-              <span class="muted" style="font-size:0.85rem">{{ active_site.site_url }}</span>
-              {% endif %}
-              {% if prev_day and active_site %}
-              <a class="ghost btn-sm" href="/seo?site_id={{ active_site.id }}&date={{ prev_day }}">이전날</a>
-              {% endif %}
-              {% if next_day and active_site %}
-              <a class="ghost btn-sm" href="/seo?site_id={{ active_site.id }}&date={{ next_day }}">다음날</a>
-              {% endif %}
-              {% if active_site %}
-              <form method="post" action="/seo/sync" style="margin:0">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-                <input type="hidden" name="site_id" value="{{ active_site.id }}" />
-                <input type="hidden" name="metric_date" value="{{ metric_date or default_metric_date }}" />
-                <button type="submit" class="ghost btn-sm">지금 동기화</button>
-              </form>
+              <span class="muted" style="font-size:0.85rem;max-width:16rem;overflow:hidden;text-overflow:ellipsis">{{ active_site.site_url }}</span>
               {% endif %}
             </div>
-          </div>
 
-          {% if not active_site %}
-          <p class="muted">연결된 사이트가 없습니다. <a href="/connections">계정 연동</a>에서 Search Console 속성을 선택하세요.</p>
-          {% else %}
-          <div class="table-wrap" style="margin-top:0.75rem">
-            <table class="active-ads-table">
-              <thead>
-                <tr>
-                  <th>검색도구</th>
-                  <th>검색어</th>
-                  <th>노출수</th>
-                  <th>클릭수</th>
-                  <th>클릭률</th>
-                  <th>평균순위</th>
-                  <th>조치할일</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for row in daily %}
-                <tr>
-                  <td><span class="platform-badge google">Google</span></td>
-                  <td>
-                    <strong>{{ row.keyword }}</strong>
-                    {% if row.top_page %}<div class="muted" style="font-size:0.75rem;max-width:16rem;overflow:hidden;text-overflow:ellipsis">{{ row.top_page }}</div>{% endif %}
-                    {% if row.target_url %}<div class="muted" style="font-size:0.75rem">목표 {{ row.target_url }}</div>{% endif %}
-                  </td>
-                  <td>{% if row.impressions is none or row.missing %}—{% else %}{{ "{:,}".format(row.impressions) }}{% endif %}</td>
-                  <td>{% if row.clicks is none or row.missing %}—{% else %}{{ "{:,}".format(row.clicks) }}{% endif %}</td>
-                  <td>{% if row.ctr is none or row.missing %}—{% else %}{{ "%.1f"|format(row.ctr * 100) }}%{% endif %}</td>
-                  <td>{% if not row.position or row.missing %}—{% else %}{{ "%.1f"|format(row.position) }}{% endif %}</td>
-                  <td>
-                    {% if row.latest_action %}
-                    <span class="muted" style="font-size:0.8rem">{{ row.latest_action }}</span>
-                    {% endif %}
-                    <form method="post" action="/seo/actions/create" class="mini-form" style="margin-top:0.25rem">
-                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-                      <input type="hidden" name="site_id" value="{{ active_site.id }}" />
-                      <input type="hidden" name="keyword_id" value="{{ row.keyword_id }}" />
-                      <input type="hidden" name="keyword" value="{{ row.keyword }}" />
-                      <input type="hidden" name="metric_date" value="{{ metric_date or default_metric_date }}" />
-                      <input type="hidden" name="title" value="{{ row.keyword }} 검색 노출 개선" />
-                      <button type="submit" class="ghost btn-sm">조치 만들기</button>
-                    </form>
-                  </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="7">추적 키워드가 없습니다. 아래에서 검색어를 추가하거나 발굴 추천을 쓰세요.</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-          {% endif %}
-        </article>
+            {% if active_site %}
+            <div class="focus-metric-grid report-kpi">
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">추적 검색어</div>
+                <div class="focus-metric-card__value">{{ ns.tracked }}</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">노출 합계</div>
+                <div class="focus-metric-card__value">{{ "{:,}".format(ns.imp) }}</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">클릭 합계</div>
+                <div class="focus-metric-card__value">{{ "{:,}".format(ns.clk) }}</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">클릭률 (CTR)</div>
+                <div class="focus-metric-card__value">{% if ns.imp %}{{ "%.1f"|format((ns.clk / ns.imp) * 100) }}%{% else %}—{% endif %}</div>
+              </div>
+            </div>
+            {% endif %}
+          </article>
 
-        <div class="layout layout--two" style="margin-top:1rem">
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>키워드 성과</h2>
+                <p class="muted">추적 중인 검색어의 노출·클릭·순위</p>
+              </div>
+            </div>
+            {% if not active_site %}
+            <p class="muted">연결된 사이트가 없습니다. <a href="/connections">계정 연동</a>에서 Search Console 속성을 선택하세요.</p>
+            {% else %}
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>검색어</th>
+                    <th class="num">노출</th>
+                    <th class="num">클릭</th>
+                    <th class="num">CTR</th>
+                    <th class="num">평균순위</th>
+                    <th>조치</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in daily %}
+                  <tr>
+                    <td>
+                      <strong>{{ row.keyword }}</strong>
+                      {% if row.top_page %}<div class="muted" style="font-size:0.75rem;max-width:18rem;overflow:hidden;text-overflow:ellipsis">{{ row.top_page }}</div>{% endif %}
+                      {% if row.target_url %}<div class="muted" style="font-size:0.75rem">목표 {{ row.target_url }}</div>{% endif %}
+                    </td>
+                    <td class="num">{% if row.impressions is none or row.missing %}—{% else %}{{ "{:,}".format(row.impressions) }}{% endif %}</td>
+                    <td class="num">{% if row.clicks is none or row.missing %}—{% else %}{{ "{:,}".format(row.clicks) }}{% endif %}</td>
+                    <td class="num">{% if row.ctr is none or row.missing %}—{% else %}{{ "%.1f"|format(row.ctr * 100) }}%{% endif %}</td>
+                    <td class="num">{% if not row.position or row.missing %}—{% else %}{{ "%.1f"|format(row.position) }}{% endif %}</td>
+                    <td>
+                      {% if row.latest_action %}
+                      <div class="muted" style="font-size:0.78rem;margin-bottom:0.25rem">{{ row.latest_action }}</div>
+                      {% endif %}
+                      <form method="post" action="/seo/actions/create" class="mini-form" style="margin:0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                        <input type="hidden" name="site_id" value="{{ active_site.id }}" />
+                        <input type="hidden" name="keyword_id" value="{{ row.keyword_id }}" />
+                        <input type="hidden" name="keyword" value="{{ row.keyword }}" />
+                        <input type="hidden" name="metric_date" value="{{ metric_date or default_metric_date }}" />
+                        <input type="hidden" name="title" value="{{ row.keyword }} 검색 노출 개선" />
+                        <button type="submit" class="ghost btn-sm">조치 만들기</button>
+                      </form>
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="6" class="muted">추적 키워드가 없습니다. 오른쪽에서 검색어를 추가하거나 발굴 추천을 쓰세요.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>키워드 발굴</h2>
+                <p class="muted">최근 28일 쿼리 중 미추적·개선 후보</p>
+              </div>
+            </div>
+            {% if active_site %}
+            <div class="table-wrap report-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>검색어</th>
+                    <th class="num">노출</th>
+                    <th class="num">CTR</th>
+                    <th class="num">순위</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for d in discoveries %}
+                  <tr>
+                    <td>
+                      <strong>{{ d.query }}</strong>
+                      <div class="muted" style="font-size:0.75rem">{{ d.reasons | join(' · ') }}</div>
+                    </td>
+                    <td class="num">{{ "{:,}".format(d.impressions) }}</td>
+                    <td class="num">{{ "%.1f"|format(d.ctr * 100) }}%</td>
+                    <td class="num">{{ "%.1f"|format(d.position) }}</td>
+                    <td>
+                      <form method="post" action="/seo/discover/add" style="margin:0">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                        <input type="hidden" name="site_id" value="{{ active_site.id }}" />
+                        <input type="hidden" name="keyword" value="{{ d.query }}" />
+                        <button type="submit" class="ghost btn-sm">추적</button>
+                      </form>
+                    </td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="5" class="muted">추천이 없습니다. ‘지금 동기화’ 후 다시 보세요.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <p class="muted">사이트를 먼저 연결하세요.</p>
+            {% endif %}
+          </article>
+        </div>
+
+        <aside class="report-side">
           <article class="panel">
             <div class="panel-head"><h2>추적 키워드</h2></div>
             {% if active_site %}
-            <form method="post" action="/seo/keywords/add" class="mini-form">
+            <form method="post" action="/seo/keywords/add" class="auth-form">
               <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
               <input type="hidden" name="site_id" value="{{ active_site.id }}" />
-              <label class="field-label" for="kwInput">검색어</label>
-              <input id="kwInput" name="keyword" placeholder="예: 강남 네일샵" required />
-              <label class="field-label" for="kwUrl">목표 URL (선택)</label>
-              <input id="kwUrl" name="target_url" placeholder="블로그·상품·가게 페이지" />
-              <button type="submit">추가</button>
+              <label class="auth-field" for="kwInput">
+                <span>검색어</span>
+                <input id="kwInput" name="keyword" placeholder="예: 강남 네일샵" required />
+              </label>
+              <label class="auth-field" for="kwUrl">
+                <span>목표 URL (선택)</span>
+                <input id="kwUrl" name="target_url" placeholder="블로그·상품·가게 페이지" />
+              </label>
+              <button type="submit" class="auth-submit">추가</button>
             </form>
-            <ul class="account-selected-list" style="margin-top:0.85rem">
+            <ul class="report-history" style="margin-top:0.9rem">
               {% for kw in keywords %}
-              <li style="display:flex;justify-content:space-between;gap:0.5rem;align-items:center">
+              <li>
                 <span>
                   <strong>{{ kw.keyword }}</strong>
-                  {% if kw.target_url %}<small class="muted"> · {{ kw.target_url }}</small>{% endif %}
+                  {% if kw.target_url %}<div class="muted" style="font-size:0.72rem">{{ kw.target_url }}</div>{% endif %}
                 </span>
                 <form method="post" action="/seo/keywords/deactivate" style="margin:0">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
@@ -187,50 +277,15 @@
           </article>
 
           <article class="panel">
-            <div class="panel-head">
-              <h2>키워드 발굴</h2>
-            </div>
-            <p class="muted" style="margin-top:0">최근 28일 Search Console 쿼리 중 미추적·개선 후보입니다. 동기화 후 채워집니다.</p>
-            {% if active_site %}
-            <div class="table-wrap" style="max-height:22rem;overflow:auto">
-              <table class="active-ads-table">
-                <thead>
-                  <tr>
-                    <th>검색어</th>
-                    <th>노출</th>
-                    <th>CTR</th>
-                    <th>순위</th>
-                    <th></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for d in discoveries %}
-                  <tr>
-                    <td>
-                      <strong>{{ d.query }}</strong>
-                      <div class="muted" style="font-size:0.75rem">{{ d.reasons | join(' · ') }}</div>
-                    </td>
-                    <td>{{ "{:,}".format(d.impressions) }}</td>
-                    <td>{{ "%.1f"|format(d.ctr * 100) }}%</td>
-                    <td>{{ "%.1f"|format(d.position) }}</td>
-                    <td>
-                      <form method="post" action="/seo/discover/add" style="margin:0">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-                        <input type="hidden" name="site_id" value="{{ active_site.id }}" />
-                        <input type="hidden" name="keyword" value="{{ d.query }}" />
-                        <button type="submit" class="ghost btn-sm">추적</button>
-                      </form>
-                    </td>
-                  </tr>
-                  {% else %}
-                  <tr><td colspan="5">추천이 없습니다. ‘지금 동기화’로 최근 쿼리를 가져온 뒤 다시 보세요.</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            {% endif %}
+            <div class="panel-head"><h2>안내</h2></div>
+            <ol class="report-tips">
+              <li>Search Console 데이터는 2~3일 지연됩니다.</li>
+              <li>키워드를 추가한 뒤 ‘지금 동기화’로 채웁니다.</li>
+              <li>발굴 추천에서 추적하면 매일 기록이 쌓입니다.</li>
+              <li>조치 만들기는 할 일 캘린더로 이어집니다.</li>
+            </ol>
           </article>
-        </div>
+        </aside>
       </main>
       {% endif %}
     </div>
@@ -238,7 +293,7 @@
   {% include "_notify_modal.html" %}
   {% include "_team_modal.html" %}
   {% include "_sticky_mobile.html" %}
-  <script src="/static/notify.js?v=20261207oauth1"></script>
-  <script src="/static/shell.js?v=20261211todo1"></script>
+  <script src="/static/notify.js?v=20261212report2"></script>
+  <script src="/static/shell.js?v=20261212report2"></script>
 </body>
 </html>

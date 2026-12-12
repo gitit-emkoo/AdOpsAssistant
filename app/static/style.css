@@ -568,7 +568,56 @@ a.brand-title {
   grid-template-columns: 1fr 1fr;
 }
 .layout--report {
-  grid-template-columns: 1.4fr 0.8fr;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 0.78fr);
+  align-items: start;
+}
+.report-main,
+.report-side {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.report-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  justify-content: flex-end;
+}
+.report-kicker {
+  margin: 0 0 0.2rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #2960e2;
+}
+.report-hero .panel-head h2 { font-size: 1.2rem; }
+.report-kpi { margin-top: 0.85rem; }
+.report-scroll {
+  max-height: 18rem;
+  overflow: auto;
+}
+.report-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.report-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+.report-tips {
+  margin: 1rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  display: grid;
+  gap: 0.25rem;
 }
 .onboard-card {
   border: 1px solid var(--line);

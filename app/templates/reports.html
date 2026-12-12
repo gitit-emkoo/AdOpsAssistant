@@ -6,7 +6,7 @@
   <title>리포트 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261212report1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261212report2" />
 </head>
 <body>
   <div class="shell">
@@ -18,11 +18,13 @@
       <div class="page-head">
         <div>
           <h1>월간 리포트</h1>
-          <p class="muted">선택한 달의 광고 성과 요약 · 매월 1일 이메일도 자동 발송</p>
+          <p class="muted">한 달 성과를 보고, 다음 액션을 잡습니다 · 매월 1일 메일 자동 발송</p>
         </div>
-        <div class="form-actions" style="margin:0;gap:0.4rem">
-          <a class="ghost btn-sm" href="/reports/export.xlsx?year={{ report.year }}&month={{ report.month }}">엑셀 다운로드</a>
-          <a class="ghost btn-sm" href="/reports/export.pdf?year={{ report.year }}&month={{ report.month }}">PDF 다운로드</a>
+        <div class="report-head-actions">
+          <a class="ghost btn-sm" href="/reports?year={{ prev_year }}&month={{ prev_month }}">이전달</a>
+          <a class="ghost btn-sm" href="/reports?year={{ next_year }}&month={{ next_month }}">다음달</a>
+          <a class="ghost btn-sm" href="/reports/export.xlsx?year={{ report.year }}&month={{ report.month }}">엑셀</a>
+          <a class="btn-link-primary btn-sm" href="/reports/export.pdf?year={{ report.year }}&month={{ report.month }}">PDF</a>
         </div>
       </div>
 
@@ -31,229 +33,297 @@
       {% endif %}
 
       {% if onboarding and onboarding.show and onboarding.ads_ready and not onboarding.has_recipients %}
-      <div class="onboard-card" style="margin-bottom:1rem">
+      <div class="onboard-card">
         <div class="onboard-card__head">
-          <strong>시작하기 · 2/2 수신자</strong>
-          <span class="muted">매일·월간 리포트를 받을 이메일을 아래에 추가하면 온보딩이 완료됩니다.</span>
+          <strong>시작하기 · 수신자 등록</strong>
+          <span class="muted">리포트·이상징후 알림을 받을 이메일을 오른쪽에 추가하면 온보딩이 완료됩니다.</span>
         </div>
       </div>
       {% endif %}
 
       <main class="layout layout--report">
-        <article class="panel">
-          <div class="panel-head">
-            <div>
-              <h2>{{ report.label }}</h2>
-              <p class="muted">{{ report.start_date }} ~ {{ report.end_date }} · 데이터 {{ report.day_count }}일</p>
+        <div class="report-main">
+          <article class="panel report-hero">
+            <div class="panel-head">
+              <div>
+                <p class="report-kicker">{{ report.year }}년 {{ report.month }}월</p>
+                <h2>{{ report.label }} 성과</h2>
+                <p class="muted">{{ report.start_date }} ~ {{ report.end_date }} · 데이터 {{ report.day_count }}일</p>
+              </div>
             </div>
-            <div class="form-actions" style="margin:0">
-              <a class="ghost btn-sm" href="/reports?year={{ prev_year }}&month={{ prev_month }}">이전달</a>
-              <a class="ghost btn-sm" href="/reports?year={{ next_year }}&month={{ next_month }}">다음달</a>
+
+            <div class="focus-metric-grid report-kpi">
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">쓴 광고비</div>
+                <div class="focus-metric-card__value">{{ "{:,.0f}".format(report.totals.spend) }}원</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">누른 횟수 (클릭)</div>
+                <div class="focus-metric-card__value">{{ "{:,}".format(report.totals.clicks) }}</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">결과 수 (전환)</div>
+                <div class="focus-metric-card__value">{{ "{:,.0f}".format(report.totals.conversions or 0) }}</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">앱 설치</div>
+                <div class="focus-metric-card__value">{{ "{:,.0f}".format(report.totals.installs) }}</div>
+              </div>
+              <div class="focus-metric-card">
+                <div class="focus-metric-card__label">설치 1건당 비용 (CPI)</div>
+                <div class="focus-metric-card__value">{% if report.totals.installs %}{{ "{:,.0f}".format(report.totals.cpi) }}원{% else %}—{% endif %}</div>
+              </div>
             </div>
-          </div>
+          </article>
 
-          <div class="line-metric" style="margin-top:0.75rem">
-            <span>총 지출 <b>{{ "{:,.0f}".format(report.totals.spend) }}원</b></span>
-            <span>클릭 <b>{{ "{:,}".format(report.totals.clicks) }}</b></span>
-            <span>설치 <b>{{ "{:,.0f}".format(report.totals.installs) }}</b></span>
-            <span>CPI <b>{% if report.totals.installs %}{{ "{:,.0f}".format(report.totals.cpi) }}원{% else %}—{% endif %}</b></span>
-          </div>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>AI 요약</h2>
+                <p class="muted">이번 달 숫자를 보고 다음에 뭘 할지 짧게 정리합니다.</p>
+              </div>
+              <form method="post" action="/reports/insights" class="mini-form" style="margin:0">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <input type="hidden" name="year" value="{{ report.year }}" />
+                <input type="hidden" name="month" value="{{ report.month }}" />
+                <button type="submit" class="ghost btn-sm">다시 만들기</button>
+              </form>
+            </div>
+            <pre class="report-insights">{{ report.insights or '요약을 아직 만들지 않았습니다. ‘다시 만들기’를 눌러 주세요.' }}</pre>
+          </article>
 
-          <h3 style="margin:1.2rem 0 0.5rem">채널별</h3>
-          <div class="table-wrap">
-            <table class="active-ads-table">
-              <thead>
-                <tr>
-                  <th>채널</th><th>지출</th><th>클릭</th><th>설치</th><th>설치율</th><th>CPI</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for p in report.platforms %}
-                <tr>
-                  <td>{% if p.platform == 'google_ads' %}Google{% elif p.platform == 'meta' %}Meta{% else %}{{ p.platform }}{% endif %}</td>
-                  <td>{{ "{:,.0f}".format(p.spend) }}원</td>
-                  <td>{{ "{:,}".format(p.clicks) }}</td>
-                  <td>{{ "{:,.0f}".format(p.installs) }}</td>
-                  <td>{{ "%.1f"|format(p.install_rate) }}%</td>
-                  <td>{% if p.installs %}{{ "{:,.0f}".format(p.cpi) }}원{% else %}—{% endif %}</td>
-                </tr>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>채널별</h2>
+                <p class="muted">Meta · Google을 한눈에 비교</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>채널</th>
+                    <th class="num">지출</th>
+                    <th class="num">클릭</th>
+                    <th class="num">전환</th>
+                    <th class="num">설치</th>
+                    <th class="num">설치율</th>
+                    <th class="num">CPI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for p in report.platforms %}
+                  <tr>
+                    <td>
+                      {% if p.platform == 'google_ads' %}<span class="platform-badge google">Google</span>
+                      {% elif p.platform == 'meta' %}<span class="platform-badge meta">Meta</span>
+                      {% else %}<span class="platform-badge">{{ p.platform }}</span>{% endif %}
+                    </td>
+                    <td class="num">{{ "{:,.0f}".format(p.spend) }}</td>
+                    <td class="num">{{ "{:,}".format(p.clicks) }}</td>
+                    <td class="num">{{ "{:,.0f}".format(p.conversions or 0) }}</td>
+                    <td class="num">{{ "{:,.0f}".format(p.installs) }}</td>
+                    <td class="num">{{ "%.1f"|format(p.install_rate) }}%</td>
+                    <td class="num">{% if p.installs %}{{ "{:,.0f}".format(p.cpi) }}{% else %}—{% endif %}</td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="7" class="muted">이 달 데이터가 없습니다. 오른쪽에서 ‘데이터 채우기’를 눌러 주세요.</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>광고별</h2>
+                <p class="muted">캠페인 단위 성과</p>
+              </div>
+            </div>
+            <div class="table-wrap report-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>채널</th>
+                    <th>광고 이름</th>
+                    <th class="num">지출</th>
+                    <th class="num">클릭</th>
+                    <th class="num">전환</th>
+                    <th class="num">설치</th>
+                    <th class="num">CPI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for c in report.campaigns %}
+                  <tr>
+                    <td>
+                      {% if c.platform == 'google_ads' %}<span class="platform-badge google">Google</span>
+                      {% elif c.platform == 'meta' %}<span class="platform-badge meta">Meta</span>
+                      {% else %}<span class="platform-badge">{{ c.platform }}</span>{% endif %}
+                    </td>
+                    <td>{{ c.entity_name }}</td>
+                    <td class="num">{{ "{:,.0f}".format(c.spend) }}</td>
+                    <td class="num">{{ "{:,}".format(c.clicks) }}</td>
+                    <td class="num">{{ "{:,.0f}".format(c.conversions or 0) }}</td>
+                    <td class="num">{{ "{:,.0f}".format(c.installs) }}</td>
+                    <td class="num">{% if c.installs %}{{ "{:,.0f}".format(c.cpi) }}{% else %}—{% endif %}</td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="7" class="muted">광고별 데이터 없음</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>일별 추이</h2>
+                <p class="muted">날짜별 지출·클릭</p>
+              </div>
+            </div>
+            <div class="table-wrap report-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>날짜</th>
+                    <th class="num">지출</th>
+                    <th class="num">클릭</th>
+                    <th class="num">전환</th>
+                    <th class="num">설치</th>
+                    <th class="num">CPI</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for d in report.days %}
+                  <tr>
+                    <td class="date-cell">{{ d.metric_date }}</td>
+                    <td class="num">{{ "{:,.0f}".format(d.spend) }}</td>
+                    <td class="num">{{ "{:,}".format(d.clicks) }}</td>
+                    <td class="num">{{ "{:,.0f}".format(d.conversions or 0) }}</td>
+                    <td class="num">{{ "{:,.0f}".format(d.installs) }}</td>
+                    <td class="num">{% if d.installs %}{{ "{:,.0f}".format(d.cpi) }}{% else %}—{% endif %}</td>
+                  </tr>
+                  {% else %}
+                  <tr><td colspan="6" class="muted">일별 데이터 없음</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <aside class="report-side">
+          <article class="panel">
+            <div class="panel-head"><h2>기간 · 수집</h2></div>
+            <form method="get" action="/reports" class="auth-form">
+              <label class="auth-field" for="year">
+                <span>연도</span>
+                <input id="year" name="year" type="number" value="{{ report.year }}" min="2020" max="2100" required />
+              </label>
+              <label class="auth-field" for="month">
+                <span>월</span>
+                <input id="month" name="month" type="number" value="{{ report.month }}" min="1" max="12" required />
+              </label>
+              <button type="submit" class="auth-submit">이 달 보기</button>
+            </form>
+            <form method="post" action="/reports/refresh" class="mini-form" style="margin-top:0.75rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="year" value="{{ report.year }}" />
+              <input type="hidden" name="month" value="{{ report.month }}" />
+              <button type="submit" class="ghost" style="width:100%">데이터 채우기</button>
+            </form>
+            <form method="post" action="/reports/email" class="mini-form" style="margin-top:0.45rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="year" value="{{ report.year }}" />
+              <input type="hidden" name="month" value="{{ report.month }}" />
+              <button type="submit" style="width:100%">이 달 메일 보내기</button>
+            </form>
+            {% if report.emailed_at %}
+            <p class="muted" style="margin-top:0.65rem;font-size:0.8rem">마지막 메일 · {{ report.emailed_at }}</p>
+            {% endif %}
+          </article>
+
+          <article class="panel">
+            <div class="panel-head"><h2>알림 수신</h2></div>
+            <div class="recipient-box" style="border:0;padding:0;background:transparent">
+              <h3 style="margin:0 0 0.35rem;font-size:0.88rem">메일</h3>
+              <p class="muted" style="margin:0 0 0.55rem;font-size:0.78rem">
+                리포트 + 이상징후·시작/종료 알림 (약 30분마다, 새 이상만)
+                · SMTP {% if smtp_ready %}<span style="color:var(--ok)">연결됨</span>{% else %}<span style="color:var(--danger)">미설정</span>{% endif %}
+              </p>
+              <ul class="recipient-list">
+                {% for item in report_recipients %}
+                <li>
+                  <span>{{ item.email }}</span>
+                  <form method="post" action="/reports/recipients/delete">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                    <input type="hidden" name="recipient_id" value="{{ item.id }}" />
+                    <input type="hidden" name="year" value="{{ report.year }}" />
+                    <input type="hidden" name="month" value="{{ report.month }}" />
+                    <button type="submit" class="ghost btn-sm" title="삭제">삭제</button>
+                  </form>
+                </li>
                 {% else %}
-                <tr><td colspan="6">이 달 데이터가 없습니다. 오른쪽 ‘데이터 채우기’를 눌러 수집하세요.</td></tr>
+                <li class="muted">등록된 수신자가 없습니다.</li>
                 {% endfor %}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+              <form method="post" action="/reports/recipients/add" class="mini-form recipient-add">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <input type="hidden" name="year" value="{{ report.year }}" />
+                <input type="hidden" name="month" value="{{ report.month }}" />
+                <input type="email" name="email" placeholder="email@example.com" required />
+                <button type="submit" class="ghost">추가</button>
+              </form>
+            </div>
 
-          <h3 style="margin:1.2rem 0 0.5rem">광고별</h3>
-          <div class="table-wrap" style="max-height:18rem;overflow:auto">
-            <table class="active-ads-table">
-              <thead>
-                <tr>
-                  <th>채널</th><th>광고 이름</th><th>지출</th><th>클릭</th><th>설치</th><th>CPI</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for c in report.campaigns %}
-                <tr>
-                  <td>{% if c.platform == 'google_ads' %}Google{% elif c.platform == 'meta' %}Meta{% else %}{{ c.platform }}{% endif %}</td>
-                  <td>{{ c.entity_name }}</td>
-                  <td>{{ "{:,.0f}".format(c.spend) }}원</td>
-                  <td>{{ "{:,}".format(c.clicks) }}</td>
-                  <td>{{ "{:,.0f}".format(c.installs) }}</td>
-                  <td>{% if c.installs %}{{ "{:,.0f}".format(c.cpi) }}원{% else %}—{% endif %}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6">광고별 데이터 없음 · 데이터 채우기로 다시 수집하세요</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
+            <div style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--line)">
+              <h3 style="margin:0 0 0.35rem;font-size:0.88rem">Slack</h3>
+              <p class="muted" style="margin:0 0 0.55rem;font-size:0.78rem">
+                Incoming Webhook ·
+                {% if slack_webhook.configured %}
+                연결됨 · <code style="font-size:0.72rem">{{ slack_webhook.masked }}</code>
+                {% else %}미연결{% endif %}
+              </p>
+              <form method="post" action="/reports/slack/save" class="mini-form recipient-add">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <input type="hidden" name="year" value="{{ report.year }}" />
+                <input type="hidden" name="month" value="{{ report.month }}" />
+                <input type="url" name="webhook_url" placeholder="https://hooks.slack.com/services/…" required style="min-width:0;flex:1" />
+                <button type="submit" class="ghost">저장</button>
+              </form>
+              {% if slack_webhook.configured %}
+              <form method="post" action="/reports/slack/clear" style="margin-top:0.4rem">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <input type="hidden" name="year" value="{{ report.year }}" />
+                <input type="hidden" name="month" value="{{ report.month }}" />
+                <button type="submit" class="ghost btn-sm">Webhook 제거</button>
+              </form>
+              {% endif %}
+            </div>
+          </article>
 
-          <h3 style="margin:1.2rem 0 0.5rem">일별 추이</h3>
-          <div class="table-wrap" style="max-height:18rem;overflow:auto">
-            <table class="active-ads-table">
-              <thead>
-                <tr>
-                  <th>날짜</th><th>지출</th><th>클릭</th><th>설치</th><th>CPI</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for d in report.days %}
-                <tr>
-                  <td>{{ d.metric_date }}</td>
-                  <td>{{ "{:,.0f}".format(d.spend) }}원</td>
-                  <td>{{ "{:,}".format(d.clicks) }}</td>
-                  <td>{{ "{:,.0f}".format(d.installs) }}</td>
-                  <td>{% if d.installs %}{{ "{:,.0f}".format(d.cpi) }}원{% else %}—{% endif %}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5">일별 데이터 없음</td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-
-          <h3 style="margin:1.2rem 0 0.5rem">AI 요약</h3>
-          <pre class="report-insights">{{ report.insights or '요약을 아직 만들지 않았습니다.' }}</pre>
-        </article>
-
-        <aside class="panel">
-          <div class="panel-head"><h2>작업</h2></div>
-          <form method="get" action="/reports" class="mini-form">
-            <label class="muted" for="year">연도</label>
-            <input id="year" name="year" type="number" value="{{ report.year }}" min="2020" max="2100" required />
-            <label class="muted" for="month">월</label>
-            <input id="month" name="month" type="number" value="{{ report.month }}" min="1" max="12" required />
-            <button type="submit">이 달 보기</button>
-          </form>
-
-          <form method="post" action="/reports/refresh" class="mini-form" style="margin-top:1rem">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <input type="hidden" name="year" value="{{ report.year }}" />
-            <input type="hidden" name="month" value="{{ report.month }}" />
-            <button type="submit">데이터 채우기 (없는 날짜 수집)</button>
-          </form>
-
-          <form method="post" action="/reports/insights" class="mini-form" style="margin-top:0.6rem">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <input type="hidden" name="year" value="{{ report.year }}" />
-            <input type="hidden" name="month" value="{{ report.month }}" />
-            <button type="submit" class="ghost">AI 요약 다시 만들기</button>
-          </form>
-
-          <div class="form-actions" style="margin-top:0.75rem;gap:0.4rem">
-            <a class="btn-link-primary btn-sm" href="/reports/export.xlsx?year={{ report.year }}&month={{ report.month }}">엑셀</a>
-            <a class="ghost btn-sm" href="/reports/export.pdf?year={{ report.year }}&month={{ report.month }}">PDF</a>
-          </div>
-
-          <div class="recipient-box" style="margin-top:1rem">
-            <h3 style="margin:0 0 0.45rem">메일 수신자</h3>
-            <p class="muted" style="margin:0 0 0.55rem;font-size:0.8rem">
-              아래에 넣은 주소로 <strong>리포트</strong>와 <strong>이상징후·광고 시작/종료 알림</strong>이 함께 갑니다. (약 30분마다 점검, 새 이상이 있을 때만 발송)
-              {% if not report_recipients %}비어 있으면 서버 기본 수신자로 보냅니다. {% endif %}
-              SMTP {% if smtp_ready %}<span style="color:var(--ok)">연결됨</span>{% else %}<span style="color:var(--danger)">미설정</span>{% endif %}.
-            </p>
-            <ul class="recipient-list">
-              {% for item in report_recipients %}
+          <article class="panel">
+            <div class="panel-head"><h2>최근 리포트</h2></div>
+            <ul class="report-history">
+              {% for item in history %}
               <li>
-                <span>{{ item.email }}</span>
-                <form method="post" action="/reports/recipients/delete">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-                  <input type="hidden" name="recipient_id" value="{{ item.id }}" />
-                  <input type="hidden" name="year" value="{{ report.year }}" />
-                  <input type="hidden" name="month" value="{{ report.month }}" />
-                  <button type="submit" class="ghost btn-sm" title="삭제">삭제</button>
-                </form>
+                <a href="/reports?year={{ item.year_month[:4] }}&month={{ item.year_month[5:7]|int }}">{{ item.year_month }}</a>
+                {% if item.emailed_at %}<span class="muted">메일</span>{% endif %}
               </li>
               {% else %}
-              <li class="muted">등록된 수신자가 없습니다.</li>
+              <li class="muted">아직 저장된 월간 리포트가 없습니다.</li>
               {% endfor %}
             </ul>
-            <form method="post" action="/reports/recipients/add" class="mini-form recipient-add">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="year" value="{{ report.year }}" />
-              <input type="hidden" name="month" value="{{ report.month }}" />
-              <input type="email" name="email" placeholder="email@example.com" required />
-              <button type="submit" class="ghost">추가</button>
-            </form>
-          </div>
-
-          <div class="recipient-box" style="margin-top:1rem">
-            <h3 style="margin:0 0 0.45rem">Slack 알림</h3>
-            <p class="muted" style="margin:0 0 0.55rem;font-size:0.8rem">
-              Slack Incoming Webhook을 넣으면 이상징후·광고 시작/종료 알림이 메일과 같이 갑니다.
-              {% if slack_webhook.configured %}
-              연결됨 · <code style="font-size:0.75rem">{{ slack_webhook.masked }}</code>
-              {% else %}
-              미연결.
-              {% endif %}
-            </p>
-            <form method="post" action="/reports/slack/save" class="mini-form recipient-add">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="year" value="{{ report.year }}" />
-              <input type="hidden" name="month" value="{{ report.month }}" />
-              <input type="url" name="webhook_url" placeholder="https://hooks.slack.com/services/…" required style="min-width:0;flex:1" />
-              <button type="submit" class="ghost">저장</button>
-            </form>
-            {% if slack_webhook.configured %}
-            <form method="post" action="/reports/slack/clear" style="margin-top:0.45rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="year" value="{{ report.year }}" />
-              <input type="hidden" name="month" value="{{ report.month }}" />
-              <button type="submit" class="ghost btn-sm">Webhook 제거</button>
-            </form>
-            {% endif %}
-          </div>
-
-          <form method="post" action="/reports/email" class="mini-form" style="margin-top:0.85rem">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <input type="hidden" name="year" value="{{ report.year }}" />
-            <input type="hidden" name="month" value="{{ report.month }}" />
-            <button type="submit">이 달 리포트 이메일 보내기</button>
-          </form>
-
-          {% if report.emailed_at %}
-          <p class="muted" style="margin-top:0.8rem">마지막 메일: {{ report.emailed_at }}</p>
-          {% endif %}
-
-          <h3 style="margin:1.4rem 0 0.5rem">최근 리포트</h3>
-          <ul class="muted" style="padding-left:1.1rem;margin:0;display:grid;gap:0.35rem">
-            {% for item in history %}
-            <li>
-              <a href="/reports?year={{ item.year_month[:4] }}&month={{ item.year_month[5:7]|int }}">{{ item.year_month }}</a>
-              {% if item.emailed_at %} · 메일발송{% endif %}
-            </li>
-            {% else %}
-            <li>아직 저장된 월간 리포트가 없습니다.</li>
-            {% endfor %}
-          </ul>
-
-          <ol class="muted" style="margin-top:1.2rem;padding-left:1.2rem;font-size:0.85rem">
-            <li>기본 화면은 지난달입니다.</li>
-            <li>매월 1일 오전에 지난달 리포트 메일이 자동 발송됩니다.</li>
-            <li>이상징후·광고 시작/종료 알림은 메일 수신자 + (설정 시) Slack으로 갑니다.</li>
-            <li>데이터가 비어 있으면 ‘데이터 채우기’로 가져옵니다.</li>
-          </ol>
+            <ol class="report-tips">
+              <li>기본 화면은 지난달입니다.</li>
+              <li>데이터가 비면 ‘데이터 채우기’로 수집합니다.</li>
+              <li>이상징후는 메일·Slack으로 갑니다.</li>
+            </ol>
+          </article>
         </aside>
       </main>
     </div>
@@ -261,7 +331,7 @@
   {% include "_team_modal.html" %}
   {% include "_sticky_mobile.html" %}
   {% include "_notify_modal.html" %}
-  <script src="/static/notify.js?v=20261211todo1"></script>
-  <script src="/static/shell.js?v=20261211todo1"></script>
+  <script src="/static/notify.js?v=20261212report2"></script>
+  <script src="/static/shell.js?v=20261212report2"></script>
 </body>
 </html>

@@ -6,19 +6,29 @@
   <title>접근 불가 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261212report2" />
 </head>
-<body>
-  <main class="auth-wrap">
-    <article class="panel auth-card" style="text-align:center">
-      <p class="eyebrow">403</p>
-      <h1>접근할 수 없습니다</h1>
-      <p class="muted">{{ message or "이 페이지에 대한 권한이 없거나, 지금은 이용할 수 없습니다." }}</p>
-      <div class="form-actions" style="justify-content:center;margin-top:1.2rem">
-        <a class="btn-link-primary" href="/login">로그인</a>
-        <a class="ghost btn-sm" href="/" style="text-decoration:none;display:inline-flex;align-items:center">홈</a>
-      </div>
-    </article>
-  </main>
+<body class="auth-page">
+  <div class="auth-shell">
+    <aside class="auth-aside">
+      <a class="auth-aside__brand" href="/">
+        <img class="brand-mark brand-mark--auth" src="/static/logo.png?v=20261209pulse" width="36" height="36" alt="" />
+        <span class="auth-aside__name">{{ app_name }}</span>
+      </a>
+      <p class="auth-aside__lead">이 화면은<br />지금은 열 수 없습니다.</p>
+    </aside>
+    <main class="auth-wrap">
+      <article class="auth-card" style="text-align:center">
+        <p class="auth-step">403</p>
+        <h1>접근할 수 없습니다</h1>
+        <p class="auth-lede">{{ message or "이 페이지에 대한 권한이 없거나, 지금은 이용할 수 없습니다." }}</p>
+        <div class="form-actions" style="justify-content:center;margin-top:0.5rem;gap:0.45rem">
+          <a class="btn-link-primary" href="/login">로그인</a>
+          <a class="ghost btn-sm" href="/">홈</a>
+          <a class="ghost btn-sm" href="/support">지원</a>
+        </div>
+      </article>
+    </main>
+  </div>
 </body>
 </html>

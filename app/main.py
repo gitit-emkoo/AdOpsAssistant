@@ -350,11 +350,16 @@ def _forbidden_page(
     )
 
 
+def _wants_html(request: Request) -> bool:
+    accept = request.headers.get("accept", "")
+    return "text/html" in accept or ("*/*" in accept and "application/json" not in accept)
+
+
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     if exc.status_code == 404:
-        if request.url.path.startswith("/api/"):
-            return JSONResponse({"detail": "Not Found"}, status_code=404)
         return templates.TemplateResponse(
             request,
             "404.html",
@@ -362,16 +367,45 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
             status_code=404,
         )
     if exc.status_code == 403:
-        if request.url.path.startswith("/api/"):
-            return JSONResponse({"detail": exc.detail}, status_code=403)
-        accept = request.headers.get("accept", "")
-        if "text/html" in accept or "text/html" not in accept and "*/*" in accept:
+        if _wants_html(request):
             detail = exc.detail if isinstance(exc.detail, str) else None
             return _forbidden_page(request, detail)
         return JSONResponse({"detail": exc.detail}, status_code=403)
-    if exc.status_code == 401 and "text/html" in request.headers.get("accept", ""):
+    if exc.status_code == 400 and _wants_html(request):
+        detail = exc.detail if isinstance(exc.detail, str) else None
+        return templates.TemplateResponse(
+            request,
+            "400.html",
+            {"app_name": get_settings().app_name, "message": detail},
+            status_code=400,
+        )
+    if exc.status_code == 401 and _wants_html(request):
         return RedirectResponse("/login", status_code=303)
+    if exc.status_code >= 500 and _wants_html(request):
+        return templates.TemplateResponse(
+            request,
+            "500.html",
+            {"app_name": get_settings().app_name},
+            status_code=exc.status_code,
+        )
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
+    if _wants_html(request):
+        return templates.TemplateResponse(
+            request,
+            "500.html",
+            {
+                "app_name": get_settings().app_name,
+                "message": "요청을 처리하는 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.",
+            },
+            status_code=500,
+        )
+    return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
 
 
 @app.on_event("startup")

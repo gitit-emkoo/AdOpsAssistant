@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>잘못된 요청 · {{ app_name }}</title>
+  {% include "_favicon.html" %}
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=20261212report2" />
+</head>
+<body class="auth-page">
+  <div class="auth-shell">
+    <aside class="auth-aside">
+      <a class="auth-aside__brand" href="/">
+        <img class="brand-mark brand-mark--auth" src="/static/logo.png?v=20261209pulse" width="36" height="36" alt="" />
+        <span class="auth-aside__name">{{ app_name }}</span>
+      </a>
+      <p class="auth-aside__lead">요청을<br />처리할 수 없습니다.</p>
+    </aside>
+    <main class="auth-wrap">
+      <article class="auth-card" style="text-align:center">
+        <p class="auth-step">400</p>
+        <h1>잘못된 요청입니다</h1>
+        <p class="auth-lede">{{ message or "입력값이나 요청 형식을 확인해 주세요." }}</p>
+        <div class="form-actions" style="justify-content:center;margin-top:0.5rem;gap:0.45rem">
+          <a class="btn-link-primary" href="/">대시보드</a>
+          <a class="ghost btn-sm" href="javascript:history.back()">이전으로</a>
+        </div>
+      </article>
+    </main>
+  </div>
+</body>
+</html>
