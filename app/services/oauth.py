@@ -1,8 +1,11 @@
-"""OAuth helpers for Meta, Google Ads, Search Console, and GA4."""
+"""OAuth helpers for Meta, Google Ads, Search Console, GA4, and X Ads."""
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import urlencode
@@ -32,6 +35,11 @@ GOOGLE_ADS_SEARCH_URL = (
 )
 PLATFORM_GSC = "google_search_console"
 PLATFORM_GA4 = "google_analytics"
+PLATFORM_X = "x_ads"
+
+X_AUTH_URL = "https://twitter.com/i/oauth2/authorize"
+X_TOKEN_URL = "https://api.x.com/2/oauth2/token"
+X_SCOPE = "offline.access users.read ads.read"
 
 
 def _base_url(
@@ -64,6 +72,22 @@ def ga4_redirect_uri(
     settings: Settings | None = None, *, base_url: str | None = None
 ) -> str:
     return f"{_base_url(settings, base_url=base_url)}/oauth/ga4/callback"
+
+
+def x_redirect_uri(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
+    return f"{_base_url(settings, base_url=base_url)}/oauth/x/callback"
+
+
+def make_pkce_pair() -> tuple[str, str]:
+    """Return (code_verifier, code_challenge) for S256 PKCE."""
+    verifier = secrets.token_urlsafe(64)
+    if len(verifier) > 128:
+        verifier = verifier[:128]
+    digest = hashlib.sha256(verifier.encode("ascii")).digest()
+    challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
+    return verifier, challenge
 
 
 def meta_authorize_url(
@@ -819,4 +843,212 @@ def save_ga4_connection(
             "available_properties": available,
             "available_count": len(available),
         },
+    )
+
+
+def x_authorize_url(
+    state: str,
+    code_challenge: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
+    settings = settings or get_settings()
+    if not settings.x_client_id:
+        raise RuntimeError("X_CLIENT_ID 가 없습니다.")
+    params = {
+        "response_type": "code",
+        "client_id": settings.x_client_id,
+        "redirect_uri": x_redirect_uri(settings, base_url=base_url),
+        "scope": X_SCOPE,
+        "state": state,
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+    }
+    return f"{X_AUTH_URL}?{urlencode(params)}"
+
+
+def _x_expires_at(expires_in: Any) -> str | None:
+    try:
+        seconds = int(expires_in or 0)
+    except (TypeError, ValueError):
+        return None
+    if seconds <= 0:
+        return None
+    return (
+        datetime.now(timezone.utc) + timedelta(seconds=max(seconds - 60, 30))
+    ).isoformat(timespec="seconds")
+
+
+def exchange_x_code(
+    code: str,
+    code_verifier: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
+    from app.collectors.x_ads import list_accounts
+
+    settings = settings or get_settings()
+    if not (settings.x_client_id and settings.x_client_secret):
+        raise RuntimeError("X_CLIENT_ID / X_CLIENT_SECRET 이 없습니다.")
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(
+            X_TOKEN_URL,
+            data={
+                "code": code,
+                "grant_type": "authorization_code",
+                "client_id": settings.x_client_id,
+                "redirect_uri": x_redirect_uri(settings, base_url=base_url),
+                "code_verifier": code_verifier,
+            },
+            auth=(settings.x_client_id, settings.x_client_secret),
+        )
+        data = resp.json()
+        if resp.status_code >= 400:
+            raise RuntimeError(f"X 토큰 교환 실패: {data}")
+        access = str(data.get("access_token") or "")
+        refresh = str(data.get("refresh_token") or "")
+        if not access:
+            raise RuntimeError("X access_token이 비어 있습니다.")
+        if not refresh:
+            raise RuntimeError(
+                "refresh_token이 없습니다. X 앱에 offline.access 스코프를 확인하세요."
+            )
+        identity = {"id": "", "username": "", "name": ""}
+        try:
+            me = client.get(
+                "https://api.x.com/2/users/me",
+                headers={"Authorization": f"Bearer {access}"},
+                params={"user.fields": "name,username"},
+            )
+            if me.status_code < 400:
+                body = (me.json() or {}).get("data") or {}
+                identity = {
+                    "id": str(body.get("id") or ""),
+                    "username": str(body.get("username") or ""),
+                    "name": str(body.get("name") or ""),
+                }
+        except Exception:  # noqa: BLE001
+            pass
+        accounts = list_accounts(access)
+    label = (
+        f"@{identity['username']}"
+        if identity.get("username")
+        else identity.get("name")
+        or identity.get("id")
+        or "X Ads"
+    )
+    return {
+        "access_token": access,
+        "refresh_token": refresh,
+        "expires_at": _x_expires_at(data.get("expires_in")),
+        "available_accounts": accounts,
+        "connection_key": identity.get("id")
+        or identity.get("username")
+        or "default",
+        "label": label,
+        "identity": identity,
+    }
+
+
+def save_x_connection(
+    user_id: int,
+    payload: dict[str, Any],
+    *,
+    selected_account_ids: list[str] | None = None,
+    status: str | None = None,
+    connection_key: str | None = None,
+    label: str | None = None,
+) -> dict[str, Any]:
+    available_raw = payload.get("available_accounts") or []
+    available: list[dict[str, str]] = []
+    for row in available_raw:
+        if not isinstance(row, dict):
+            continue
+        aid = str(row.get("account_id") or row.get("id") or "").strip()
+        if not aid:
+            continue
+        available.append(
+            {
+                "account_id": aid,
+                "name": str(row.get("name") or aid),
+                "timezone": str(row.get("timezone") or ""),
+                "currency": str(row.get("currency") or ""),
+            }
+        )
+    available_ids = {a["account_id"] for a in available}
+
+    if selected_account_ids is not None:
+        selected: list[str] = []
+        for raw in selected_account_ids:
+            aid = str(raw or "").strip()
+            if not aid:
+                continue
+            if available_ids and aid not in available_ids:
+                continue
+            if aid not in selected:
+                selected.append(aid)
+        if not selected:
+            raise RuntimeError("추적할 X Ads 계정을 하나 이상 선택하세요.")
+        accounts = selected
+        final_status = status or "connected"
+    else:
+        if len(available) == 1:
+            accounts = [available[0]["account_id"]]
+            final_status = status or "connected"
+        else:
+            accounts = []
+            final_status = status or ("pending_select" if available else "connected")
+
+    key = connection_key or payload.get("connection_key") or "default"
+    display = label if label is not None else payload.get("label") or key
+    if not available and payload.get("available_accounts"):
+        available = list(payload.get("available_accounts") or [])
+    return upsert_connection(
+        user_id,
+        PLATFORM_X,
+        connection_key=str(key),
+        label=str(display or ""),
+        access_token=payload.get("access_token"),
+        refresh_token=payload.get("refresh_token"),
+        expires_at=payload.get("expires_at"),
+        account_ids=accounts,
+        login_customer_id="",
+        status=final_status,
+        meta_json={
+            "account_count": len(accounts),
+            "available_accounts": available,
+            "available_count": len(available),
+            "identity": payload.get("identity") or {},
+        },
+    )
+
+
+def refresh_x_connection_tokens(
+    user_id: int,
+    conn: dict[str, Any],
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Rotate X access/refresh tokens and persist. Returns updated connection."""
+    from app.collectors.x_ads import refresh_access_token
+
+    settings = settings or get_settings()
+    refresh = str(conn.get("refresh_token") or "").strip()
+    if not refresh:
+        raise RuntimeError("X refresh_token이 없습니다.")
+    renewed = refresh_access_token(refresh, settings)
+    extra = dict(conn.get("meta") or {})
+    return upsert_connection(
+        user_id,
+        PLATFORM_X,
+        connection_key=str(conn.get("connection_key") or "default"),
+        label=str(conn.get("label") or ""),
+        access_token=renewed["access_token"],
+        refresh_token=renewed["refresh_token"],
+        expires_at=_x_expires_at(renewed.get("expires_in")),
+        account_ids=conn.get("account_ids") or "",
+        login_customer_id=conn.get("login_customer_id") or "",
+        status=str(conn.get("status") or "connected"),
+        meta_json=extra,
     )

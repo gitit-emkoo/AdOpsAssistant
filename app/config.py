@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     meta_app_secret: str = ""
     meta_token_expires_at: str = ""
 
+    # X (Twitter) Ads — OAuth2 PKCE + Ads API v12
+    x_client_id: str = ""
+    x_client_secret: str = ""
+    x_access_token: str = ""
+    x_refresh_token: str = ""
+    x_ad_account_id: str = ""
+    x_token_expires_at: str = ""
+
     @property
     def email_recipients(self) -> list[str]:
         return [e.strip() for e in self.email_to.split(",") if e.strip()]
@@ -84,6 +92,19 @@ class Settings(BaseSettings):
         return ids
 
     @property
+    def x_ad_account_ids(self) -> list[str]:
+        raw = (self.x_ad_account_id or "").replace(";", ",")
+        ids: list[str] = []
+        seen: set[str] = set()
+        for part in raw.split(","):
+            value = part.strip()
+            if not value or value in seen:
+                continue
+            seen.add(value)
+            ids.append(value)
+        return ids
+
+    @property
     def google_ads_configured(self) -> bool:
         # 2026-09 이후 developer token은 선택 사항(헤더에 있어도 무시될 수 있음).
         # OAuth + Customer ID(들) 만 있으면 실연동 시도합니다.
@@ -101,6 +122,18 @@ class Settings(BaseSettings):
     @property
     def meta_app_credentials_ready(self) -> bool:
         return bool(self.meta_app_id and self.meta_app_secret)
+
+    @property
+    def x_oauth_ready(self) -> bool:
+        return bool(self.x_client_id and self.x_client_secret)
+
+    @property
+    def x_configured(self) -> bool:
+        return bool(
+            self.x_oauth_ready
+            and (self.x_access_token or self.x_refresh_token)
+            and self.x_ad_account_ids
+        )
 
     @property
     def smtp_configured(self) -> bool:

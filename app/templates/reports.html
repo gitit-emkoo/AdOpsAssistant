@@ -118,6 +118,7 @@
                     <td>
                       {% if p.platform == 'google_ads' %}<span class="platform-badge google">Google</span>
                       {% elif p.platform == 'meta' %}<span class="platform-badge meta">Meta</span>
+                      {% elif p.platform == 'x_ads' %}<span class="platform-badge x">X</span>
                       {% else %}<span class="platform-badge">{{ p.platform }}</span>{% endif %}
                     </td>
                     <td class="num">{{ "{:,.0f}".format(p.spend) }}</td>
@@ -161,6 +162,7 @@
                     <td>
                       {% if c.platform == 'google_ads' %}<span class="platform-badge google">Google</span>
                       {% elif c.platform == 'meta' %}<span class="platform-badge meta">Meta</span>
+                      {% elif c.platform == 'x_ads' %}<span class="platform-badge x">X</span>
                       {% else %}<span class="platform-badge">{{ c.platform }}</span>{% endif %}
                     </td>
                     <td>{{ c.entity_name }}</td>

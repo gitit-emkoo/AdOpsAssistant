@@ -54,19 +54,24 @@ from app.services.integrations import (
 from app.services.oauth import (
     PLATFORM_GA4,
     PLATFORM_GSC,
+    PLATFORM_X,
     exchange_ga4_code,
     exchange_google_code,
     exchange_gsc_code,
     exchange_meta_code,
+    exchange_x_code,
     ga4_authorize_url,
     google_authorize_url,
     gsc_authorize_url,
+    make_pkce_pair,
     meta_authorize_url,
     refresh_meta_available_accounts,
     save_ga4_connection,
     save_google_connection,
     save_gsc_connection,
     save_meta_connection,
+    save_x_connection,
+    x_authorize_url,
 )
 from app.services.seo import (
     add_keyword,
@@ -1359,6 +1364,7 @@ def health() -> dict:
         "email": settings.email_configured,
         "google_ads": settings.google_ads_configured,
         "meta": settings.meta_configured,
+        "x_ads": settings.x_configured,
     }
 
 
@@ -2227,6 +2233,8 @@ def _oauth_state_expired_flash(provider: str) -> str:
         label = "Search Console"
     elif provider == "ga4":
         label = "GA4"
+    elif provider == "x":
+        label = "X Ads"
     elif provider == "google":
         label = "Google"
     else:
@@ -2300,6 +2308,7 @@ def connections_page(
             "/oauth/meta/start",
             "/oauth/gsc/start",
             "/oauth/ga4/start",
+            "/oauth/x/start",
         ):
             flash_action = {
                 "label": "다시 연결하기",
@@ -2309,6 +2318,8 @@ def connections_page(
             flash_action = {"label": "GA4 다시 연결", "href": "/oauth/ga4/start"}
         elif "Search Console" in flash:
             flash_action = {"label": "Search Console 다시 연결", "href": "/oauth/gsc/start"}
+        elif "X Ads" in flash or flash.startswith("X "):
+            flash_action = {"label": "X Ads 다시 연결", "href": "/oauth/x/start"}
         elif "Google" in flash:
             flash_action = {"label": "Google 다시 연결", "href": "/oauth/google/start"}
         elif "Meta" in flash:
@@ -2925,6 +2936,180 @@ async def oauth_ga4_select(request: Request):
     return RedirectResponse(
         "/connections?flash="
         + quote("GA4 속성 선택 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/connections/x/disconnect")
+async def disconnect_x(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    cid = form.get("connection_id")
+    connection_id = int(cid) if cid else None
+    delete_connection(int(user["id"]), PLATFORM_X, connection_id=connection_id)
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("X Ads 로그인을 해제했습니다.")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.get("/oauth/x/start")
+def oauth_x_start(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    if not settings.x_oauth_ready:
+        return RedirectResponse(
+            "/connections?flash=X_CLIENT_ID/SECRET%20필요&level=danger",
+            status_code=303,
+        )
+    base_url = _request_oauth_base_url(request)
+    code_verifier, code_challenge = make_pkce_pair()
+    state = save_oauth_state(
+        int(user["id"]),
+        PLATFORM_X,
+        {
+            "mode": "add",
+            "base_url": base_url,
+            "code_verifier": code_verifier,
+        },
+    )
+    try:
+        url = x_authorize_url(
+            state, code_challenge, settings, base_url=base_url
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/oauth/x/callback")
+def oauth_x_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    if error:
+        return RedirectResponse(
+            "/connections?flash=" + quote("X Ads 동의 취소") + "&level=warn",
+            status_code=303,
+        )
+    if not code or not state:
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("X Ads 콜백 파라미터 없음")
+            + "&level=danger",
+            status_code=303,
+        )
+    consumed = consume_oauth_state(state, PLATFORM_X)
+    if not consumed:
+        user = current_user(request)
+        uid = int(user["id"]) if user else None
+        if recent_platform_connection(PLATFORM_X, user_id=uid):
+            return RedirectResponse(
+                "/connections?flash="
+                + quote("X Ads 로그인이 이미 반영되었습니다. 계정을 확인하세요.")
+                + "&level=ok",
+                status_code=303,
+            )
+        return RedirectResponse(
+            "/connections?flash="
+            + quote(_oauth_state_expired_flash("x"))
+            + "&level=danger&retry="
+            + quote("/oauth/x/start"),
+            status_code=303,
+        )
+    user_id, oauth_payload = consumed
+    code_verifier = str(oauth_payload.get("code_verifier") or "")
+    if not code_verifier:
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("X PKCE verifier가 없습니다. 다시 연결하세요.")
+            + "&level=danger&retry="
+            + quote("/oauth/x/start"),
+            status_code=303,
+        )
+    try:
+        payload = exchange_x_code(
+            code,
+            code_verifier,
+            base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request),
+        )
+        conn = save_x_connection(user_id, payload)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote('X Ads 연동 실패: ' + str(exc)[:100])}&level=danger",
+            status_code=303,
+        )
+    if (conn or {}).get("status") == "pending_select":
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("X Ads 로그인 추가됨. 광고계정을 선택하세요.")
+            + "&level=ok",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("X Ads 연결 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/oauth/x/select")
+async def oauth_x_select(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    selected = [str(v) for v in form.getlist("account_ids") if str(v).strip()]
+    cid_raw = form.get("connection_id")
+    connection_id = int(cid_raw) if cid_raw else None
+    conn = get_connection(int(user["id"]), PLATFORM_X, connection_id=connection_id)
+    if not conn or not (conn.get("refresh_token") or conn.get("access_token")):
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("먼저 X Ads 연결을 하세요")
+            + "&level=danger",
+            status_code=303,
+        )
+    try:
+        save_x_connection(
+            int(user["id"]),
+            {
+                "refresh_token": conn.get("refresh_token"),
+                "access_token": conn.get("access_token"),
+                "expires_at": conn.get("expires_at"),
+                "available_accounts": (conn.get("meta") or {}).get(
+                    "available_accounts"
+                )
+                or [],
+                "connection_key": conn.get("connection_key"),
+                "label": conn.get("label"),
+                "identity": (conn.get("meta") or {}).get("identity") or {},
+            },
+            selected_account_ids=selected,
+            connection_key=conn.get("connection_key"),
+            label=conn.get("label"),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("X Ads 계정 선택 완료")
         + "&level=ok",
         status_code=303,
     )

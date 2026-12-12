@@ -314,6 +314,16 @@ def settings_from_connection(conn: dict[str, Any], base: Settings | None = None)
             updates["google_ads_customer_id"] = ",".join(accounts)
         if conn.get("login_customer_id"):
             updates["google_ads_login_customer_id"] = conn["login_customer_id"]
+    if platform == "x_ads" and (conn.get("access_token") or conn.get("refresh_token")):
+        if conn.get("access_token"):
+            updates["x_access_token"] = conn["access_token"]
+        if conn.get("refresh_token"):
+            updates["x_refresh_token"] = conn["refresh_token"]
+        accounts = _split_accounts(conn.get("account_ids") or "")
+        if accounts:
+            updates["x_ad_account_id"] = ",".join(accounts)
+        if conn.get("expires_at"):
+            updates["x_token_expires_at"] = conn["expires_at"]
     if not updates:
         return settings
     return settings.model_copy(update=updates)
@@ -345,10 +355,26 @@ def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[S
                 platform == "google_search_console"
                 and c.get("refresh_token")
             )
+            or (
+                platform == "x_ads"
+                and (c.get("refresh_token") or c.get("access_token"))
+                and c.get("account_ids_list")
+            )
         )
     ]
     if not connected:
         return []
+    if platform == "x_ads":
+        overlays: list[Settings] = []
+        for c in connected:
+            try:
+                from app.services.oauth import refresh_x_connection_tokens
+
+                refreshed = refresh_x_connection_tokens(int(user_id), c, base)
+                overlays.append(settings_from_connection(refreshed, base))
+            except Exception:  # noqa: BLE001
+                overlays.append(settings_from_connection(c, base))
+        return overlays
     return [settings_from_connection(c, base) for c in connected]
 
 
@@ -402,6 +428,32 @@ def settings_for_user(user_id: int | None) -> Settings:
             updates["google_ads_customer_id"] = ",".join(uniq_c)
         if google_conns[0].get("login_customer_id"):
             updates["google_ads_login_customer_id"] = google_conns[0]["login_customer_id"]
+
+    x_conns = [
+        c
+        for c in list_connections(user_id, "x_ads", include_team=True)
+        if c
+        and c.get("status") == "connected"
+        and (c.get("access_token") or c.get("refresh_token"))
+    ]
+    if x_conns:
+        if x_conns[0].get("access_token"):
+            updates["x_access_token"] = x_conns[0]["access_token"]
+        if x_conns[0].get("refresh_token"):
+            updates["x_refresh_token"] = x_conns[0]["refresh_token"]
+        all_x: list[str] = []
+        for c in x_conns:
+            all_x.extend(c.get("account_ids_list") or [])
+        if all_x:
+            seen_x: set[str] = set()
+            uniq_x = []
+            for a in all_x:
+                if a not in seen_x:
+                    seen_x.add(a)
+                    uniq_x.append(a)
+            updates["x_ad_account_id"] = ",".join(uniq_x)
+        if x_conns[0].get("expires_at"):
+            updates["x_token_expires_at"] = x_conns[0]["expires_at"]
     if not updates:
         return settings
     return settings.model_copy(update=updates)
@@ -550,16 +602,63 @@ def _ga4_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _x_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
+    extra = conn.get("meta") or {}
+    available = extra.get("available_accounts") or []
+    if not available and conn.get("account_ids_list"):
+        available = [
+            {"account_id": a, "name": a} for a in conn["account_ids_list"]
+        ]
+    normalized: list[dict[str, str]] = []
+    for row in available:
+        if isinstance(row, str):
+            normalized.append({"account_id": row, "name": row})
+            continue
+        if not isinstance(row, dict):
+            continue
+        aid = str(row.get("account_id") or row.get("id") or "").strip()
+        if not aid:
+            continue
+        normalized.append(
+            {
+                "account_id": aid,
+                "name": str(row.get("name") or aid),
+                "timezone": str(row.get("timezone") or ""),
+                "currency": str(row.get("currency") or ""),
+            }
+        )
+    selected = list(conn.get("account_ids_list") or [])
+    status = conn.get("status") or "disconnected"
+    return {
+        "id": conn.get("id"),
+        "connection_key": conn.get("connection_key") or "default",
+        "label": conn.get("label") or conn.get("connection_key") or "X Ads",
+        "status": status,
+        "account_ids": selected,
+        "selected_accounts": selected,
+        "available_accounts": normalized,
+        "needs_reconnect": status == "needs_reconnect",
+        "auth_error": str(extra.get("auth_error") or ""),
+        "needs_select": bool(
+            (conn.get("refresh_token") or conn.get("access_token"))
+            and status != "needs_reconnect"
+            and (status == "pending_select" or normalized)
+        ),
+    }
+
+
 def connection_status_summary(user_id: int) -> dict[str, Any]:
     settings = get_settings()
     meta_list = list_connections(user_id, "meta")
     google_list = list_connections(user_id, "google_ads")
     gsc_list = list_connections(user_id, "google_search_console")
     ga4_list = list_connections(user_id, "google_analytics")
+    x_list = list_connections(user_id, "x_ads")
     meta_cards = [_connection_card(c, "meta") for c in meta_list if c]
     google_cards = [_connection_card(c, "google_ads") for c in google_list if c]
     gsc_cards = [_gsc_connection_card(c) for c in gsc_list if c]
     ga4_cards = [_ga4_connection_card(c) for c in ga4_list if c]
+    x_cards = [_x_connection_card(c) for c in x_list if c]
     meta_ready = any(c.get("status") == "connected" and c.get("account_ids") for c in meta_cards)
     google_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in google_cards
@@ -573,6 +672,10 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
         c.get("status") == "connected" and c.get("account_ids") for c in ga4_cards
     )
     ga4_needs_reconnect = any(c.get("status") == "needs_reconnect" for c in ga4_cards)
+    x_ready = any(
+        c.get("status") == "connected" and c.get("account_ids") for c in x_cards
+    )
+    x_needs_reconnect = any(c.get("needs_reconnect") for c in x_cards)
 
     def _platform_status(
         *,
@@ -633,10 +736,23 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
             "env_fallback": False,
             "needs_reconnect": ga4_needs_reconnect,
         },
+        "x_ads": {
+            "connected": x_ready,
+            "connections": x_cards,
+            "account_ids": [a for c in x_cards for a in (c.get("account_ids") or [])],
+            "status": _platform_status(
+                ready=x_ready,
+                cards=x_cards,
+                needs_reconnect=x_needs_reconnect,
+            ),
+            "env_fallback": settings.x_configured and not x_ready,
+            "needs_reconnect": x_needs_reconnect,
+        },
         "meta_app_ready": settings.meta_app_credentials_ready,
         "google_oauth_ready": bool(
             settings.google_ads_client_id and settings.google_ads_client_secret
         ),
+        "x_oauth_ready": settings.x_oauth_ready,
     }
 
 

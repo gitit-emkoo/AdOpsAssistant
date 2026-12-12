@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 from app.collectors.google_ads import fetch_google_active_campaigns, fetch_google_ad_groups
 from app.collectors.meta_ads import fetch_meta_active_campaigns, fetch_meta_adsets
+from app.collectors.x_ads import fetch_x_active_campaigns
 from app.config import Settings, get_settings
 from app.db import get_conn, now_iso
 
@@ -148,6 +149,7 @@ def _fetch_active_for_overlays(
     metric_date: str,
     google_overlays: list[Settings],
     meta_overlays: list[Settings],
+    x_overlays: list[Settings] | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     items: list[dict[str, Any]] = []
     errors: list[str] = []
@@ -167,6 +169,13 @@ def _fetch_active_for_overlays(
             errors.extend([f"meta: {e}" for e in (meta_items.errors or [])])
         except Exception as exc:  # noqa: BLE001
             errors.append(f"meta: {exc}")
+    for settings in x_overlays or []:
+        if not settings.x_configured:
+            continue
+        try:
+            items.extend(fetch_x_active_campaigns(metric_date, settings))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"x_ads: {exc}")
     return items, errors
 
 
@@ -190,6 +199,11 @@ def get_active_ads(
         if user_id is not None
         else [settings]
     )
+    x_overlays = (
+        settings_overlays_for_platform(user_id, "x_ads")
+        if user_id is not None
+        else [settings]
+    )
 
     if not force_refresh:
         cached = _read_cache(user_id)
@@ -209,14 +223,14 @@ def get_active_ads(
         items = _demo_campaigns(metric_date)
     else:
         items, errors = _fetch_active_for_overlays(
-            metric_date, google_overlays, meta_overlays
+            metric_date, google_overlays, meta_overlays, x_overlays
         )
 
     if not settings.demo_mode and not items and not errors:
         yesterday = (_today(settings) - timedelta(days=1)).isoformat()
         metric_date = yesterday
         items, errors = _fetch_active_for_overlays(
-            yesterday, google_overlays, meta_overlays
+            yesterday, google_overlays, meta_overlays, x_overlays
         )
 
     from app.services.business_profile import enrich_active_ad_metrics
