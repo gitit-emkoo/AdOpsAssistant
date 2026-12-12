@@ -6,76 +6,101 @@
   <title>{{ title }} · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261212auth1" />
 </head>
-<body>
-  <main class="auth-wrap">
-    <article class="panel auth-card">
-      <p class="eyebrow auth-brand">
-        <img class="brand-mark brand-mark--auth" src="/static/logo.png?v=20261209pulse" width="28" height="28" alt="" />
-        <span>{{ app_name }}</span>
-        {% if app_tagline %}<span class="brand-pill brand-pill--light">{{ app_tagline }}</span>{% endif %}
-      </p>
-      <h1>{{ title }}</h1>
-      {% if mode == 'login' %}
-      <p class="muted" style="margin:0 0 0.85rem">Meta·Google 현황을 한눈에 보고, AI 진단·다음 액션까지. 오픈 베타로 무료입니다.</p>
-      {% else %}
-      <p class="muted" style="margin:0 0 0.85rem">오픈 베타 · 결제 없이 가입. 사업 목표만 알려 주시면 맞춤 점검이 시작됩니다.</p>
-      {% endif %}
-      {% if error %}
-      <script type="application/json" id="flashBootstrap">{{ {"message": error, "level": "danger", "title": "오류"} | tojson }}</script>
-      {% elif message %}
-      <script type="application/json" id="flashBootstrap">{{ {"message": message, "level": "ok", "title": "완료"} | tojson }}</script>
-      {% endif %}
-      <form method="post" class="mini-form" action="{{ form_action }}">
-        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
-        <label class="muted" for="email">이메일</label>
-        <input id="email" name="email" type="email" required autocomplete="username" value="{{ email or '' }}" />
-        <label class="muted" for="password">비밀번호</label>
-        <input id="password" name="password" type="password" required autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" minlength="8" />
-        {% if mode == 'register' %}
-        <label class="muted" for="password2">비밀번호 확인</label>
-        <input id="password2" name="password2" type="password" required autocomplete="new-password" minlength="8" />
-        <label class="auth-consent">
-          <input type="checkbox" name="agree_terms" required />
-          <span><a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>에 동의합니다 (필수)</span>
-        </label>
-        <label class="auth-consent">
-          <input type="checkbox" name="agree_privacy" required />
-          <span><a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>에 동의합니다 (필수)</span>
-        </label>
-        {% endif %}
-        <button type="submit">{{ submit_label }}</button>
-      </form>
-      {% if mode == 'login' and show_resend_verify %}
-      <form method="post" class="mini-form" action="/verify-email/resend" style="margin-top:0.75rem">
-        {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
-        <input type="hidden" name="email" value="{{ email or '' }}" />
-        <button type="submit">인증 메일 다시 보내기</button>
-      </form>
-      {% endif %}
-      {% if mode == 'login' %}
-      <p class="muted auth-switch"><a href="/forgot-password">비밀번호를 잊으셨나요?</a></p>
-      {% endif %}
-      <p class="muted auth-switch">
+<body class="auth-page">
+  <div class="auth-shell">
+    <aside class="auth-aside" aria-hidden="false">
+      <a class="auth-aside__brand" href="/">
+        <img class="brand-mark brand-mark--auth" src="/static/logo.png?v=20261209pulse" width="36" height="36" alt="" />
+        <span class="auth-aside__name">{{ app_name }}</span>
+      </a>
+      <p class="auth-aside__lead">탭 두 개에 갇히지 말고,<br />한눈 현황과 다음 액션까지.</p>
+      <ul class="auth-aside__points">
+        <li>Meta · Google 집행 상태 한곳</li>
+        <li>이상징후 알림 · AI 진단</li>
+        <li>오픈 베타 · 선착순 무료</li>
+      </ul>
+    </aside>
+
+    <main class="auth-wrap">
+      <article class="auth-card">
+        <p class="auth-brand auth-brand--mobile">
+          <img class="brand-mark brand-mark--auth" src="/static/logo.png?v=20261209pulse" width="28" height="28" alt="" />
+          <span>{{ app_name }}</span>
+          {% if app_tagline %}<span class="brand-pill brand-pill--light">{{ app_tagline }}</span>{% endif %}
+        </p>
+        <h1>{{ title }}</h1>
         {% if mode == 'login' %}
-          {% if allow_register %}계정이 없나요? <a href="/register">회원가입</a>{% else %}신규 가입은 관리자 초대제로 운영됩니다.{% endif %}
+        <p class="auth-lede">계정으로 들어와 현황·진단·알림을 이어가세요.</p>
         {% else %}
-          이미 계정이 있나요? <a href="/login">로그인</a>
+        <p class="auth-lede">결제 없이 가입. 사업 목표만 알려 주시면 맞춤 점검이 시작됩니다.</p>
         {% endif %}
-      </p>
-      <p class="muted auth-legal">
-        <a href="/terms">이용약관</a>
-        ·
-        <a href="/privacy">개인정보 처리방침</a>
-        ·
-        <a href="/support">지원</a>
-        ·
-        <a href="mailto:{{ support_email }}">문의</a>
-      </p>
-    </article>
-  </main>
+
+        {% if error %}
+        <script type="application/json" id="flashBootstrap">{{ {"message": error, "level": "danger", "title": "오류"} | tojson }}</script>
+        {% elif message %}
+        <script type="application/json" id="flashBootstrap">{{ {"message": message, "level": "ok", "title": "완료"} | tojson }}</script>
+        {% endif %}
+
+        <form method="post" class="auth-form" action="{{ form_action }}">
+          {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
+          <label class="auth-field" for="email">
+            <span>이메일</span>
+            <input id="email" name="email" type="email" required autocomplete="username" value="{{ email or '' }}" placeholder="you@company.com" />
+          </label>
+          <label class="auth-field" for="password">
+            <span>비밀번호</span>
+            <input id="password" name="password" type="password" required autocomplete="{{ 'new-password' if mode == 'register' else 'current-password' }}" minlength="8" placeholder="8자 이상" />
+          </label>
+          {% if mode == 'register' %}
+          <label class="auth-field" for="password2">
+            <span>비밀번호 확인</span>
+            <input id="password2" name="password2" type="password" required autocomplete="new-password" minlength="8" placeholder="한 번 더 입력" />
+          </label>
+          <label class="auth-consent">
+            <input type="checkbox" name="agree_terms" required />
+            <span><a href="/terms" target="_blank" rel="noopener noreferrer">이용약관</a>에 동의합니다 (필수)</span>
+          </label>
+          <label class="auth-consent">
+            <input type="checkbox" name="agree_privacy" required />
+            <span><a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>에 동의합니다 (필수)</span>
+          </label>
+          {% endif %}
+          <button type="submit" class="auth-submit">{{ submit_label }}</button>
+        </form>
+
+        {% if mode == 'login' and show_resend_verify %}
+        <form method="post" class="auth-form auth-form--secondary" action="/verify-email/resend">
+          {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}" />{% endif %}
+          <input type="hidden" name="email" value="{{ email or '' }}" />
+          <button type="submit" class="auth-submit auth-submit--ghost">인증 메일 다시 보내기</button>
+        </form>
+        {% endif %}
+
+        {% if mode == 'login' %}
+        <p class="muted auth-switch"><a href="/forgot-password">비밀번호를 잊으셨나요?</a></p>
+        {% endif %}
+        <p class="muted auth-switch">
+          {% if mode == 'login' %}
+            {% if allow_register %}계정이 없나요? <a href="/register">회원가입</a>{% else %}신규 가입은 관리자 초대제로 운영됩니다.{% endif %}
+          {% else %}
+            이미 계정이 있나요? <a href="/login">로그인</a>
+          {% endif %}
+        </p>
+        <p class="muted auth-legal">
+          <a href="/terms">이용약관</a>
+          ·
+          <a href="/privacy">개인정보 처리방침</a>
+          ·
+          <a href="/support">지원</a>
+          ·
+          <a href="mailto:{{ support_email }}">문의</a>
+        </p>
+      </article>
+    </main>
+  </div>
   {% include "_notify_modal.html" %}
-  <script src="/static/notify.js?v=20261206notify2"></script>
+  <script src="/static/notify.js?v=20261212auth1"></script>
 </body>
 </html>
