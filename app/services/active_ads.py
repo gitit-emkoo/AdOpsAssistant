@@ -46,7 +46,9 @@ def _today(settings: Settings) -> date:
 
 
 def _demo_campaigns(metric_date: str) -> list[dict[str, Any]]:
-    return [
+    from app.services.business_profile import enrich_active_ad_metrics
+
+    raw = [
         {
             "platform": "google_ads",
             "campaign_id": "demo-g-1",
@@ -58,9 +60,9 @@ def _demo_campaigns(metric_date: str) -> list[dict[str, Any]]:
             "spend": 18420.0,
             "impressions": 9200,
             "clicks": 146,
+            "conversions": 38.0,
             "installs": 38.0,
-            "install_rate": 26.03,
-            "cpi": 484.74,
+            "conversion_value": 0.0,
         },
         {
             "platform": "meta",
@@ -75,9 +77,9 @@ def _demo_campaigns(metric_date: str) -> list[dict[str, Any]]:
             "spend": 9720.0,
             "impressions": 15400,
             "clicks": 88,
+            "conversions": 12.0,
             "installs": 12.0,
-            "install_rate": 13.64,
-            "cpi": 810.0,
+            "conversion_value": 0.0,
         },
         {
             "platform": "meta",
@@ -92,11 +94,12 @@ def _demo_campaigns(metric_date: str) -> list[dict[str, Any]]:
             "spend": 4200.0,
             "impressions": 8000,
             "clicks": 40,
+            "conversions": 5.0,
             "installs": 5.0,
-            "install_rate": 12.5,
-            "cpi": 840.0,
+            "conversion_value": 18000.0,
         },
     ]
+    return [enrich_active_ad_metrics(item) for item in raw]
 
 
 def _cache_key(user_id: int | None = None) -> str:
@@ -216,7 +219,13 @@ def get_active_ads(
             yesterday, google_overlays, meta_overlays
         )
 
-    items = [i for i in items if _is_running_on(i, metric_date)]
+    from app.services.business_profile import enrich_active_ad_metrics
+
+    items = [
+        enrich_active_ad_metrics(i)
+        for i in items
+        if _is_running_on(i, metric_date)
+    ]
     items.sort(key=lambda x: (-float(x.get("spend") or 0), x.get("name") or ""))
     errors = _dedupe_errors(errors)
     if user_id is not None and errors:
@@ -339,6 +348,9 @@ def get_campaign_adsets(
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)[:300], "items": [], "metric_date": day}
 
+    from app.services.business_profile import enrich_active_ad_metrics
+
+    items = [enrich_active_ad_metrics(dict(i)) for i in items]
     return {
         "ok": True,
         "platform": platform,

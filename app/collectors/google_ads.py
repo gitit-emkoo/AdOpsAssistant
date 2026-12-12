@@ -304,8 +304,13 @@ def _fetch_google_active_for_customer(
         clicks = int(item.get("clicks") or 0)
         installs = float(item.get("installs") or 0)
         spend = float(item.get("spend") or 0)
+        conversions = float(item.get("conversions") or 0)
+        impressions = int(item.get("impressions") or 0)
         item["install_rate"] = round((installs / clicks * 100) if clicks else 0.0, 2)
         item["cpi"] = round((spend / installs) if installs else 0.0, 2)
+        item["cpa"] = round((spend / conversions) if conversions else 0.0, 2)
+        item["cvr"] = round((conversions / clicks * 100) if clicks else 0.0, 2)
+        item["ctr"] = round((clicks / impressions * 100) if impressions else 0.0, 2)
         items.append(item)
     return items
 

@@ -1599,6 +1599,60 @@ function renderActiveAdsErrors(errors, board) {
   });
 }
 
+function activeMetricKeys() {
+  const board = document.getElementById("activeAdsBoard");
+  const raw = board?.dataset?.metricCols || "";
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length) return parsed;
+  } catch (_) {
+    /* ignore */
+  }
+  return ["spend", "clicks", "installs", "install_rate", "cpi"];
+}
+
+function formatActiveMetric(ad, key) {
+  const num = (v) => Number(v || 0);
+  if (key === "spend") return Math.round(num(ad.spend)).toLocaleString();
+  if (key === "impressions") return Math.round(num(ad.impressions)).toLocaleString();
+  if (key === "clicks") return String(Math.round(num(ad.clicks)));
+  if (key === "conversions") {
+    const v = num(ad.conversions);
+    return v ? Math.round(v).toLocaleString() : "—";
+  }
+  if (key === "installs") {
+    const v = num(ad.installs);
+    return v ? Math.round(v).toLocaleString() : "—";
+  }
+  if (key === "ctr" || key === "cvr" || key === "install_rate") {
+    const v = num(ad[key]);
+    return v ? `${v.toFixed(1)}%` : "—";
+  }
+  if (key === "cpa" || key === "cpi") {
+    const v = num(ad[key]);
+    return v ? Math.round(v).toLocaleString() : "—";
+  }
+  if (key === "roas") {
+    const v = num(ad.roas);
+    return v ? v.toFixed(2) : "—";
+  }
+  return "—";
+}
+
+const ACTIVE_METRIC_LABELS = {
+  spend: "쓴 광고비",
+  impressions: "본 횟수",
+  clicks: "누른 횟수",
+  ctr: "보고 누른 비율",
+  conversions: "결과 수",
+  cpa: "결과 1건당 비용",
+  cvr: "결과 비율",
+  roas: "광고비 대비 매출",
+  installs: "앱 설치 수",
+  install_rate: "설치율",
+  cpi: "설치 1건당 비용",
+};
+
 function renderActiveAds(data) {
   const list = document.getElementById("activeAdsList");
   const hint = document.getElementById("activeAdsHint");
@@ -1606,6 +1660,7 @@ function renderActiveAds(data) {
   if (!list) return;
   const items = data.items || [];
   const metricDate = data.metric_date || "";
+  const metricKeys = activeMetricKeys();
   if (hint) {
     const src =
       data.source === "cache"
@@ -1614,7 +1669,7 @@ function renderActiveAds(data) {
           ? " · 이전 캐시"
           : "";
     hint.textContent = metricDate
-      ? `성과 기준일 ${metricDate}${src}`
+      ? `기준일 ${metricDate}${src} · 내 목표 지표 · 줄을 누르면 하위 광고 묶음이 펼쳐집니다`
       : "진행 중 캠페인";
   }
   if (board) board.dataset.metricDate = metricDate;
@@ -1633,20 +1688,18 @@ function renderActiveAds(data) {
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;");
 
+  const headMetrics = metricKeys
+    .map((key) => `<th class="num">${ACTIVE_METRIC_LABELS[key] || key}</th>`)
+    .join("");
+
   const rows = items
     .map((ad) => {
-      const platform = ad.platform === "google_ads" ? "Google" : "Meta";
       const account = escapeHtml(ad.account_name || ad.account_id || "-");
       const period = `${ad.start_date || "?"} ~ ${ad.end_date || "진행중"}`;
-      const installRate =
-        ad.clicks && ad.install_rate != null
-          ? `${Number(ad.install_rate).toFixed(1)}%`
-          : "-";
-      const cpi =
-        ad.installs && Number(ad.cpi) > 0
-          ? Math.round(Number(ad.cpi)).toLocaleString()
-          : "-";
       const name = escapeHtml(ad.name || "-");
+      const cells = metricKeys
+        .map((key) => `<td class="num">${formatActiveMetric(ad, key)}</td>`)
+        .join("");
       return `<tr class="campaign-row"
         data-platform="${escapeHtml(ad.platform || "")}"
         data-campaign-id="${escapeHtml(ad.campaign_id || "")}"
@@ -1656,11 +1709,7 @@ function renderActiveAds(data) {
         <td class="account-cell">${account}</td>
         <td class="name-cell"><span class="expand-caret">▸</span> ${name}</td>
         <td class="period-cell">${period}</td>
-        <td class="num">${Math.round(Number(ad.spend || 0)).toLocaleString()}</td>
-        <td class="num">${Number(ad.clicks || 0)}</td>
-        <td class="num">${Math.round(Number(ad.installs || 0)).toLocaleString()}</td>
-        <td class="num">${installRate}</td>
-        <td class="num">${cpi}</td>
+        ${cells}
       </tr>`;
     })
     .join("");
@@ -1669,7 +1718,7 @@ function renderActiveAds(data) {
     <thead>
       <tr>
         <th>채널</th><th>계정</th><th>광고 이름</th><th>광고기간</th>
-        <th class="num">지출</th><th class="num">클릭</th><th class="num">설치</th><th class="num">설치율</th><th class="num">CPI</th>
+        ${headMetrics}
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -1678,20 +1727,13 @@ function renderActiveAds(data) {
 }
 
 function metricCells(ad) {
-  const installRate =
-    ad.clicks && ad.install_rate != null
-      ? `${Number(ad.install_rate).toFixed(1)}%`
-      : "-";
-  const cpi =
-    ad.installs && Number(ad.cpi) > 0
-      ? Math.round(Number(ad.cpi)).toLocaleString()
-      : "-";
-  return `
-    <td class="num">${Math.round(Number(ad.spend || 0)).toLocaleString()}</td>
-    <td class="num">${Number(ad.clicks || 0)}</td>
-    <td class="num">${Math.round(Number(ad.installs || 0)).toLocaleString()}</td>
-    <td class="num">${installRate}</td>
-    <td class="num">${cpi}</td>`;
+  return activeMetricKeys()
+    .map((key) => `<td class="num">${formatActiveMetric(ad, key)}</td>`)
+    .join("");
+}
+
+function activeAdsColspan() {
+  return 4 + activeMetricKeys().length;
 }
 
 async function toggleCampaignAdsets(row) {
@@ -1718,8 +1760,9 @@ async function toggleCampaignAdsets(row) {
   const loading = document.createElement("tr");
   loading.className = "adset-loading";
   loading.dataset.parent = key;
+  const colspan = activeAdsColspan();
   loading.innerHTML =
-    '<td colspan="9">광고세트 불러오는 중...</td>';
+    `<td colspan="${colspan}">광고세트 불러오는 중...</td>`;
   row.after(loading);
 
   try {
@@ -1738,7 +1781,7 @@ async function toggleCampaignAdsets(row) {
       const err = document.createElement("tr");
       err.className = "adset-error";
       err.dataset.parent = key;
-      err.innerHTML = `<td colspan="9">오류: ${data.error || res.status}</td>`;
+      err.innerHTML = `<td colspan="${colspan}">오류: ${data.error || res.status}</td>`;
       row.after(err);
       return;
     }
@@ -1747,7 +1790,7 @@ async function toggleCampaignAdsets(row) {
       const empty = document.createElement("tr");
       empty.className = "adset-empty";
       empty.dataset.parent = key;
-      empty.innerHTML = '<td colspan="9">광고세트가 없습니다.</td>';
+      empty.innerHTML = `<td colspan="${colspan}">광고세트가 없습니다.</td>`;
       row.after(empty);
       return;
     }
@@ -1774,7 +1817,7 @@ async function toggleCampaignAdsets(row) {
     const fail = document.createElement("tr");
     fail.className = "adset-error";
     fail.dataset.parent = key;
-    fail.innerHTML = `<td colspan="9">오류: ${err.message || err}</td>`;
+    fail.innerHTML = `<td colspan="${colspan}">오류: ${err.message || err}</td>`;
     row.after(fail);
   }
 }

@@ -128,7 +128,9 @@ from app.services.rate_limit import client_ip as rate_limit_client_ip
 from app.services.onboarding import dismiss_onboarding, onboarding_state
 from app.services.business_profile import (
     channel_choice_from_list,
+    active_ads_columns,
     dashboard_metric_cards,
+    format_active_ad_metric,
     get_profile,
     is_profile_done,
     profile_options_for_template,
@@ -1246,6 +1248,7 @@ def home(request: Request):
     profile = get_profile(uid)
     running_count = len(active_ads.get("items") or []) if active_ads else 0
     focus_cards = dashboard_metric_cards(profile, metrics_kpi, running_count=running_count)
+    active_cols = active_ads_columns(profile)
     return templates.TemplateResponse(
         request,
         "index.html",
@@ -1256,6 +1259,8 @@ def home(request: Request):
             "metrics": selected_metrics,
             "metrics_kpi": metrics_kpi,
             "focus_cards": focus_cards,
+            "active_ads_columns": active_cols,
+            "format_active_ad_metric": format_active_ad_metric,
             "business_profile": profile,
             "selected_metric_date": selected_date.isoformat(),
             "metrics_start": metrics_start.isoformat(),

@@ -41,18 +41,27 @@ def _parse_insights_row(row: dict) -> tuple[float, int, int, float, float, float
         "omni_purchase",
         "offsite_conversion.fb_pixel_purchase",
     }
+    lead_types = {
+        "lead",
+        "onsite_conversion.lead_grouped",
+        "offsite_conversion.fb_pixel_lead",
+        "leadgen_grouped",
+    }
+    purchases = 0.0
+    leads = 0.0
     for action in row.get("actions") or []:
         action_type = action.get("action_type")
         value = float(action.get("value", 0) or 0)
         if action_type in purchase_types:
-            conversions += value
+            purchases += value
+        if action_type in lead_types:
+            leads += value
         if action_type in INSTALL_ACTION_TYPES:
             installs += value
     for action in row.get("action_values") or []:
         if action.get("action_type") in purchase_types:
             conversion_value += float(action.get("value", 0) or 0)
-    if installs and not conversions:
-        conversions = installs
+    conversions = purchases or leads or installs
     spend = float(row.get("spend", 0) or 0)
     impressions = int(row.get("impressions", 0) or 0)
     clicks = int(row.get("clicks", 0) or 0)
@@ -190,7 +199,7 @@ def _fetch_account_campaigns(
             "access_token": token,
             "level": "campaign",
             "time_range": f'{{"since":"{metric_date}","until":"{metric_date}"}}',
-            "fields": "campaign_id,campaign_name,spend,impressions,clicks,actions",
+            "fields": "campaign_id,campaign_name,spend,impressions,clicks,actions,action_values",
             "limit": 50,
         },
     )
@@ -204,15 +213,58 @@ def _fetch_account_campaigns(
         cid = str(row.get("campaign_id") or "")
         if not cid:
             continue
-        spend = float(row.get("spend", 0) or 0)
-        clicks = int(row.get("clicks", 0) or 0)
-        installs = _meta_installs_from_actions(row.get("actions"))
+        spend, impressions, clicks, conversions, installs, conversion_value = (
+            _parse_insights_row(row)
+        )
         metrics_by_id[cid] = {
             "spend": spend,
-            "impressions": int(row.get("impressions", 0) or 0),
+            "impressions": impressions,
             "clicks": clicks,
+            "conversions": conversions,
             "installs": installs,
+            "conversion_value": conversion_value,
             "name": row.get("campaign_name"),
+        }
+
+    def _active_item(
+        *,
+        cid: str,
+        name: str,
+        status: str,
+        start_date: str | None,
+        end_date: str | None,
+        m: dict,
+    ) -> dict:
+        spend = float(m.get("spend") or 0)
+        clicks = int(m.get("clicks") or 0)
+        installs = float(m.get("installs") or 0)
+        conversions = float(m.get("conversions") or 0)
+        conversion_value = float(m.get("conversion_value") or 0)
+        impressions = int(m.get("impressions") or 0)
+        return {
+            "platform": "meta",
+            "account_id": account_id,
+            "account_name": account_name,
+            "campaign_id": cid,
+            "name": name,
+            "status": status,
+            "start_date": start_date,
+            "end_date": end_date,
+            "metric_date": metric_date,
+            "spend": round(spend, 2),
+            "impressions": impressions,
+            "clicks": clicks,
+            "conversions": round(conversions, 2),
+            "conversion_value": round(conversion_value, 2),
+            "installs": round(installs, 2),
+            "install_rate": round((installs / clicks * 100) if clicks else 0.0, 2),
+            "cpi": round((spend / installs) if installs else 0.0, 2),
+            "cpa": round((spend / conversions) if conversions else 0.0, 2),
+            "cvr": round((conversions / clicks * 100) if clicks else 0.0, 2),
+            "ctr": round((clicks / impressions * 100) if impressions else 0.0, 2),
+            "roas": round(
+                (conversion_value / spend) if spend and conversion_value else 0.0, 2
+            ),
         }
 
     items: list[dict] = []
@@ -227,54 +279,30 @@ def _fetch_account_campaigns(
         if end_date and end_date < metric_date:
             continue
         m = metrics_by_id.get(cid, {})
-        spend = float(m.get("spend") or 0)
-        clicks = int(m.get("clicks") or 0)
-        installs = float(m.get("installs") or 0)
         items.append(
-            {
-                "platform": "meta",
-                "account_id": account_id,
-                "account_name": account_name,
-                "campaign_id": cid,
-                "name": camp.get("name") or m.get("name") or f"Campaign {cid}",
-                "status": camp.get("effective_status") or camp.get("status") or "ACTIVE",
-                "start_date": (start_raw or "")[:10] or None,
-                "end_date": end_date,
-                "metric_date": metric_date,
-                "spend": round(spend, 2),
-                "impressions": int(m.get("impressions") or 0),
-                "clicks": clicks,
-                "installs": round(installs, 2),
-                "install_rate": round((installs / clicks * 100) if clicks else 0.0, 2),
-                "cpi": round((spend / installs) if installs else 0.0, 2),
-            }
+            _active_item(
+                cid=cid,
+                name=camp.get("name") or m.get("name") or f"Campaign {cid}",
+                status=camp.get("effective_status") or camp.get("status") or "ACTIVE",
+                start_date=(start_raw or "")[:10] or None,
+                end_date=end_date,
+                m=m,
+            )
         )
 
     known = {i["campaign_id"] for i in items}
     for cid, m in metrics_by_id.items():
         if cid in known:
             continue
-        spend = float(m.get("spend") or 0)
-        clicks = int(m.get("clicks") or 0)
-        installs = float(m.get("installs") or 0)
         items.append(
-            {
-                "platform": "meta",
-                "account_id": account_id,
-                "account_name": account_name,
-                "campaign_id": cid,
-                "name": m.get("name") or f"Campaign {cid}",
-                "status": "ACTIVE",
-                "start_date": None,
-                "end_date": None,
-                "metric_date": metric_date,
-                "spend": round(spend, 2),
-                "impressions": int(m.get("impressions") or 0),
-                "clicks": clicks,
-                "installs": round(installs, 2),
-                "install_rate": round((installs / clicks * 100) if clicks else 0.0, 2),
-                "cpi": round((spend / installs) if installs else 0.0, 2),
-            }
+            _active_item(
+                cid=cid,
+                name=m.get("name") or f"Campaign {cid}",
+                status="ACTIVE",
+                start_date=None,
+                end_date=None,
+                m=m,
+            )
         )
     return items
 

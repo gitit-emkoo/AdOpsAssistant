@@ -383,6 +383,88 @@ def dashboard_metric_cards(profile: dict[str, Any], kpi: dict[str, Any], *, runn
     return cards
 
 
+_ACTIVE_COLUMN_KEYS = (
+    "spend",
+    "impressions",
+    "clicks",
+    "ctr",
+    "conversions",
+    "cpa",
+    "cvr",
+    "roas",
+    "installs",
+    "install_rate",
+    "cpi",
+)
+
+
+def active_ads_columns(profile: dict[str, Any] | None) -> list[dict[str, str]]:
+    """지금 돌아가는 광고 표의 지표 열 (프로필 초점 기준, 최대 5개)."""
+    focus = list((profile or {}).get("focus_metrics") or SMB_FOCUS)
+    keys: list[str] = []
+    for key in focus:
+        if key in _ACTIVE_COLUMN_KEYS and key not in keys:
+            keys.append(key)
+    if "spend" not in keys:
+        keys.insert(0, "spend")
+    if len(keys) < 3:
+        for fallback in ("clicks", "conversions", "cpa", "installs", "cpi"):
+            if fallback not in keys:
+                keys.append(fallback)
+            if len(keys) >= 4:
+                break
+    return [metric_display(k) for k in keys[:5]]
+
+
+def enrich_active_ad_metrics(item: dict[str, Any]) -> dict[str, Any]:
+    """캠페인 행에 CTR/CPA 등 파생 지표를 채웁니다."""
+    spend = float(item.get("spend") or 0)
+    clicks = int(item.get("clicks") or 0)
+    impressions = int(item.get("impressions") or 0)
+    conversions = float(item.get("conversions") or 0)
+    installs = float(item.get("installs") or 0)
+    conversion_value = float(item.get("conversion_value") or 0)
+    item["spend"] = round(spend, 2)
+    item["impressions"] = impressions
+    item["clicks"] = clicks
+    item["conversions"] = round(conversions, 2)
+    item["installs"] = round(installs, 2)
+    item["conversion_value"] = round(conversion_value, 2)
+    item["ctr"] = round((clicks / impressions * 100) if impressions else 0.0, 2)
+    item["cpa"] = round((spend / conversions) if conversions else 0.0, 2)
+    item["cvr"] = round((conversions / clicks * 100) if clicks else 0.0, 2)
+    item["roas"] = round((conversion_value / spend) if spend and conversion_value else 0.0, 2)
+    item["install_rate"] = round((installs / clicks * 100) if clicks else 0.0, 2)
+    item["cpi"] = round((spend / installs) if installs else 0.0, 2)
+    return item
+
+
+def format_active_ad_metric(item: dict[str, Any], key: str) -> str:
+    """표 셀 표시용 문자열."""
+    if key == "spend":
+        return f"{float(item.get('spend') or 0):,.0f}"
+    if key == "impressions":
+        return f"{int(item.get('impressions') or 0):,}"
+    if key == "clicks":
+        return f"{int(item.get('clicks') or 0):,}"
+    if key == "conversions":
+        value = float(item.get("conversions") or 0)
+        return f"{value:,.0f}" if value else "—"
+    if key == "installs":
+        value = float(item.get("installs") or 0)
+        return f"{value:,.0f}" if value else "—"
+    if key in {"ctr", "cvr", "install_rate"}:
+        value = float(item.get(key) or 0)
+        return f"{value:.1f}%" if value else "—"
+    if key in {"cpa", "cpi"}:
+        value = float(item.get(key) or 0)
+        return f"{value:,.0f}" if value else "—"
+    if key == "roas":
+        value = float(item.get("roas") or 0)
+        return f"{value:.2f}" if value else "—"
+    return "—"
+
+
 def channel_choice_from_list(channels: list[str] | None) -> str:
     ch = set(channels or [])
     if ch >= {"meta", "google"}:
