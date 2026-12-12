@@ -165,7 +165,8 @@ def detect_campaign_lifecycle(
 ) -> tuple[list[dict[str, Any]], bool]:
     """이전 스냅샷과 비교해 시작/종료 이벤트 생성. 첫 스냅샷은 알림 없이 저장만.
 
-    returns (created_alerts, was_initialized_before)
+    returns (created_alerts, prev_had_campaigns)
+    prev_had_campaigns: 직전 스냅샷에 실제 집행 캠페인이 있었는지
     """
     prev, initialized = _load_prev_campaigns(user_id)
     current: dict[str, dict[str, Any]] = {}
@@ -180,6 +181,8 @@ def detect_campaign_lifecycle(
     if not initialized:
         _save_campaign_snapshot(user_id, list(current.values()), alert_date)
         return created, False
+
+    prev_had_campaigns = bool(prev)
 
     for key, item in current.items():
         if key in prev:
@@ -224,7 +227,7 @@ def detect_campaign_lifecycle(
             created.append({"type": "campaign_ended", "title": title, "body": body})
 
     _save_campaign_snapshot(user_id, list(current.values()), alert_date)
-    return created, True
+    return created, prev_had_campaigns
 
 
 def detect_metric_anomalies(
@@ -338,6 +341,18 @@ def detect_metric_anomalies(
     return created
 
 
+_NO_RUNNING_FP = "no_running|idle"
+
+
+def _clear_no_running_lock(user_id: int) -> None:
+    """집행이 다시 잡히면 idle 알림 fingerprint를 지워 다음 중단 때 다시 알릴 수 있게 함."""
+    with get_conn() as conn:
+        conn.execute(
+            "DELETE FROM alert_events WHERE user_id = ? AND fingerprint = ?",
+            (int(user_id), _NO_RUNNING_FP),
+        )
+
+
 def detect_no_running(
     user_id: int,
     items: list[dict[str, Any]],
@@ -345,16 +360,22 @@ def detect_no_running(
     alert_date: str,
     had_prev: bool,
 ) -> list[dict[str, Any]]:
-    """연동은 있는데 집행 중 캠페인이 0건."""
-    if items or not had_prev:
+    """직전에는 집행 캠페인이 있었는데 오늘은 0건일 때만 (전이 1회).
+
+    빈 스냅샷만 있는 상태에서는 매일 반복 발송하지 않습니다.
+    """
+    if items:
+        _clear_no_running_lock(user_id)
+        return []
+    if not had_prev:
         return []
     title = "집행 중 광고 없음"
-    body = "어제까지 보이던 집행 캠페인이 오늘은 없습니다. 일시중지·예산·연동을 확인해 보세요."
-    fp = f"{alert_date}|no_running"
+    body = "직전까지 보이던 집행 캠페인이 지금은 없습니다. 일시중지·예산·연동을 확인해 보세요."
+    # 날짜를 fingerprint에 넣지 않아, 다시 집행이 잡히기 전까지 중복 메일 방지
     if _insert_alert(
         user_id=user_id,
         alert_type="no_running",
-        fingerprint=fp,
+        fingerprint=_NO_RUNNING_FP,
         title=title,
         body=body,
         alert_date=alert_date,
@@ -461,11 +482,20 @@ def run_alerts_for_user(
     errors = list(board.get("errors") or [])
 
     created: list[dict[str, Any]] = []
-    life, was_init = detect_campaign_lifecycle(user_id, items, alert_date=alert_date)
-    created.extend(life)
-    created.extend(
-        detect_no_running(user_id, items, alert_date=alert_date, had_prev=was_init)
+    life, prev_had_campaigns = detect_campaign_lifecycle(
+        user_id, items, alert_date=alert_date
     )
+    created.extend(life)
+    # 개별 종료 알림이 있으면 '집행 없음' 요약은 생략
+    if not any(c.get("type") == "campaign_ended" for c in life):
+        created.extend(
+            detect_no_running(
+                user_id,
+                items,
+                alert_date=alert_date,
+                had_prev=prev_had_campaigns,
+            )
+        )
     created.extend(detect_metric_anomalies(user_id, alert_date=alert_date, settings=settings))
 
     pending_email = _pending_channel_alerts(user_id, alert_date, channel="email")
