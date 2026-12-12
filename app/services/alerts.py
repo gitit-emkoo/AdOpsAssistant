@@ -266,8 +266,11 @@ def detect_metric_anomalies(
 
     created: list[dict[str, Any]] = []
     for plat, days in by_plat.items():
-        a = days.get(d1) or {"spend": 0.0, "clicks": 0.0}
-        b = days.get(d0) or {"spend": 0.0, "clicks": 0.0}
+        # 전일/그전날 중 하루라도 수집 공백이면 0원으로 오인하지 않음
+        if d1 not in days or d0 not in days:
+            continue
+        a = days[d1]
+        b = days[d0]
         spend1 = float(a["spend"])
         spend0 = float(b["spend"])
         if spend1 < SPEND_FLOOR and spend0 < SPEND_FLOOR:
@@ -480,22 +483,27 @@ def run_alerts_for_user(
     board = get_active_ads(force_refresh=True, user_id=user_id)
     items = list(board.get("items") or [])
     errors = list(board.get("errors") or [])
+    source = str(board.get("source") or "")
 
     created: list[dict[str, Any]] = []
-    life, prev_had_campaigns = detect_campaign_lifecycle(
-        user_id, items, alert_date=alert_date
-    )
-    created.extend(life)
-    # 개별 종료 알림이 있으면 '집행 없음' 요약은 생략
-    if not any(c.get("type") == "campaign_ended" for c in life):
-        created.extend(
-            detect_no_running(
-                user_id,
-                items,
-                alert_date=alert_date,
-                had_prev=prev_had_campaigns,
-            )
+    # API/토큰 오류·부분 실패·stale 캐시로 목록이 비거나 줄어든 채 스냅샷을 덮으면
+    # '광고 종료/시작' 오탐이 반복됨 → 이 경우 수명주기 감지만 건너뜀
+    lifecycle_unreliable = bool(errors) or source in {"stale_cache"}
+    if not lifecycle_unreliable:
+        life, prev_had_campaigns = detect_campaign_lifecycle(
+            user_id, items, alert_date=alert_date
         )
+        created.extend(life)
+        # 개별 종료 알림이 있으면 '집행 없음' 요약은 생략
+        if not any(c.get("type") == "campaign_ended" for c in life):
+            created.extend(
+                detect_no_running(
+                    user_id,
+                    items,
+                    alert_date=alert_date,
+                    had_prev=prev_had_campaigns,
+                )
+            )
     created.extend(detect_metric_anomalies(user_id, alert_date=alert_date, settings=settings))
 
     pending_email = _pending_channel_alerts(user_id, alert_date, channel="email")
