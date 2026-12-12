@@ -6,7 +6,7 @@
   <title>리포트 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261212report1" />
 </head>
 <body>
   <div class="shell">
@@ -19,6 +19,10 @@
         <div>
           <h1>월간 리포트</h1>
           <p class="muted">선택한 달의 광고 성과 요약 · 매월 1일 이메일도 자동 발송</p>
+        </div>
+        <div class="form-actions" style="margin:0;gap:0.4rem">
+          <a class="ghost btn-sm" href="/reports/export.xlsx?year={{ report.year }}&month={{ report.month }}">엑셀 다운로드</a>
+          <a class="ghost btn-sm" href="/reports/export.pdf?year={{ report.year }}&month={{ report.month }}">PDF 다운로드</a>
         </div>
       </div>
 
@@ -156,6 +160,11 @@
             <input type="hidden" name="month" value="{{ report.month }}" />
             <button type="submit" class="ghost">AI 요약 다시 만들기</button>
           </form>
+
+          <div class="form-actions" style="margin-top:0.75rem;gap:0.4rem">
+            <a class="btn-link-primary btn-sm" href="/reports/export.xlsx?year={{ report.year }}&month={{ report.month }}">엑셀</a>
+            <a class="ghost btn-sm" href="/reports/export.pdf?year={{ report.year }}&month={{ report.month }}">PDF</a>
+          </div>
 
           <div class="recipient-box" style="margin-top:1rem">
             <h3 style="margin:0 0 0.45rem">메일 수신자</h3>

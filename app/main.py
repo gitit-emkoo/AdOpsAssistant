@@ -94,6 +94,7 @@ from app.services.report_recipients import (
     delete_recipient as delete_report_recipient,
     list_recipients as list_report_recipients,
 )
+from app.services.report_export import build_report_pdf, build_report_xlsx
 from app.services.slack_webhooks import (
     clear_webhook as clear_slack_webhook,
     save_webhook as save_slack_webhook,
@@ -1527,6 +1528,52 @@ def reports_email(
     return RedirectResponse(
         f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
         status_code=303,
+    )
+
+
+@app.get("/reports/export.xlsx")
+def reports_export_xlsx(
+    request: Request,
+    year: int | None = None,
+    month: int | None = None,
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    if year is None or month is None:
+        year, month = previous_month()
+    report = build_monthly_report(
+        int(year), int(month), ensure_data=False, user_id=int(user["id"])
+    )
+    payload = build_report_xlsx(report)
+    filename = f"adpulse-report-{report['year_month']}.xlsx"
+    return Response(
+        content=payload,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/reports/export.pdf")
+def reports_export_pdf(
+    request: Request,
+    year: int | None = None,
+    month: int | None = None,
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    if year is None or month is None:
+        year, month = previous_month()
+    report = build_monthly_report(
+        int(year), int(month), ensure_data=False, user_id=int(user["id"])
+    )
+    payload = build_report_pdf(report, app_name=get_settings().app_name)
+    filename = f"adpulse-report-{report['year_month']}.pdf"
+    return Response(
+        content=payload,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
