@@ -274,7 +274,12 @@ def ask(
             "name": c.get("name"),
             "period": f"{c.get('start_date') or '?'} ~ {c.get('end_date') or '진행중'}",
             "spend": c.get("spend"),
+            "impressions": c.get("impressions"),
             "clicks": c.get("clicks"),
+            "conversions": c.get("conversions"),
+            "cpa": c.get("cpa"),
+            "ctr": c.get("ctr"),
+            "roas": c.get("roas"),
             "installs": c.get("installs"),
             "install_rate": c.get("install_rate"),
             "cpi": c.get("cpi"),
@@ -321,9 +326,10 @@ def ask(
     instruction_parts = [
         f"사용자가 물은 광고 기간은 '{period['label']}' ({period['start']} ~ {period['end']}) 입니다.",
         "광고 질문이면 metrics / active_campaigns / adsets_by_campaign / platform_totals 을 사용하세요.",
+        "platform_totals에 Meta·Google이 함께 있으면 매체 비교와 예산 배분 제안을 꼭 하세요.",
         "할 일·일정·캘린더 질문이면 today_tasks / open_tasks / due_soon 을 우선 사용하세요.",
         "없는 수치·없는 일정은 추측하지 마세요.",
-        "답변은 쉬운 한국어로 쓰고, 전문 용어는 괄호로 병기하세요. 예: 보고 누른 비율 (CTR).",
+        "답변은 쉬운 한국어로, 요약 → 진단 → 다음 액션 순. 전문 용어는 괄호 병기. 예: 결과 1건당 비용 (CPA).",
     ]
     if profile:
         instruction_parts.insert(0, ai_profile_instruction(profile))
