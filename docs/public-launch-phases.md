@@ -103,11 +103,13 @@
 **다음 실행 순서**  
 1. UI/UX·랜딩 포지셔닝 (1차 완료 · 진단 액션카드까지)  
 2. **이상감지 · 알림** — **메일 + 슬랙 Incoming Webhook** (광고 시작/종료 + 지출 급변). 카카오 알림톡은 중계사 이후.  
-3. 채널 확장: **GA4 (연동 MVP) → X Ads (연동 MVP) → TikTok**  
+3. 채널 확장: **GA4 (연동 MVP) → X Ads (연동 MVP · Ads API 승인 대기) → TikTok (연동 MVP)**  
    - GA4: OAuth `analytics.readonly` · 속성 선택 · 연동 화면 7일 세션/활성사용자  
    - 콘솔에 Redirect `{APP_BASE_URL}/oauth/ga4/callback` + Analytics Admin/Data API 활성화 필요  
    - X Ads: OAuth2 PKCE (`offline.access users.read ads.read`) · 광고계정 선택 · 캠페인 통계/집행중 보드  
-   - X Developer Portal Callback `{APP_BASE_URL}/oauth/x/callback` · 서버 `X_CLIENT_ID`/`X_CLIENT_SECRET`  
+   - X Developer Portal Callback `{APP_BASE_URL}/oauth/x/callback` · 서버 `X_CLIENT_ID`/`X_CLIENT_SECRET` · Ads API Access Form 승인 필요  
+   - TikTok: Marketing API v1.3 OAuth · 광고주 선택 · 캠페인 리포트/집행중 보드  
+   - TikTok Portal Redirect `{APP_BASE_URL}/oauth/tiktok/callback` · 서버 `TIKTOK_APP_ID`/`TIKTOK_APP_SECRET`  
 
 4. **Phase 4 Meta 공개** (맨 마지막)  
 5. 결제 (100명 이후)  

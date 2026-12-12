@@ -430,6 +430,78 @@
             {% endif %}
           </div>
         </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2>TikTok Ads</h2>
+            {% if status.tiktok_ads.needs_reconnect %}
+              <span class="platform-badge">재연결 필요</span>
+            {% elif status.tiktok_ads.connected %}
+              <span class="platform-badge tiktok">연결 {{ status.tiktok_ads.connections|length }}개</span>
+            {% elif status.tiktok_ads.status == 'pending_select' %}
+              <span class="platform-badge">계정 선택 필요</span>
+            {% elif status.tiktok_ads.env_fallback %}
+              <span class="platform-badge">서버 기본값</span>
+            {% else %}
+              <span class="platform-badge">미연결</span>
+            {% endif %}
+          </div>
+          <p class="muted" style="margin-top:0">TikTok Ads 광고주를 연결하면 캠페인 성과·집행 중 광고에 반영됩니다.</p>
+
+          {% for conn in status.tiktok_ads.connections %}
+          <section class="conn-block">
+            <div class="panel-head" style="margin-bottom:0.4rem">
+              <strong>{{ conn.label }}</strong>
+              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+            </div>
+            {% if conn.needs_reconnect %}
+            <p class="hint-error" style="margin:0.35rem 0">TikTok 토큰이 무효입니다. 해제 후 다시 연결하세요.</p>
+            {% endif %}
+            {% if conn.selected_accounts and conn.status == 'connected' %}
+            <ul class="account-selected-list">
+              {% for aid in conn.selected_accounts %}
+              <li><strong>{{ aid }}</strong></li>
+              {% endfor %}
+            </ul>
+            {% endif %}
+            {% if conn.needs_select and conn.available_accounts %}
+            <form method="post" action="/oauth/tiktok/select" class="mini-form account-pick" style="margin-top:0.6rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <p class="muted" style="margin:0">추적할 TikTok 광고주</p>
+              <div class="account-check-list">
+                {% for acc in conn.available_accounts %}
+                <label class="account-check">
+                  <input type="checkbox" name="account_ids" value="{{ acc.account_id }}"
+                    {% if acc.account_id in conn.account_ids %}checked{% endif %} />
+                  <span>
+                    <strong>{{ acc.name }}</strong>
+                    <small class="muted">{{ acc.account_id }}{% if acc.currency %} · {{ acc.currency }}{% endif %}</small>
+                  </span>
+                </label>
+                {% endfor %}
+              </div>
+              <button type="submit">선택 저장</button>
+            </form>
+            {% endif %}
+            <form method="post" action="/connections/tiktok/disconnect" style="margin-top:0.5rem">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+              <button type="submit" class="ghost btn-sm">이 TikTok 로그인 해제</button>
+            </form>
+          </section>
+          {% else %}
+          <p class="muted">아직 연결된 TikTok Ads 로그인이 없습니다.</p>
+          {% endfor %}
+
+          <div class="form-actions" style="margin-top:1rem">
+            {% if status.tiktok_oauth_ready %}
+              <a class="btn-link-primary" href="/oauth/tiktok/start">TikTok Ads 연결</a>
+            {% else %}
+              <p class="hint-error">TikTok 앱 설정(TIKTOK_APP_ID/SECRET)이 서버에 없습니다. 관리자에게 문의하세요.</p>
+            {% endif %}
+          </div>
+        </article>
       </main>
     </div>
   </div>

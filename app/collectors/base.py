@@ -6,6 +6,7 @@ from typing import Any
 from app.collectors.google_ads import fetch_google_ads_metrics
 from app.collectors.meta_ads import fetch_meta_ads_metrics
 from app.collectors.types import AdMetrics
+from app.collectors.tiktok_ads import fetch_tiktok_ads_metrics
 from app.collectors.x_ads import fetch_x_ads_metrics
 from app.config import Settings, get_settings
 from app.db import get_conn, now_iso
@@ -84,6 +85,12 @@ def collect_platform_metrics(
                         return _demo_metrics(platform, day)
                     continue
                 items.extend(fetch_x_ads_metrics(day, overlay))
+            elif platform == "tiktok_ads":
+                if not overlay.tiktok_configured:
+                    if len(overlays) == 1:
+                        return _demo_metrics(platform, day)
+                    continue
+                items.extend(fetch_tiktok_ads_metrics(day, overlay))
             else:
                 raise ValueError(f"Unsupported platform: {platform}")
         except Exception as exc:  # noqa: BLE001
@@ -197,7 +204,7 @@ def collect_all_metrics(
     results: list[AdMetrics] = []
     errors: list[str] = []
     day = (metric_date or date.today() - timedelta(days=1)).isoformat()
-    for platform in ("google_ads", "meta", "x_ads"):
+    for platform in ("google_ads", "meta", "x_ads", "tiktok_ads"):
         try:
             items = collect_platform_metrics(
                 platform, metric_date, user_id=user_id
@@ -289,7 +296,7 @@ def collect_metrics_range(
     *,
     fill_missing_only: bool = True,
     user_id: int | None = None,
-    platforms: tuple[str, ...] = ("google_ads", "meta", "x_ads"),
+    platforms: tuple[str, ...] = ("google_ads", "meta", "x_ads", "tiktok_ads"),
 ) -> CollectResult:
     """기간 성과를 일별·캠페인별로 수집."""
     if end < start:

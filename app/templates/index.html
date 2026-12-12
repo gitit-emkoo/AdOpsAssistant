@@ -260,7 +260,7 @@
               tabindex="0"
               role="button"
               title="클릭하면 광고세트 보기">
-            <td>{% if ad.platform == 'google_ads' %}<span class="platform-badge google">Google</span>{% elif ad.platform == 'x_ads' %}<span class="platform-badge x">X</span>{% else %}<span class="platform-badge meta">Meta</span>{% endif %}</td>
+            <td>{% if ad.platform == 'google_ads' %}<span class="platform-badge google">Google</span>{% elif ad.platform == 'x_ads' %}<span class="platform-badge x">X</span>{% elif ad.platform == 'tiktok_ads' %}<span class="platform-badge tiktok">TikTok</span>{% else %}<span class="platform-badge meta">Meta</span>{% endif %}</td>
             <td class="account-cell">{{ ad.account_name or ad.account_id or '-' }}</td>
             <td class="name-cell"><span class="expand-caret">▸</span> {{ ad.name }}</td>
             <td class="period-cell">
@@ -404,6 +404,8 @@
                     <span class="platform-badge meta">Meta</span>
                   {% elif m.platform == 'x_ads' %}
                     <span class="platform-badge x">X</span>
+                  {% elif m.platform == 'tiktok_ads' %}
+                    <span class="platform-badge tiktok">TikTok</span>
                   {% else %}
                     <span class="platform-badge">{{ m.platform }}</span>
                   {% endif %}

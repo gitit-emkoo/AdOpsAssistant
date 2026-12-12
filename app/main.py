@@ -54,11 +54,13 @@ from app.services.integrations import (
 from app.services.oauth import (
     PLATFORM_GA4,
     PLATFORM_GSC,
+    PLATFORM_TIKTOK,
     PLATFORM_X,
     exchange_ga4_code,
     exchange_google_code,
     exchange_gsc_code,
     exchange_meta_code,
+    exchange_tiktok_code,
     exchange_x_code,
     ga4_authorize_url,
     google_authorize_url,
@@ -70,7 +72,9 @@ from app.services.oauth import (
     save_google_connection,
     save_gsc_connection,
     save_meta_connection,
+    save_tiktok_connection,
     save_x_connection,
+    tiktok_authorize_url,
     x_authorize_url,
 )
 from app.services.seo import (
@@ -1365,6 +1369,7 @@ def health() -> dict:
         "google_ads": settings.google_ads_configured,
         "meta": settings.meta_configured,
         "x_ads": settings.x_configured,
+        "tiktok_ads": settings.tiktok_configured,
     }
 
 
@@ -2235,6 +2240,8 @@ def _oauth_state_expired_flash(provider: str) -> str:
         label = "GA4"
     elif provider == "x":
         label = "X Ads"
+    elif provider == "tiktok":
+        label = "TikTok Ads"
     elif provider == "google":
         label = "Google"
     else:
@@ -2309,6 +2316,7 @@ def connections_page(
             "/oauth/gsc/start",
             "/oauth/ga4/start",
             "/oauth/x/start",
+            "/oauth/tiktok/start",
         ):
             flash_action = {
                 "label": "다시 연결하기",
@@ -2318,6 +2326,8 @@ def connections_page(
             flash_action = {"label": "GA4 다시 연결", "href": "/oauth/ga4/start"}
         elif "Search Console" in flash:
             flash_action = {"label": "Search Console 다시 연결", "href": "/oauth/gsc/start"}
+        elif "TikTok" in flash:
+            flash_action = {"label": "TikTok 다시 연결", "href": "/oauth/tiktok/start"}
         elif "X Ads" in flash or flash.startswith("X "):
             flash_action = {"label": "X Ads 다시 연결", "href": "/oauth/x/start"}
         elif "Google" in flash:
@@ -3110,6 +3120,162 @@ async def oauth_x_select(request: Request):
     return RedirectResponse(
         "/connections?flash="
         + quote("X Ads 계정 선택 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/connections/tiktok/disconnect")
+async def disconnect_tiktok(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    cid = form.get("connection_id")
+    connection_id = int(cid) if cid else None
+    delete_connection(int(user["id"]), PLATFORM_TIKTOK, connection_id=connection_id)
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("TikTok Ads 로그인을 해제했습니다.")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.get("/oauth/tiktok/start")
+def oauth_tiktok_start(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    if not settings.tiktok_oauth_ready:
+        return RedirectResponse(
+            "/connections?flash=TIKTOK_APP_ID/SECRET%20필요&level=danger",
+            status_code=303,
+        )
+    base_url = _request_oauth_base_url(request)
+    state = save_oauth_state(
+        int(user["id"]),
+        PLATFORM_TIKTOK,
+        {"mode": "add", "base_url": base_url},
+    )
+    try:
+        url = tiktok_authorize_url(state, settings, base_url=base_url)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/oauth/tiktok/callback")
+def oauth_tiktok_callback(
+    request: Request,
+    auth_code: str | None = None,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    if error:
+        return RedirectResponse(
+            "/connections?flash=" + quote("TikTok Ads 동의 취소") + "&level=warn",
+            status_code=303,
+        )
+    token_code = (auth_code or code or "").strip()
+    if not token_code or not state:
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("TikTok Ads 콜백 파라미터 없음")
+            + "&level=danger",
+            status_code=303,
+        )
+    consumed = consume_oauth_state(state, PLATFORM_TIKTOK)
+    if not consumed:
+        user = current_user(request)
+        uid = int(user["id"]) if user else None
+        if recent_platform_connection(PLATFORM_TIKTOK, user_id=uid):
+            return RedirectResponse(
+                "/connections?flash="
+                + quote("TikTok Ads 로그인이 이미 반영되었습니다. 계정을 확인하세요.")
+                + "&level=ok",
+                status_code=303,
+            )
+        return RedirectResponse(
+            "/connections?flash="
+            + quote(_oauth_state_expired_flash("tiktok"))
+            + "&level=danger&retry="
+            + quote("/oauth/tiktok/start"),
+            status_code=303,
+        )
+    user_id, _oauth_payload = consumed
+    try:
+        payload = exchange_tiktok_code(token_code)
+        conn = save_tiktok_connection(user_id, payload)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote('TikTok Ads 연동 실패: ' + str(exc)[:100])}&level=danger",
+            status_code=303,
+        )
+    if (conn or {}).get("status") == "pending_select":
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("TikTok Ads 로그인 추가됨. 광고주를 선택하세요.")
+            + "&level=ok",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("TikTok Ads 연결 완료")
+        + "&level=ok",
+        status_code=303,
+    )
+
+
+@app.post("/oauth/tiktok/select")
+async def oauth_tiktok_select(request: Request):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    form = await request.form()
+    selected = [str(v) for v in form.getlist("account_ids") if str(v).strip()]
+    cid_raw = form.get("connection_id")
+    connection_id = int(cid_raw) if cid_raw else None
+    conn = get_connection(
+        int(user["id"]), PLATFORM_TIKTOK, connection_id=connection_id
+    )
+    if not conn or not conn.get("access_token"):
+        return RedirectResponse(
+            "/connections?flash="
+            + quote("먼저 TikTok Ads 연결을 하세요")
+            + "&level=danger",
+            status_code=303,
+        )
+    try:
+        save_tiktok_connection(
+            int(user["id"]),
+            {
+                "access_token": conn.get("access_token"),
+                "available_accounts": (conn.get("meta") or {}).get(
+                    "available_accounts"
+                )
+                or [],
+                "connection_key": conn.get("connection_key"),
+                "label": conn.get("label"),
+                "scope": (conn.get("meta") or {}).get("scope") or [],
+            },
+            selected_account_ids=selected,
+            connection_key=conn.get("connection_key"),
+            label=conn.get("label"),
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(
+        "/connections?flash="
+        + quote("TikTok Ads 계정 선택 완료")
         + "&level=ok",
         status_code=303,
     )

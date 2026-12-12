@@ -53,7 +53,7 @@ def _active_metrics(metrics: list[AdMetrics]) -> list[AdMetrics]:
 def metrics_to_html(metrics: list[AdMetrics]) -> str:
     rows = []
     for m in _active_metrics(metrics):
-        label = "Google" if m.platform == "google_ads" else "Meta"
+        label = _platform_label(str(m.platform or ""))
         name = html.escape(m.entity_name or m.entity_id or "-")
         rows.append(
             "<tr>"
@@ -291,6 +291,10 @@ def _platform_label(platform: str) -> str:
         return "Google"
     if platform == "meta":
         return "Meta"
+    if platform in {"x_ads", "x", "twitter"}:
+        return "X"
+    if platform in {"tiktok_ads", "tiktok"}:
+        return "TikTok"
     return platform
 
 

@@ -40,6 +40,8 @@ def _platform_label(platform: str) -> str:
         return "Google"
     if p in {"x_ads", "x", "twitter"}:
         return "X"
+    if p in {"tiktok_ads", "tiktok"}:
+        return "TikTok"
     return platform or "Ads"
 
 

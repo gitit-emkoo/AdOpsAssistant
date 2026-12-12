@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     x_ad_account_id: str = ""
     x_token_expires_at: str = ""
 
+    # TikTok Marketing API v1.3 — long-lived access token
+    tiktok_app_id: str = ""
+    tiktok_app_secret: str = ""
+    tiktok_access_token: str = ""
+    tiktok_advertiser_id: str = ""
+
     @property
     def email_recipients(self) -> list[str]:
         return [e.strip() for e in self.email_to.split(",") if e.strip()]
@@ -105,6 +111,19 @@ class Settings(BaseSettings):
         return ids
 
     @property
+    def tiktok_advertiser_ids(self) -> list[str]:
+        raw = (self.tiktok_advertiser_id or "").replace(";", ",")
+        ids: list[str] = []
+        seen: set[str] = set()
+        for part in raw.split(","):
+            value = part.strip()
+            if not value or value in seen:
+                continue
+            seen.add(value)
+            ids.append(value)
+        return ids
+
+    @property
     def google_ads_configured(self) -> bool:
         # 2026-09 이후 developer token은 선택 사항(헤더에 있어도 무시될 수 있음).
         # OAuth + Customer ID(들) 만 있으면 실연동 시도합니다.
@@ -133,6 +152,16 @@ class Settings(BaseSettings):
             self.x_oauth_ready
             and (self.x_access_token or self.x_refresh_token)
             and self.x_ad_account_ids
+        )
+
+    @property
+    def tiktok_oauth_ready(self) -> bool:
+        return bool(self.tiktok_app_id and self.tiktok_app_secret)
+
+    @property
+    def tiktok_configured(self) -> bool:
+        return bool(
+            self.tiktok_access_token and self.tiktok_advertiser_ids
         )
 
     @property

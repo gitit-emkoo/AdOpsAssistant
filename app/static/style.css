@@ -1042,6 +1042,7 @@ button.icon-btn:hover { background: var(--panel-alt); color: var(--ink); border-
 .platform-badge.google::before { background: #f2a60c; }
 .platform-badge.meta::before { background: #0866ff; }
 .platform-badge.x::before { background: #0f1419; }
+.platform-badge.tiktok::before { background: #fe2c55; }
 
 /* ── Tables ───────────────────────────────────────────── */
 .table-wrap {

@@ -133,6 +133,12 @@ function platformBadge(platform) {
   if (key === "meta" || key === "facebook") {
     return '<span class="platform-badge meta">Meta</span>';
   }
+  if (key === "x_ads" || key === "x" || key === "twitter") {
+    return '<span class="platform-badge x">X</span>';
+  }
+  if (key === "tiktok_ads" || key === "tiktok") {
+    return '<span class="platform-badge tiktok">TikTok</span>';
+  }
   return `<span class="platform-badge">${platform || "—"}</span>`;
 }
 

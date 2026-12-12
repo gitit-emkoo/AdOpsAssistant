@@ -324,6 +324,11 @@ def settings_from_connection(conn: dict[str, Any], base: Settings | None = None)
             updates["x_ad_account_id"] = ",".join(accounts)
         if conn.get("expires_at"):
             updates["x_token_expires_at"] = conn["expires_at"]
+    if platform == "tiktok_ads" and conn.get("access_token"):
+        updates["tiktok_access_token"] = conn["access_token"]
+        accounts = _split_accounts(conn.get("account_ids") or "")
+        if accounts:
+            updates["tiktok_advertiser_id"] = ",".join(accounts)
     if not updates:
         return settings
     return settings.model_copy(update=updates)
@@ -358,6 +363,11 @@ def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[S
             or (
                 platform == "x_ads"
                 and (c.get("refresh_token") or c.get("access_token"))
+                and c.get("account_ids_list")
+            )
+            or (
+                platform == "tiktok_ads"
+                and c.get("access_token")
                 and c.get("account_ids_list")
             )
         )
@@ -454,6 +464,25 @@ def settings_for_user(user_id: int | None) -> Settings:
             updates["x_ad_account_id"] = ",".join(uniq_x)
         if x_conns[0].get("expires_at"):
             updates["x_token_expires_at"] = x_conns[0]["expires_at"]
+
+    tt_conns = [
+        c
+        for c in list_connections(user_id, "tiktok_ads", include_team=True)
+        if c and c.get("status") == "connected" and c.get("access_token")
+    ]
+    if tt_conns:
+        updates["tiktok_access_token"] = tt_conns[0]["access_token"]
+        all_tt: list[str] = []
+        for c in tt_conns:
+            all_tt.extend(c.get("account_ids_list") or [])
+        if all_tt:
+            seen_tt: set[str] = set()
+            uniq_tt = []
+            for a in all_tt:
+                if a not in seen_tt:
+                    seen_tt.add(a)
+                    uniq_tt.append(a)
+            updates["tiktok_advertiser_id"] = ",".join(uniq_tt)
     if not updates:
         return settings
     return settings.model_copy(update=updates)
@@ -647,6 +676,53 @@ def _x_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _tiktok_connection_card(conn: dict[str, Any]) -> dict[str, Any]:
+    extra = conn.get("meta") or {}
+    available = extra.get("available_accounts") or []
+    if not available and conn.get("account_ids_list"):
+        available = [
+            {"account_id": a, "name": a} for a in conn["account_ids_list"]
+        ]
+    normalized: list[dict[str, str]] = []
+    for row in available:
+        if isinstance(row, str):
+            normalized.append({"account_id": row, "name": row})
+            continue
+        if not isinstance(row, dict):
+            continue
+        aid = str(
+            row.get("account_id") or row.get("advertiser_id") or row.get("id") or ""
+        ).strip()
+        if not aid:
+            continue
+        normalized.append(
+            {
+                "account_id": aid,
+                "name": str(row.get("name") or aid),
+                "timezone": str(row.get("timezone") or ""),
+                "currency": str(row.get("currency") or ""),
+            }
+        )
+    selected = list(conn.get("account_ids_list") or [])
+    status = conn.get("status") or "disconnected"
+    return {
+        "id": conn.get("id"),
+        "connection_key": conn.get("connection_key") or "default",
+        "label": conn.get("label") or conn.get("connection_key") or "TikTok Ads",
+        "status": status,
+        "account_ids": selected,
+        "selected_accounts": selected,
+        "available_accounts": normalized,
+        "needs_reconnect": status == "needs_reconnect",
+        "auth_error": str(extra.get("auth_error") or ""),
+        "needs_select": bool(
+            conn.get("access_token")
+            and status != "needs_reconnect"
+            and (status == "pending_select" or normalized)
+        ),
+    }
+
+
 def connection_status_summary(user_id: int) -> dict[str, Any]:
     settings = get_settings()
     meta_list = list_connections(user_id, "meta")
@@ -654,11 +730,13 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
     gsc_list = list_connections(user_id, "google_search_console")
     ga4_list = list_connections(user_id, "google_analytics")
     x_list = list_connections(user_id, "x_ads")
+    tt_list = list_connections(user_id, "tiktok_ads")
     meta_cards = [_connection_card(c, "meta") for c in meta_list if c]
     google_cards = [_connection_card(c, "google_ads") for c in google_list if c]
     gsc_cards = [_gsc_connection_card(c) for c in gsc_list if c]
     ga4_cards = [_ga4_connection_card(c) for c in ga4_list if c]
     x_cards = [_x_connection_card(c) for c in x_list if c]
+    tt_cards = [_tiktok_connection_card(c) for c in tt_list if c]
     meta_ready = any(c.get("status") == "connected" and c.get("account_ids") for c in meta_cards)
     google_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in google_cards
@@ -676,6 +754,10 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
         c.get("status") == "connected" and c.get("account_ids") for c in x_cards
     )
     x_needs_reconnect = any(c.get("needs_reconnect") for c in x_cards)
+    tt_ready = any(
+        c.get("status") == "connected" and c.get("account_ids") for c in tt_cards
+    )
+    tt_needs_reconnect = any(c.get("needs_reconnect") for c in tt_cards)
 
     def _platform_status(
         *,
@@ -748,11 +830,24 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
             "env_fallback": settings.x_configured and not x_ready,
             "needs_reconnect": x_needs_reconnect,
         },
+        "tiktok_ads": {
+            "connected": tt_ready,
+            "connections": tt_cards,
+            "account_ids": [a for c in tt_cards for a in (c.get("account_ids") or [])],
+            "status": _platform_status(
+                ready=tt_ready,
+                cards=tt_cards,
+                needs_reconnect=tt_needs_reconnect,
+            ),
+            "env_fallback": settings.tiktok_configured and not tt_ready,
+            "needs_reconnect": tt_needs_reconnect,
+        },
         "meta_app_ready": settings.meta_app_credentials_ready,
         "google_oauth_ready": bool(
             settings.google_ads_client_id and settings.google_ads_client_secret
         ),
         "x_oauth_ready": settings.x_oauth_ready,
+        "tiktok_oauth_ready": settings.tiktok_oauth_ready,
     }
 
 

@@ -1,4 +1,4 @@
-"""OAuth helpers for Meta, Google Ads, Search Console, GA4, and X Ads."""
+"""OAuth helpers for Meta, Google Ads, Search Console, GA4, X Ads, and TikTok Ads."""
 
 from __future__ import annotations
 
@@ -36,10 +36,16 @@ GOOGLE_ADS_SEARCH_URL = (
 PLATFORM_GSC = "google_search_console"
 PLATFORM_GA4 = "google_analytics"
 PLATFORM_X = "x_ads"
+PLATFORM_TIKTOK = "tiktok_ads"
 
 X_AUTH_URL = "https://twitter.com/i/oauth2/authorize"
 X_TOKEN_URL = "https://api.x.com/2/oauth2/token"
 X_SCOPE = "offline.access users.read ads.read"
+
+TIKTOK_AUTH_URL = "https://business-api.tiktok.com/portal/auth"
+TIKTOK_TOKEN_URL = (
+    "https://business-api.tiktok.com/open_api/v1.3/oauth2/access_token/"
+)
 
 
 def _base_url(
@@ -78,6 +84,12 @@ def x_redirect_uri(
     settings: Settings | None = None, *, base_url: str | None = None
 ) -> str:
     return f"{_base_url(settings, base_url=base_url)}/oauth/x/callback"
+
+
+def tiktok_redirect_uri(
+    settings: Settings | None = None, *, base_url: str | None = None
+) -> str:
+    return f"{_base_url(settings, base_url=base_url)}/oauth/tiktok/callback"
 
 
 def make_pkce_pair() -> tuple[str, str]:
@@ -1051,4 +1063,156 @@ def refresh_x_connection_tokens(
         login_customer_id=conn.get("login_customer_id") or "",
         status=str(conn.get("status") or "connected"),
         meta_json=extra,
+    )
+
+
+def tiktok_authorize_url(
+    state: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
+    settings = settings or get_settings()
+    if not settings.tiktok_app_id:
+        raise RuntimeError("TIKTOK_APP_ID 가 없습니다.")
+    params = {
+        "app_id": settings.tiktok_app_id,
+        "state": state,
+        "redirect_uri": tiktok_redirect_uri(settings, base_url=base_url),
+    }
+    return f"{TIKTOK_AUTH_URL}?{urlencode(params)}"
+
+
+def exchange_tiktok_code(
+    auth_code: str,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    from app.collectors.tiktok_ads import list_advertisers
+
+    settings = settings or get_settings()
+    if not (settings.tiktok_app_id and settings.tiktok_app_secret):
+        raise RuntimeError("TIKTOK_APP_ID / TIKTOK_APP_SECRET 이 없습니다.")
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(
+            TIKTOK_TOKEN_URL,
+            headers={"Content-Type": "application/json"},
+            json={
+                "app_id": settings.tiktok_app_id,
+                "secret": settings.tiktok_app_secret,
+                "auth_code": auth_code,
+            },
+        )
+        data = resp.json()
+        if resp.status_code >= 400:
+            raise RuntimeError(f"TikTok 토큰 교환 실패: {data}")
+        if data.get("code") not in (0, "0"):
+            raise RuntimeError(f"TikTok 토큰 교환 실패: {data.get('message') or data}")
+        body = data.get("data") or {}
+        access = str(body.get("access_token") or "")
+        if not access:
+            raise RuntimeError("TikTok access_token이 비어 있습니다.")
+        advertiser_ids = [
+            str(a).strip() for a in (body.get("advertiser_ids") or []) if str(a).strip()
+        ]
+    accounts: list[dict[str, str]] = []
+    try:
+        accounts = list_advertisers(access, settings)
+    except Exception:  # noqa: BLE001
+        accounts = [
+            {"account_id": aid, "name": aid, "currency": "", "timezone": ""}
+            for aid in advertiser_ids
+        ]
+    if not accounts and advertiser_ids:
+        accounts = [
+            {"account_id": aid, "name": aid, "currency": "", "timezone": ""}
+            for aid in advertiser_ids
+        ]
+    key = advertiser_ids[0] if advertiser_ids else (
+        accounts[0]["account_id"] if accounts else "default"
+    )
+    label = (
+        accounts[0]["name"]
+        if accounts
+        else (f"TikTok {key}" if key != "default" else "TikTok Ads")
+    )
+    return {
+        "access_token": access,
+        "available_accounts": accounts,
+        "advertiser_ids": advertiser_ids,
+        "connection_key": str(key),
+        "label": label,
+        "scope": body.get("scope") or [],
+    }
+
+
+def save_tiktok_connection(
+    user_id: int,
+    payload: dict[str, Any],
+    *,
+    selected_account_ids: list[str] | None = None,
+    status: str | None = None,
+    connection_key: str | None = None,
+    label: str | None = None,
+) -> dict[str, Any]:
+    available_raw = payload.get("available_accounts") or []
+    available: list[dict[str, str]] = []
+    for row in available_raw:
+        if not isinstance(row, dict):
+            continue
+        aid = str(row.get("account_id") or row.get("advertiser_id") or "").strip()
+        if not aid:
+            continue
+        available.append(
+            {
+                "account_id": aid,
+                "name": str(row.get("name") or aid),
+                "currency": str(row.get("currency") or ""),
+                "timezone": str(row.get("timezone") or ""),
+            }
+        )
+    available_ids = {a["account_id"] for a in available}
+
+    if selected_account_ids is not None:
+        selected: list[str] = []
+        for raw in selected_account_ids:
+            aid = str(raw or "").strip()
+            if not aid:
+                continue
+            if available_ids and aid not in available_ids:
+                continue
+            if aid not in selected:
+                selected.append(aid)
+        if not selected:
+            raise RuntimeError("추적할 TikTok 광고주를 하나 이상 선택하세요.")
+        accounts = selected
+        final_status = status or "connected"
+    else:
+        if len(available) == 1:
+            accounts = [available[0]["account_id"]]
+            final_status = status or "connected"
+        else:
+            accounts = []
+            final_status = status or ("pending_select" if available else "connected")
+
+    key = connection_key or payload.get("connection_key") or "default"
+    display = label if label is not None else payload.get("label") or key
+    if not available and payload.get("available_accounts"):
+        available = list(payload.get("available_accounts") or [])
+    return upsert_connection(
+        user_id,
+        PLATFORM_TIKTOK,
+        connection_key=str(key),
+        label=str(display or ""),
+        access_token=payload.get("access_token"),
+        refresh_token=None,
+        expires_at=None,
+        account_ids=accounts,
+        login_customer_id="",
+        status=final_status,
+        meta_json={
+            "account_count": len(accounts),
+            "available_accounts": available,
+            "available_count": len(available),
+            "scope": payload.get("scope") or [],
+        },
     )
