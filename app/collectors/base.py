@@ -69,26 +69,19 @@ def collect_platform_metrics(
         try:
             if platform == "google_ads":
                 if not overlay.google_ads_configured:
-                    if len(overlays) == 1:
-                        return _demo_metrics(platform, day)
+                    # demo_mode는 상단에서 이미 처리. 미설정 시 가짜 지출을 넣지 않음.
                     continue
                 items.extend(fetch_google_ads_metrics(day, overlay))
             elif platform == "meta":
                 if not overlay.meta_configured:
-                    if len(overlays) == 1:
-                        return _demo_metrics(platform, day)
                     continue
                 items.extend(fetch_meta_ads_metrics(day, overlay))
             elif platform == "x_ads":
                 if not overlay.x_configured:
-                    if len(overlays) == 1:
-                        return _demo_metrics(platform, day)
                     continue
                 items.extend(fetch_x_ads_metrics(day, overlay))
             elif platform == "tiktok_ads":
                 if not overlay.tiktok_configured:
-                    if len(overlays) == 1:
-                        return _demo_metrics(platform, day)
                     continue
                 items.extend(fetch_tiktok_ads_metrics(day, overlay))
             else:
@@ -205,6 +198,13 @@ def collect_all_metrics(
     errors: list[str] = []
     day = (metric_date or date.today() - timedelta(days=1)).isoformat()
     for platform in ("google_ads", "meta", "x_ads", "tiktok_ads"):
+        # 사용자 스코프에서 연결이 없으면 __empty__ 마커를 쌓지 않음
+        # (미연동 채널이 알림/집계에 0원으로 끼어드는 것 방지)
+        if user_id is not None:
+            from app.services.connections import settings_overlays_for_platform
+
+            if not settings_overlays_for_platform(int(user_id), platform):
+                continue
         try:
             items = collect_platform_metrics(
                 platform, metric_date, user_id=user_id

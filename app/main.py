@@ -103,7 +103,13 @@ from app.services.report_recipients import (
     delete_recipient as delete_report_recipient,
     list_recipients as list_report_recipients,
 )
-from app.services.report_export import build_report_pdf, build_report_xlsx
+from app.services.report_export import (
+    SECTION_KEYS,
+    SECTION_LABELS,
+    build_report_pdf,
+    build_report_xlsx,
+    parse_sections,
+)
 from app.services.slack_webhooks import (
     clear_webhook as clear_slack_webhook,
     save_webhook as save_slack_webhook,
@@ -1479,6 +1485,9 @@ def reports_page(
             "prev_month": prev_month,
             "next_year": next_year,
             "next_month": next_month,
+            "export_sections": [
+                {"key": k, "label": SECTION_LABELS[k]} for k in SECTION_KEYS
+            ],
             "flash": flash,
             "flash_level": level or "ok",
             "report_recipients": recipients,
@@ -1581,16 +1590,18 @@ def reports_export_xlsx(
     request: Request,
     year: int | None = None,
     month: int | None = None,
+    sections: str | None = None,
 ):
     user = current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
     if year is None or month is None:
         year, month = previous_month()
+    chosen = parse_sections(sections)
     report = build_monthly_report(
         int(year), int(month), ensure_data=False, user_id=int(user["id"])
     )
-    payload = build_report_xlsx(report)
+    payload = build_report_xlsx(report, sections=chosen)
     filename = f"adpulse-report-{report['year_month']}.xlsx"
     return Response(
         content=payload,
@@ -1604,16 +1615,29 @@ def reports_export_pdf(
     request: Request,
     year: int | None = None,
     month: int | None = None,
+    sections: str | None = None,
 ):
+    from app.services.report_export import parse_sections
+
     user = current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
     if year is None or month is None:
         year, month = previous_month()
+    chosen = parse_sections(sections)
     report = build_monthly_report(
         int(year), int(month), ensure_data=False, user_id=int(user["id"])
     )
-    payload = build_report_pdf(report, app_name=get_settings().app_name)
+    try:
+        payload = build_report_pdf(
+            report, app_name=get_settings().app_name, sections=chosen
+        )
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/reports?year={int(year)}&month={int(month)}"
+            f"&flash={quote('PDF 생성 실패: ' + str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
     filename = f"adpulse-report-{report['year_month']}.pdf"
     return Response(
         content=payload,

@@ -583,6 +583,19 @@ a.brand-title {
   gap: 0.4rem;
   justify-content: flex-end;
 }
+.report-export-form {
+  display: grid;
+  gap: 0.65rem;
+}
+.report-export-checks {
+  display: grid;
+  gap: 0.35rem;
+}
+.report-export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
 .report-kicker {
   margin: 0 0 0.2rem;
   font-size: 0.72rem;

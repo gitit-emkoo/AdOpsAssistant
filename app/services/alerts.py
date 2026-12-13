@@ -250,7 +250,8 @@ def detect_metric_anomalies(
         rows = conn.execute(
             """
             SELECT platform, metric_date,
-                   SUM(spend) AS spend, SUM(clicks) AS clicks, SUM(impressions) AS impressions
+                   SUM(spend) AS spend, SUM(clicks) AS clicks, SUM(impressions) AS impressions,
+                   SUM(CASE WHEN COALESCE(entity_id, '') = '__empty__' THEN 0 ELSE 1 END) AS real_rows
             FROM metric_snapshots
             WHERE user_id = ? AND metric_date IN (?, ?)
             GROUP BY platform, metric_date
@@ -262,6 +263,9 @@ def detect_metric_anomalies(
     for row in rows:
         plat = str(row["platform"] or "")
         md = str(row["metric_date"] or "")
+        # 빈 수집 마커(__empty__)만 있는 날은 "관측된 0원"이 아니라 공백으로 취급
+        if int(row["real_rows"] or 0) <= 0:
+            continue
         by_plat.setdefault(plat, {})[md] = {
             "spend": float(row["spend"] or 0),
             "clicks": float(row["clicks"] or 0),
@@ -270,7 +274,7 @@ def detect_metric_anomalies(
 
     created: list[dict[str, Any]] = []
     for plat, days in by_plat.items():
-        # 전일/그전날 중 하루라도 수집 공백이면 0원으로 오인하지 않음
+        # 전일/그전날 중 하루라도 실데이터 공백이면 0원으로 오인하지 않음
         if d1 not in days or d0 not in days:
             continue
         a = days[d1]

@@ -6,7 +6,7 @@
   <title>리포트 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261212report2" />
+  <link rel="stylesheet" href="/static/style.css?v=20261213report3" />
 </head>
 <body>
   <div class="shell">
@@ -23,8 +23,6 @@
         <div class="report-head-actions">
           <a class="ghost btn-sm" href="/reports?year={{ prev_year }}&month={{ prev_month }}">이전달</a>
           <a class="ghost btn-sm" href="/reports?year={{ next_year }}&month={{ next_month }}">다음달</a>
-          <a class="ghost btn-sm" href="/reports/export.xlsx?year={{ report.year }}&month={{ report.month }}">엑셀</a>
-          <a class="btn-link-primary btn-sm" href="/reports/export.pdf?year={{ report.year }}&month={{ report.month }}">PDF</a>
         </div>
       </div>
 
@@ -96,7 +94,7 @@
             <div class="panel-head">
               <div>
                 <h2>채널별</h2>
-                <p class="muted">Meta · Google을 한눈에 비교</p>
+                <p class="muted">연결된 매체를 한눈에 비교</p>
               </div>
             </div>
             <div class="table-wrap">
@@ -222,6 +220,28 @@
 
         <aside class="report-side">
           <article class="panel">
+            <div class="panel-head"><h2>다운로드</h2></div>
+            <p class="muted" style="margin:0 0 0.65rem;font-size:0.78rem">포함할 항목을 고른 뒤 엑셀·PDF로 저장합니다.</p>
+            <form id="reportExportForm" class="report-export-form">
+              <input type="hidden" name="year" value="{{ report.year }}" />
+              <input type="hidden" name="month" value="{{ report.month }}" />
+              <div class="report-export-checks">
+                {% for sec in export_sections %}
+                <label class="account-check">
+                  <input type="checkbox" name="section" value="{{ sec.key }}" checked />
+                  <span>{{ sec.label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+              <div class="report-export-actions">
+                <button type="submit" class="ghost btn-sm" data-format="xlsx">엑셀</button>
+                <button type="submit" class="btn-link-primary btn-sm" data-format="pdf">PDF</button>
+              </div>
+              <p id="reportExportHint" class="hint-error" hidden style="margin:0.5rem 0 0;font-size:0.78rem">항목을 하나 이상 선택하세요.</p>
+            </form>
+          </article>
+
+          <article class="panel">
             <div class="panel-head"><h2>기간 · 수집</h2></div>
             <form method="get" action="/reports" class="auth-form">
               <label class="auth-field" for="year">
@@ -335,7 +355,34 @@
   {% include "_team_modal.html" %}
   {% include "_sticky_mobile.html" %}
   {% include "_notify_modal.html" %}
-  <script src="/static/notify.js?v=20261212report2"></script>
-  <script src="/static/shell.js?v=20261212report2"></script>
+  <script src="/static/notify.js?v=20261213report3"></script>
+  <script src="/static/shell.js?v=20261213report3"></script>
+  <script>
+  (function () {
+    const form = document.getElementById("reportExportForm");
+    const hint = document.getElementById("reportExportHint");
+    if (!form) return;
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      const btn = ev.submitter;
+      const format = (btn && btn.getAttribute("data-format")) || "xlsx";
+      const year = form.querySelector('[name="year"]').value;
+      const month = form.querySelector('[name="month"]').value;
+      const sections = Array.from(form.querySelectorAll('input[name="section"]:checked'))
+        .map(function (el) { return el.value; });
+      if (!sections.length) {
+        if (hint) hint.hidden = false;
+        return;
+      }
+      if (hint) hint.hidden = true;
+      const qs = new URLSearchParams({
+        year: year,
+        month: month,
+        sections: sections.join(","),
+      });
+      window.location.href = "/reports/export." + format + "?" + qs.toString();
+    });
+  })();
+  </script>
 </body>
 </html>
