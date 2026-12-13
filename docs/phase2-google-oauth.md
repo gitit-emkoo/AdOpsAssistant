@@ -22,10 +22,13 @@
 | 지원 / 문의 | `https://adpulse.coreset.im/support` · `cokwcc@gmail.com` |
 | Redirect URI | `https://adpulse.coreset.im/oauth/google/callback` |
 | Redirect URI (Search Console) | `https://adpulse.coreset.im/oauth/gsc/callback` |
+| Redirect URI (GA4) | `https://adpulse.coreset.im/oauth/ga4/callback` |
 | Authorized domain | `coreset.im` |
 | Scope (Search Console, 별도 연동) | `https://www.googleapis.com/auth/webmasters.readonly` |
+| Scope (GA4, 별도 연동) | `https://www.googleapis.com/auth/analytics.readonly` |
 | Scope (코드와 동일) | `https://www.googleapis.com/auth/adwords` |
 | 추가 스코프 | `openid` `email` `profile` |
+| 켤 API | Google Analytics Admin API · Google Analytics Data API |
 
 로컬 확인:
 

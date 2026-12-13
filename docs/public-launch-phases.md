@@ -106,6 +106,7 @@
 3. 채널 확장: **GA4 (연동 MVP) → X Ads (연동 MVP · Ads API 승인 대기) → TikTok (연동 MVP)**  
    - GA4: OAuth `analytics.readonly` · 속성 선택 · 연동 화면 7일 세션/활성사용자  
    - 콘솔에 Redirect `{APP_BASE_URL}/oauth/ga4/callback` + Analytics Admin/Data API 활성화 필요  
+   - 2026-12-13 스모크: 서버 Redirect/인가 URL OK · **아직 GA4 연결 없음** · Ads/GSC 토큰으로는 Analytics 403(스코프 부족) → `/oauth/ga4/start`로 별도 연결 필요  
    - X Ads: OAuth2 PKCE (`offline.access users.read ads.read`) · 광고계정 선택 · 캠페인 통계/집행중 보드  
    - X Developer Portal Callback `{APP_BASE_URL}/oauth/x/callback` · 서버 `X_CLIENT_ID`/`X_CLIENT_SECRET` · Ads API Access Form 승인 필요  
    - TikTok: Marketing API v1.3 OAuth · 광고주 선택 · 캠페인 리포트/집행중 보드  
