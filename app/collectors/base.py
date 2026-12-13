@@ -59,8 +59,11 @@ def collect_platform_metrics(
     else:
         overlays = [get_settings()]
 
-    # demo: 첫 오버레이 기준
-    if overlays and overlays[0].demo_mode:
+    # demo_mode여도 X/TikTok은 가짜 수치를 만들지 않음 (실연동 전 오탐·혼동 방지)
+    if platform in {"x_ads", "tiktok_ads"}:
+        if not overlays:
+            return []
+    elif overlays and overlays[0].demo_mode:
         return _demo_metrics(platform, day)
 
     items: list[AdMetrics] = []

@@ -272,8 +272,28 @@ def detect_metric_anomalies(
             "impressions": float(row["impressions"] or 0),
         }
 
+    demo_plats: set[str] = set()
+    with get_conn() as conn:
+        demo_rows = conn.execute(
+            """
+            SELECT DISTINCT platform FROM metric_snapshots
+            WHERE user_id = ? AND metric_date IN (?, ?)
+              AND platform IN ('x_ads', 'tiktok_ads')
+              AND COALESCE(entity_id, '') != '__empty__'
+              AND (
+                raw_json LIKE '%"source": "demo"%'
+                OR raw_json LIKE '%"source":"demo"%'
+                OR COALESCE(entity_id, '') LIKE 'demo-%'
+              )
+            """,
+            (int(user_id), d0, d1),
+        ).fetchall()
+    demo_plats = {str(r["platform"] or "") for r in demo_rows}
+
     created: list[dict[str, Any]] = []
     for plat, days in by_plat.items():
+        if plat in demo_plats:
+            continue
         # 전일/그전날 중 하루라도 실데이터 공백이면 0원으로 오인하지 않음
         if d1 not in days or d0 not in days:
             continue
