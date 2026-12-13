@@ -170,23 +170,51 @@ def _fetch_google_metrics_for_customer(
     return list(by_id.values())
 
 
+def _is_manager_metrics_error(exc: Exception) -> bool:
+    msg = str(exc)
+    return (
+        "REQUESTED_METRICS_FOR_MANAGER" in msg
+        or "Metrics cannot be requested for a manager account" in msg
+    )
+
+
 def fetch_google_ads_metrics(metric_date: str, settings: Settings) -> list[AdMetrics]:
     """Google Ads 캠페인(광고) 이름별 일 성과 — 선택 고객 전부."""
     customer_ids = settings.google_ads_customer_ids
     if not customer_ids:
         raise RuntimeError("GOOGLE_ADS_CUSTOMER_ID 가 비어 있습니다.")
     access_token = _access_token(settings)
-    items: list[AdMetrics] = []
-    errors: list[str] = []
-    for customer_id in customer_ids:
-        try:
-            items.extend(
-                _fetch_google_metrics_for_customer(
-                    metric_date, settings, access_token, customer_id
+    managers: list[str] = []
+    overlay = settings
+
+    def _collect(active: Settings) -> tuple[list[AdMetrics], list[str]]:
+        out: list[AdMetrics] = []
+        errs: list[str] = []
+        for customer_id in customer_ids:
+            cid = customer_id.replace("-", "")
+            if cid in managers:
+                continue
+            try:
+                out.extend(
+                    _fetch_google_metrics_for_customer(
+                        metric_date, active, access_token, cid
+                    )
                 )
-            )
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"{customer_id}: {exc}")
+            except Exception as exc:  # noqa: BLE001
+                if _is_manager_metrics_error(exc):
+                    managers.append(cid)
+                    continue
+                errs.append(f"{cid}: {exc}")
+        return out, errs
+
+    items, errors = _collect(overlay)
+    # MCC가 선택 목록에 있으면 login-customer-id로 잡고 클라이언트 계정 재조회
+    if managers and not (settings.google_ads_login_customer_id or "").strip():
+        overlay = settings.model_copy(
+            update={"google_ads_login_customer_id": managers[0]}
+        )
+        items, errors = _collect(overlay)
+    # 매니저만 스킵되고 클라이언트는 0건인 날은 정상(집행 없음)
     if errors and not items:
         raise RuntimeError(" / ".join(errors))
     items.sort(key=lambda m: (-m.spend, m.entity_name or ""))
@@ -321,16 +349,33 @@ def fetch_google_active_campaigns(metric_date: str, settings: Settings) -> list[
     if not customer_ids:
         return []
     access_token = _access_token(settings)
-    items: list[dict] = []
-    for customer_id in customer_ids:
-        try:
-            items.extend(
-                _fetch_google_active_for_customer(
-                    metric_date, settings, access_token, customer_id
+    managers: list[str] = []
+    overlay = settings
+
+    def _collect(active: Settings) -> list[dict]:
+        out: list[dict] = []
+        for customer_id in customer_ids:
+            cid = customer_id.replace("-", "")
+            if cid in managers:
+                continue
+            try:
+                out.extend(
+                    _fetch_google_active_for_customer(
+                        metric_date, active, access_token, cid
+                    )
                 )
-            )
-        except Exception:
-            continue
+            except Exception as exc:  # noqa: BLE001
+                if _is_manager_metrics_error(exc):
+                    managers.append(cid)
+                continue
+        return out
+
+    items = _collect(overlay)
+    if managers and not (settings.google_ads_login_customer_id or "").strip():
+        overlay = settings.model_copy(
+            update={"google_ads_login_customer_id": managers[0]}
+        )
+        items = _collect(overlay)
     items.sort(key=lambda x: (-float(x.get("spend") or 0), x.get("name") or ""))
     return items
 
