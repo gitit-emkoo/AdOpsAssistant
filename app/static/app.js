@@ -55,12 +55,22 @@ async function apiFetch(url, options) {
     headers.set("X-CSRF-Token", csrf);
   }
   opts.headers = headers;
-  const res = await fetch(url, opts);
-  if (res.status === 401) {
-    window.location.href = "/login";
-    throw new Error("login required");
+  try {
+    const res = await fetch(url, opts);
+    if (res.status === 401) {
+      window.location.href = "/login";
+      throw new Error("login required");
+    }
+    return res;
+  } catch (err) {
+    if (err && err.message === "login required") throw err;
+    if (typeof window.showNetworkError === "function") {
+      window.showNetworkError({
+        reason: navigator.onLine === false ? "offline" : "fetch",
+      });
+    }
+    throw err;
   }
-  return res;
 }
 
 function notify(message, level = "info", title) {

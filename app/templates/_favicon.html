@@ -2,3 +2,20 @@
 <link rel="icon" href="/static/favicon-192.png?v=20261209pulse" type="image/png" sizes="192x192" />
 <link rel="apple-touch-icon" href="/static/favicon-512.png?v=20261209pulse" />
 <meta name="theme-color" content="#141A29" />
+<script>
+  window.__adpulseNet = window.__adpulseNet || { assetsFailed: false };
+  window.addEventListener(
+    "error",
+    function (e) {
+      var t = e && e.target;
+      if (!t || !t.tagName) return;
+      var tag = String(t.tagName).toUpperCase();
+      if (tag !== "LINK" && tag !== "SCRIPT") return;
+      var url = String(t.href || t.src || "");
+      if (url.indexOf("/static/") === -1 && tag !== "LINK") return;
+      if (tag === "LINK" && t.rel && String(t.rel).indexOf("stylesheet") === -1) return;
+      window.__adpulseNet.assetsFailed = true;
+    },
+    true
+  );
+</script>

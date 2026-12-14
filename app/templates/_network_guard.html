@@ -1,0 +1,235 @@
+{# Inline network / render fallback — works even if style.css or shell.js failed to load. #}
+<div id="networkErrorOverlay" class="net-err" hidden role="alertdialog" aria-modal="true" aria-labelledby="networkErrorTitle" aria-describedby="networkErrorDesc">
+  <div class="net-err__shell">
+    <aside class="net-err__aside">
+      <div class="net-err__brand">AdPulse</div>
+      <p class="net-err__lead">네트워크 문제로<br />화면을 불러오지 못했습니다.</p>
+    </aside>
+    <main class="net-err__main">
+      <article class="net-err__card">
+        <p class="net-err__step" id="networkErrorCode">OFFLINE</p>
+        <h1 id="networkErrorTitle">연결을 확인해 주세요</h1>
+        <p class="net-err__lede" id="networkErrorDesc">인터넷 연결이 끊겼거나 서버에 닿지 않습니다. 네트워크를 확인한 뒤 다시 시도해 주세요.</p>
+        <div class="net-err__actions">
+          <button type="button" class="net-err__btn net-err__btn--primary" id="networkErrorRetry">다시 시도</button>
+          <a class="net-err__btn net-err__btn--ghost" href="/support">고객 지원</a>
+        </div>
+      </article>
+    </main>
+  </div>
+</div>
+<style>
+  .net-err {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    background: #f3f5fa;
+    background-image:
+      linear-gradient(rgba(41, 96, 226, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(41, 96, 226, 0.08) 1px, transparent 1px);
+    background-size: 24px 24px, 24px 24px;
+    color: #141a29;
+    font-family: "Pretendard", "Apple SD Gothic Neo", sans-serif;
+  }
+  .net-err[hidden] { display: none !important; }
+  .net-err__shell {
+    min-height: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+  .net-err__aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.1rem;
+    padding: clamp(1.6rem, 4vw, 3rem);
+    background:
+      radial-gradient(ellipse 80% 60% at 20% 20%, rgba(41, 96, 226, 0.28), transparent 55%),
+      radial-gradient(ellipse 70% 50% at 80% 80%, rgba(77, 227, 206, 0.18), transparent 50%),
+      #141a29;
+    color: #f2f4f8;
+  }
+  .net-err__brand {
+    font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+  .net-err__lead {
+    margin: 0;
+    font-size: clamp(1.1rem, 1.7vw, 1.4rem);
+    line-height: 1.45;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    max-width: 14em;
+  }
+  .net-err__main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(1.4rem, 4vw, 2.4rem);
+  }
+  .net-err__card {
+    width: min(420px, 100%);
+    padding: 1.55rem 1.45rem 1.4rem;
+    background: #fff;
+    border: 1px solid #d7deea;
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(20, 26, 41, 0.06);
+    text-align: center;
+  }
+  .net-err__step {
+    margin: 0 0 0.35rem;
+    color: #2960e2;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .net-err__card h1 {
+    margin: 0 0 0.55rem;
+    font-size: 1.3rem;
+    letter-spacing: -0.02em;
+  }
+  .net-err__lede {
+    margin: 0;
+    color: #5b657a;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+  .net-err__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    justify-content: center;
+    margin-top: 1rem;
+  }
+  .net-err__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 1rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    text-decoration: none;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .net-err__btn--primary {
+    background: #2960e2;
+    color: #f4f7ff;
+  }
+  .net-err__btn--ghost {
+    background: #fff;
+    color: #5b657a;
+    border-color: #d7deea;
+  }
+  @media (max-width: 860px) {
+    .net-err__shell { grid-template-columns: 1fr; }
+    .net-err__aside { min-height: 30vh; }
+  }
+</style>
+<script>
+(function () {
+  var overlay = document.getElementById("networkErrorOverlay");
+  if (!overlay) return;
+  var codeEl = document.getElementById("networkErrorCode");
+  var titleEl = document.getElementById("networkErrorTitle");
+  var descEl = document.getElementById("networkErrorDesc");
+  var retryBtn = document.getElementById("networkErrorRetry");
+  var visible = false;
+  var assetFailTimer = null;
+
+  var COPY = {
+    offline: {
+      code: "OFFLINE",
+      title: "연결을 확인해 주세요",
+      desc: "인터넷 연결이 끊겼습니다. Wi-Fi·데이터 상태를 확인한 뒤 다시 시도해 주세요."
+    },
+    asset: {
+      code: "LOAD",
+      title: "화면 구성 요소를 불러오지 못했습니다",
+      desc: "스타일·스크립트 파일을 받지 못해 화면이 제대로 그려지지 않을 수 있습니다. 네트워크를 확인한 뒤 새로고침해 주세요."
+    },
+    fetch: {
+      code: "NETWORK",
+      title: "서버에 연결하지 못했습니다",
+      desc: "요청이 네트워크 오류로 실패했습니다. 연결 상태를 확인하거나 잠시 후 다시 시도해 주세요."
+    }
+  };
+
+  function applyCopy(kind) {
+    var c = COPY[kind] || COPY.fetch;
+    if (codeEl) codeEl.textContent = c.code;
+    if (titleEl) titleEl.textContent = c.title;
+    if (descEl) descEl.textContent = c.desc;
+  }
+
+  function show(kind) {
+    applyCopy(kind || "fetch");
+    overlay.hidden = false;
+    visible = true;
+    document.documentElement.classList.add("is-network-error");
+  }
+
+  function hide() {
+    overlay.hidden = true;
+    visible = false;
+    document.documentElement.classList.remove("is-network-error");
+  }
+
+  window.showNetworkError = function (opts) {
+    var kind = (opts && opts.reason) || "fetch";
+    show(kind);
+  };
+
+  window.hideNetworkError = hide;
+
+  if (retryBtn) {
+    retryBtn.addEventListener("click", function () {
+      if (navigator.onLine === false) {
+        show("offline");
+        return;
+      }
+      location.reload();
+    });
+  }
+
+  window.addEventListener("offline", function () {
+    show("offline");
+  });
+
+  window.addEventListener("online", function () {
+    if (visible) hide();
+  });
+
+  if (navigator.onLine === false) {
+    show("offline");
+  }
+
+  if (window.__adpulseNet && window.__adpulseNet.assetsFailed) {
+    show("asset");
+  }
+
+  window.addEventListener(
+    "error",
+    function (e) {
+      var t = e && e.target;
+      if (!t || !t.tagName) return;
+      var tag = String(t.tagName).toUpperCase();
+      if (tag !== "LINK" && tag !== "SCRIPT") return;
+      var url = String(t.href || t.src || "");
+      if (url.indexOf("/static/") === -1 && tag !== "LINK") return;
+      if (tag === "LINK" && t.rel && String(t.rel).indexOf("stylesheet") === -1) return;
+      window.__adpulseNet = window.__adpulseNet || {};
+      window.__adpulseNet.assetsFailed = true;
+      clearTimeout(assetFailTimer);
+      assetFailTimer = setTimeout(function () {
+        if (navigator.onLine === false) show("offline");
+        else show("asset");
+      }, 80);
+    },
+    true
+  );
+})();
+</script>

@@ -21,7 +21,16 @@
     const headers = new Headers(options.headers || {});
     const csrf = readCookie("adops_csrf");
     if (csrf && !headers.has("X-CSRF-Token")) headers.set("X-CSRF-Token", csrf);
-    return fetch(url, { ...options, headers, credentials: "same-origin" });
+    try {
+      return await fetch(url, { ...options, headers, credentials: "same-origin" });
+    } catch (err) {
+      if (typeof window.showNetworkError === "function") {
+        window.showNetworkError({
+          reason: navigator.onLine === false ? "offline" : "fetch",
+        });
+      }
+      throw err;
+    }
   }
 
   async function confirmAsk(message, opts = {}) {
