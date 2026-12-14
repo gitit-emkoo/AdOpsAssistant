@@ -1209,6 +1209,7 @@ def onboarding_profile_page(request: Request, error: str | None = None):
     profile = get_profile(uid)
     opts = profile_options_for_template(profile)
     editing = bool(profile.get("profile_done"))
+    board = onboarding_state(uid)
     return templates.TemplateResponse(
         request,
         "onboarding_profile.html",
@@ -1218,6 +1219,8 @@ def onboarding_profile_page(request: Request, error: str | None = None):
             "editing": editing,
             "error": error,
             "channel_choice": channel_choice_from_list(profile.get("channels")),
+            "onboard_steps": board.get("steps") or [],
+            "onboard_current": 1,
             **opts,
         },
     )
@@ -1248,7 +1251,7 @@ def onboarding_profile_submit(
             "/onboarding/profile?error=" + quote(str(exc)[:160]),
             status_code=303,
         )
-    return RedirectResponse("/?onboarding=1", status_code=303)
+    return RedirectResponse("/connections?tab=google&onboarding=1", status_code=303)
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -2392,6 +2395,8 @@ def connections_page(
             "flash_title": flash_title,
             "flash_action": flash_action,
             "onboarding": bool(onboarding) or board.get("show"),
+            "onboard_steps": board.get("steps") or [],
+            "onboard_current": 2,
             "team": team_overview(user_id=uid),
             "demo_mode": settings.demo_mode,
             "llm_ready": get_settings().llm_configured,

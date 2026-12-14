@@ -639,11 +639,21 @@ a.brand-title {
   padding: 0.85rem 0.95rem;
   margin-bottom: 0.75rem;
 }
+.onboard-card--guide {
+  background:
+    linear-gradient(180deg, rgba(41, 96, 226, 0.05), transparent 58%),
+    var(--panel);
+}
 .onboard-card__head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 0.75rem;
+}
+.onboard-card__note {
+  margin: 0.7rem 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
 }
 .onboard-steps {
   margin: 0.65rem 0 0;
@@ -655,6 +665,95 @@ a.brand-title {
 }
 .onboard-steps .is-done {
   color: var(--ok);
+}
+.onboard-progress {
+  display: flex;
+  align-items: stretch;
+  gap: 0.35rem;
+  margin: 0.85rem 0 0.15rem;
+  padding: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #f7f9fc;
+}
+.auth-card .onboard-progress {
+  margin: 0 0 1rem;
+}
+.onboard-progress__item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  border-radius: 6px;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.onboard-progress__item:hover {
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  text-decoration: none;
+}
+.onboard-progress__item.is-current {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(10, 37, 64, 0.08);
+}
+.onboard-progress__item.is-done {
+  color: var(--ok, #1f7a4d);
+}
+.onboard-progress__num {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #e7ecf4;
+  color: inherit;
+}
+.onboard-progress__item.is-current .onboard-progress__num {
+  background: rgba(41, 96, 226, 0.14);
+  color: #2960e2;
+}
+.onboard-progress__item.is-done .onboard-progress__num {
+  background: rgba(34, 160, 107, 0.16);
+  color: #1f7a4d;
+}
+.onboard-progress__meta {
+  display: grid;
+  gap: 0.05rem;
+  min-width: 0;
+}
+.onboard-progress__label {
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.onboard-progress__hint {
+  font-size: 0.7rem;
+  color: var(--ink-3, #8a93a6);
+}
+.onboard-progress__rail {
+  width: 0.55rem;
+  align-self: center;
+  height: 1px;
+  background: var(--line);
+  flex: 0 0 auto;
+}
+@media (max-width: 640px) {
+  .onboard-progress {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+  .onboard-progress__rail { display: none; }
 }
 @media (max-width: 1100px) {
   .layout--two,

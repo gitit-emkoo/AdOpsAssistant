@@ -6,7 +6,7 @@
   <title>리포트 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261213report3" />
+  <link rel="stylesheet" href="/static/style.css?v=20261214onboard1" />
 </head>
 <body>
   <div class="shell">
@@ -31,11 +31,16 @@
       {% endif %}
 
       {% if onboarding and onboarding.show and onboarding.ads_ready and not onboarding.has_recipients %}
-      <div class="onboard-card">
+      <div class="onboard-card onboard-card--guide">
         <div class="onboard-card__head">
-          <strong>시작하기 · 수신자 등록</strong>
-          <span class="muted">리포트·이상징후 알림을 받을 이메일을 오른쪽에 추가하면 온보딩이 완료됩니다.</span>
+          <div>
+            <strong>시작하기 · 3/3 수신자 등록</strong>
+            <p class="muted" style="margin:0.2rem 0 0">리포트·이상징후 알림을 받을 이메일을 오른쪽에 추가하면 온보딩이 완료됩니다.</p>
+          </div>
         </div>
+        {% set onboard_steps = onboarding.steps %}
+        {% set onboard_current = 3 %}
+        {% include "_onboard_progress.html" %}
       </div>
       {% endif %}
 

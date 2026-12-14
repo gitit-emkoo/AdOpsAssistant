@@ -56,8 +56,8 @@ def onboarding_state(user_id: int) -> dict[str, Any]:
         next_label = "사업 정보 입력"
     elif not ads_ready:
         step = 2
-        next_href = "/connections"
-        next_label = "광고 계정 연동"
+        next_href = "/connections?tab=google&onboarding=1"
+        next_label = "Google 광고 연동"
     elif not has_recipients:
         step = 3
         next_href = "/reports"
@@ -66,6 +66,30 @@ def onboarding_state(user_id: int) -> dict[str, Any]:
         step = 4
         next_href = "/"
         next_label = "대시보드로"
+
+    steps = [
+        {
+            "id": 1,
+            "label": "사업·목표",
+            "hint": "완료" if profile_ready else "맞춤 숫자",
+            "done": profile_ready,
+            "href": "/onboarding/profile",
+        },
+        {
+            "id": 2,
+            "label": "광고 연동",
+            "hint": "완료" if ads_ready else "Google 권장",
+            "done": ads_ready,
+            "href": "/connections?tab=google&onboarding=1",
+        },
+        {
+            "id": 3,
+            "label": "리포트 메일",
+            "hint": "완료" if has_recipients else "수신 주소",
+            "done": has_recipients,
+            "href": "/reports",
+        },
+    ]
 
     return {
         "show": not done,
@@ -78,4 +102,5 @@ def onboarding_state(user_id: int) -> dict[str, Any]:
         "next_href": next_href,
         "next_label": next_label,
         "total_steps": 3,
+        "steps": steps,
     }

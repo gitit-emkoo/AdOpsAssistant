@@ -1,0 +1,21 @@
+{# Expects: onboard_steps (list), onboard_current (1..3) #}
+{% if onboard_steps %}
+<nav class="onboard-progress" aria-label="시작하기 단계">
+  {% for s in onboard_steps %}
+  <a
+    class="onboard-progress__item{% if s.done %} is-done{% endif %}{% if s.id == onboard_current %} is-current{% endif %}"
+    href="{{ s.href }}"
+    {% if s.id == onboard_current %}aria-current="step"{% endif %}
+  >
+    <span class="onboard-progress__num" aria-hidden="true">
+      {% if s.done %}✓{% else %}{{ s.id }}{% endif %}
+    </span>
+    <span class="onboard-progress__meta">
+      <span class="onboard-progress__label">{{ s.label }}</span>
+      {% if s.hint %}<span class="onboard-progress__hint">{{ s.hint }}</span>{% endif %}
+    </span>
+  </a>
+  {% if not loop.last %}<span class="onboard-progress__rail" aria-hidden="true"></span>{% endif %}
+  {% endfor %}
+</nav>
+{% endif %}

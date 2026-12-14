@@ -6,7 +6,7 @@
   <title>{{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261212dash1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261214onboard1" />
   <style id="cal-day-pop-critical">
     #taskCalendar { position: relative; overflow: visible; }
     #calPopover.cal-day-pop {
@@ -155,7 +155,7 @@
   </div>
   {% endif %}
   {% if onboarding and onboarding.show %}
-  <div class="onboard-card" id="onboardCard">
+  <div class="onboard-card onboard-card--guide" id="onboardCard">
     <div class="onboard-card__head">
       <div>
         <strong>시작하기 · {{ onboarding.step }}/{{ onboarding.total_steps or 3 }}</strong>
@@ -163,24 +163,18 @@
       </div>
       <button type="button" class="ghost btn-sm" id="onboardDismiss">나중에</button>
     </div>
-    <ol class="onboard-steps">
-      <li class="{% if onboarding.profile_ready %}is-done{% endif %}">
-        <a href="/onboarding/profile">1. 사업·목표 알려주기</a>
-        {% if onboarding.profile_ready %} · 완료{% else %} · 중요한 숫자만 보여 드릴게요{% endif %}
-      </li>
-      <li class="{% if onboarding.ads_ready %}is-done{% endif %}">
-        <a href="/connections">2. 광고 계정 연동</a>
-        {% if onboarding.ads_ready %} · 완료{% else %} · 메타 또는 구글{% endif %}
-      </li>
-      <li class="{% if onboarding.has_recipients %}is-done{% endif %}">
-        <a href="/reports">3. 리포트 메일 받을 주소</a>
-        {% if onboarding.has_recipients %} · 완료{% else %} · 매일/월간 요약 메일{% endif %}
-      </li>
-      <li class="{% if onboarding.has_team %}is-done{% endif %}">
-        (선택) 왼쪽 팀 만들기/참가
-        {% if onboarding.has_team %} · 완료{% else %} · 팀과 할 일 공유{% endif %}
-      </li>
-    </ol>
+    {% set onboard_steps = onboarding.steps %}
+    {% set onboard_current = onboarding.step if onboarding.step <= 3 else 3 %}
+    {% include "_onboard_progress.html" %}
+    <p class="onboard-card__note muted">
+      {% if not onboarding.ads_ready %}
+        지금은 <strong>Google Ads</strong> 연결을 권장합니다. Meta는 점검 중이라 잠시 미뤄 두셔도 됩니다.
+      {% elif not onboarding.has_recipients %}
+        연동이 끝났습니다. 리포트·이상징후 메일을 받을 주소만 등록하면 시작 설정이 완료됩니다.
+      {% else %}
+        (선택) 왼쪽에서 팀을 만들면 할 일을 함께 볼 수 있습니다.
+      {% endif %}
+    </p>
     {% if onboarding.next_href %}
     <div class="form-actions" style="margin-top:0.75rem">
       <a class="btn-link-primary" href="{{ onboarding.next_href }}">{{ onboarding.next_label }}</a>
