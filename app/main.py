@@ -396,6 +396,21 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
         )
     if exc.status_code == 401 and _wants_html(request):
         return RedirectResponse("/login", status_code=303)
+    if exc.status_code in (502, 503, 504) and _wants_html(request):
+        return templates.TemplateResponse(
+            request,
+            "502.html",
+            {
+                "app_name": get_settings().app_name,
+                "code": exc.status_code,
+                "message": (
+                    exc.detail
+                    if isinstance(exc.detail, str) and exc.detail
+                    else "배포·재시작 중이거나 서버가 잠시 바쁩니다. 몇 초 뒤 다시 시도해 주세요."
+                ),
+            },
+            status_code=exc.status_code,
+        )
     if exc.status_code >= 500 and _wants_html(request):
         return templates.TemplateResponse(
             request,
