@@ -1331,6 +1331,54 @@ th.num, td.num {
 .layout--conn-google > .panel:last-child {
   grid-column: 1 / -1;
 }
+.google-connect-mode {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0 1rem;
+}
+.google-connect-mode__label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.google-connect-mode__hint {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+.google-bundle-cta {
+  margin-bottom: 1rem;
+}
+.google-bundle-checklist {
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+}
+.google-bundle-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+.google-bundle-checklist li::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #c5cddb;
+  flex: 0 0 auto;
+}
+.google-bundle-checklist li.is-on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.google-bundle-checklist li.is-on::before {
+  background: #22a06b;
+}
+[data-google-view][hidden] { display: none !important; }
 @media (max-width: 860px) {
   .layout--conn-google { grid-template-columns: minmax(0, 1fr); }
   .layout--conn-google > .panel:last-child { grid-column: auto; }

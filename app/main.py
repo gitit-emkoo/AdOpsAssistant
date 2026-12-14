@@ -57,6 +57,7 @@ from app.services.oauth import (
     PLATFORM_TIKTOK,
     PLATFORM_X,
     exchange_ga4_code,
+    exchange_google_bundle_code,
     exchange_google_code,
     exchange_gsc_code,
     exchange_meta_code,
@@ -64,11 +65,13 @@ from app.services.oauth import (
     exchange_x_code,
     ga4_authorize_url,
     google_authorize_url,
+    google_bundle_authorize_url,
     gsc_authorize_url,
     make_pkce_pair,
     meta_authorize_url,
     refresh_meta_available_accounts,
     save_ga4_connection,
+    save_google_bundle_connections,
     save_google_connection,
     save_gsc_connection,
     save_meta_connection,
@@ -2351,6 +2354,7 @@ def connections_page(
         flash_title = "연동 세션 만료"
         if retry in (
             "/oauth/google/start",
+            "/oauth/google/bundle/start",
             "/oauth/meta/start",
             "/oauth/gsc/start",
             "/oauth/ga4/start",
@@ -2370,7 +2374,10 @@ def connections_page(
         elif "X Ads" in flash or flash.startswith("X "):
             flash_action = {"label": "X Ads 다시 연결", "href": "/oauth/x/start"}
         elif "Google" in flash:
-            flash_action = {"label": "Google 다시 연결", "href": "/oauth/google/start"}
+            flash_action = {
+                "label": "Google 다시 연결",
+                "href": "/oauth/google/bundle/start",
+            }
         elif "Meta" in flash:
             flash_action = {"label": "Meta 다시 연결", "href": "/oauth/meta/start"}
     return templates.TemplateResponse(
@@ -2569,7 +2576,7 @@ def oauth_google_start(request: Request):
     settings = get_settings()
     if not (settings.google_ads_client_id and settings.google_ads_client_secret):
         return RedirectResponse(
-            "/connections?flash=GOOGLE_ADS_CLIENT_ID/SECRET%20필요&level=danger",
+            "/connections?tab=google&flash=GOOGLE_ADS_CLIENT_ID/SECRET%20필요&level=danger",
             status_code=303,
         )
     base_url = _request_oauth_base_url(request)
@@ -2580,7 +2587,35 @@ def oauth_google_start(request: Request):
         url = google_authorize_url(state, settings, base_url=base_url)
     except Exception as exc:  # noqa: BLE001
         return RedirectResponse(
-            f"/connections?flash={quote(str(exc)[:120])}&level=danger",
+            f"/connections?tab=google&flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/oauth/google/bundle/start")
+def oauth_google_bundle_start(request: Request):
+    """One Google consent covering Ads + Search Console + GA4."""
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    if not (settings.google_ads_client_id and settings.google_ads_client_secret):
+        return RedirectResponse(
+            "/connections?tab=google&flash=GOOGLE_ADS_CLIENT_ID/SECRET%20필요&level=danger",
+            status_code=303,
+        )
+    base_url = _request_oauth_base_url(request)
+    state = save_oauth_state(
+        int(user["id"]),
+        "google_ads",
+        {"mode": "bundle", "base_url": base_url},
+    )
+    try:
+        url = google_bundle_authorize_url(state, settings, base_url=base_url)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/connections?tab=google&flash={quote(str(exc)[:120])}&level=danger",
             status_code=303,
         )
     return RedirectResponse(url, status_code=302)
@@ -2595,12 +2630,12 @@ def oauth_google_callback(
 ):
     if error:
         return RedirectResponse(
-            "/connections?flash=Google%20동의%20취소&level=warn",
+            "/connections?tab=google&flash=Google%20동의%20취소&level=warn",
             status_code=303,
         )
     if not code or not state:
         return RedirectResponse(
-            "/connections?flash=Google%20콜백%20파라미터%20없음&level=danger",
+            "/connections?tab=google&flash=Google%20콜백%20파라미터%20없음&level=danger",
             status_code=303,
         )
     consumed = consume_oauth_state(state, "google_ads")
@@ -2610,32 +2645,65 @@ def oauth_google_callback(
         uid = int(user["id"]) if user else None
         if recent_platform_connection("google_ads", user_id=uid):
             return RedirectResponse(
-                "/connections?flash="
-                + quote("Google 로그인이 이미 반영되었습니다. Ads 고객을 확인하세요.")
+                "/connections?tab=google&flash="
+                + quote("Google 로그인이 이미 반영되었습니다. 계정을 확인하세요.")
                 + "&level=ok",
                 status_code=303,
             )
         return RedirectResponse(
-            "/connections?flash="
+            "/connections?tab=google&flash="
             + quote(_oauth_state_expired_flash("google"))
             + "&level=danger&retry="
-            + quote("/oauth/google/start"),
+            + quote("/oauth/google/bundle/start"),
             status_code=303,
         )
     user_id, oauth_payload = consumed
+    bundle = str(oauth_payload.get("mode") or "") == "bundle"
+    base = oauth_payload.get("base_url") or _request_oauth_base_url(request)
     try:
-        payload = exchange_google_code(
-            code,
-            base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request),
-        )
+        if bundle:
+            payload = exchange_google_bundle_code(code, base_url=base)
+            saved = save_google_bundle_connections(user_id, payload)
+            gsc_conn = saved.get("google_search_console") or {}
+            if (gsc_conn.get("status") == "connected") and gsc_conn.get(
+                "account_ids_list"
+            ):
+                upsert_sites_from_selection(
+                    user_id,
+                    int(gsc_conn["id"]),
+                    list(gsc_conn.get("account_ids_list") or []),
+                )
+            pending = []
+            for key, label in (
+                ("google_ads", "Ads"),
+                ("google_search_console", "Search Console"),
+                ("google_analytics", "GA4"),
+            ):
+                row = saved.get(key) or {}
+                if row.get("status") == "pending_select":
+                    pending.append(label)
+            msg = "Google 한 번에 연결됨"
+            if pending:
+                msg += ". " + "·".join(pending) + " 항목을 선택하세요."
+            elif payload.get("warnings"):
+                msg += ". 일부 목록은 나중에 다시 불러올 수 있습니다."
+            else:
+                msg += "."
+            return RedirectResponse(
+                "/connections?tab=google&flash=" + quote(msg) + "&level=ok",
+                status_code=303,
+            )
+        payload = exchange_google_code(code, base_url=base)
         save_google_connection(user_id, payload)
     except Exception as exc:  # noqa: BLE001
         return RedirectResponse(
-            f"/connections?flash={quote('Google 연동 실패: ' + str(exc)[:100])}&level=danger",
+            "/connections?tab=google&flash="
+            + quote("Google 연동 실패: " + str(exc)[:100])
+            + "&level=danger",
             status_code=303,
         )
     return RedirectResponse(
-        "/connections?flash="
+        "/connections?tab=google&flash="
         + quote("Google 로그인 추가됨. Ads 고객을 선택하세요.")
         + "&level=ok",
         status_code=303,
@@ -2686,7 +2754,9 @@ async def oauth_google_select(request: Request):
             status_code=303,
         )
     return RedirectResponse(
-        "/connections?flash=" + quote("Google Ads 계정 선택 완료") + "&level=ok",
+        "/connections?tab=google&flash="
+        + quote("Google Ads 계정 선택 완료")
+        + "&level=ok",
         status_code=303,
     )
 
@@ -2798,7 +2868,7 @@ def oauth_gsc_callback(
             status_code=303,
         )
     return RedirectResponse(
-        "/connections?flash="
+        "/connections?tab=google&flash="
         + quote("Search Console 연결 완료")
         + "&level=ok",
         status_code=303,
@@ -2830,7 +2900,7 @@ async def oauth_gsc_select(request: Request):
             status_code=303,
         )
     return RedirectResponse(
-        "/connections?flash="
+        "/connections?tab=google&flash="
         + quote("Search Console 사이트 선택 완료")
         + "&level=ok",
         status_code=303,
@@ -2936,7 +3006,7 @@ def oauth_ga4_callback(
             status_code=303,
         )
     return RedirectResponse(
-        "/connections?flash="
+        "/connections?tab=google&flash="
         + quote("GA4 연결 완료")
         + "&level=ok",
         status_code=303,
@@ -2983,7 +3053,7 @@ async def oauth_ga4_select(request: Request):
             status_code=303,
         )
     return RedirectResponse(
-        "/connections?flash="
+        "/connections?tab=google&flash="
         + quote("GA4 속성 선택 완료")
         + "&level=ok",
         status_code=303,

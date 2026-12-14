@@ -30,6 +30,12 @@ GOOGLE_GSC_SCOPE = (
 GOOGLE_GA4_SCOPE = (
     "https://www.googleapis.com/auth/analytics.readonly openid email profile"
 )
+GOOGLE_BUNDLE_SCOPE = (
+    "https://www.googleapis.com/auth/adwords "
+    "https://www.googleapis.com/auth/webmasters.readonly "
+    "https://www.googleapis.com/auth/analytics.readonly "
+    "openid email profile"
+)
 GOOGLE_ADS_SEARCH_URL = (
     "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers"
 )
@@ -180,6 +186,29 @@ def ga4_authorize_url(
         "redirect_uri": ga4_redirect_uri(settings, base_url=base_url),
         "response_type": "code",
         "scope": GOOGLE_GA4_SCOPE,
+        "access_type": "offline",
+        "prompt": "select_account consent",
+        "include_granted_scopes": "true",
+        "state": state,
+    }
+    return f"{GOOGLE_AUTH_URL}?{urlencode(params)}"
+
+
+def google_bundle_authorize_url(
+    state: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> str:
+    """One consent for Ads + Search Console + GA4 (same redirect as Ads)."""
+    settings = settings or get_settings()
+    if not settings.google_ads_client_id:
+        raise RuntimeError("GOOGLE_ADS_CLIENT_ID 가 없습니다.")
+    params = {
+        "client_id": settings.google_ads_client_id,
+        "redirect_uri": google_redirect_uri(settings, base_url=base_url),
+        "response_type": "code",
+        "scope": GOOGLE_BUNDLE_SCOPE,
         "access_type": "offline",
         "prompt": "select_account consent",
         "include_granted_scopes": "true",
@@ -476,6 +505,110 @@ def exchange_google_code(
         or identity.get("name")
         or identity.get("id")
         or "Google",
+    }
+
+
+def exchange_google_bundle_code(
+    code: str,
+    settings: Settings | None = None,
+    *,
+    base_url: str | None = None,
+) -> dict[str, Any]:
+    """Exchange one code for Ads + GSC + GA4 payloads (shared refresh token)."""
+    from app.collectors.ga4 import list_properties
+    from app.collectors.gsc import list_sites
+
+    settings = settings or get_settings()
+    warnings: list[str] = []
+    with httpx.Client(timeout=30) as client:
+        resp = client.post(
+            GOOGLE_TOKEN_URL,
+            data={
+                "code": code,
+                "client_id": settings.google_ads_client_id,
+                "client_secret": settings.google_ads_client_secret,
+                "redirect_uri": google_redirect_uri(settings, base_url=base_url),
+                "grant_type": "authorization_code",
+            },
+        )
+        data = resp.json()
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Google 통합 토큰 교환 실패: {data}")
+        refresh = data.get("refresh_token")
+        access = data.get("access_token")
+        if not refresh:
+            raise RuntimeError(
+                "refresh_token이 없습니다. Google 동의 화면에서 다시 허용해 주세요."
+            )
+        if not access:
+            access = _google_access_token(refresh, settings)
+
+        identity = {"id": "", "email": "", "name": ""}
+        try:
+            info = client.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access}"},
+            )
+            if info.status_code < 400:
+                body = info.json()
+                identity = {
+                    "id": str(body.get("sub") or ""),
+                    "email": str(body.get("email") or ""),
+                    "name": str(body.get("name") or body.get("email") or ""),
+                }
+        except Exception:  # noqa: BLE001
+            pass
+
+    customers: list[str] = []
+    try:
+        customers = list_google_accessible_customers(refresh, settings)
+    except Exception as exc:  # noqa: BLE001
+        warnings.append(f"Ads 계정 목록: {str(exc)[:80]}")
+
+    sites: list[Any] = []
+    try:
+        sites = list_sites(str(access))
+    except Exception as exc:  # noqa: BLE001
+        warnings.append(f"Search Console: {str(exc)[:80]}")
+
+    properties: list[Any] = []
+    try:
+        properties = list_properties(str(access))
+    except Exception as exc:  # noqa: BLE001
+        warnings.append(f"GA4: {str(exc)[:80]}")
+
+    key = identity.get("id") or identity.get("email") or "default"
+    label = (
+        identity.get("email")
+        or identity.get("name")
+        or identity.get("id")
+        or "Google"
+    )
+    return {
+        "refresh_token": refresh,
+        "access_token": access,
+        "account_ids": customers,
+        "available_customers": customers,
+        "available_sites": sites,
+        "available_properties": properties,
+        "connection_key": key,
+        "label": label,
+        "warnings": warnings,
+    }
+
+
+def save_google_bundle_connections(
+    user_id: int, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """Persist the same Google login across Ads, Search Console, and GA4 rows."""
+    ads = save_google_connection(user_id, payload)
+    gsc = save_gsc_connection(user_id, payload)
+    ga4 = save_ga4_connection(user_id, payload)
+    return {
+        "google_ads": ads,
+        "google_search_console": gsc,
+        "google_analytics": ga4,
+        "warnings": list(payload.get("warnings") or []),
     }
 
 

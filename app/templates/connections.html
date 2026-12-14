@@ -6,7 +6,7 @@
   <title>광고 연동 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261214conn1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261214conn2" />
 </head>
 <body>
   {% set qtab = (request.query_params.get('tab') or '')|lower %}
@@ -229,6 +229,40 @@
             </div>
           </div>
 
+          <div class="google-connect-mode" id="googleConnectMode">
+            <p class="google-connect-mode__label muted">연동 방식</p>
+            <div class="segment" role="tablist" aria-label="Google 연동 방식">
+              <button type="button" class="mode-btn is-active" data-google-mode="bundle" role="tab" aria-selected="true">한 번에 연동</button>
+              <button type="button" class="mode-btn" data-google-mode="separate" role="tab" aria-selected="false">따로 연동</button>
+            </div>
+            <p class="muted google-connect-mode__hint" data-google-hint="bundle">
+              Google 로그인 한 번으로 Ads · Search Console · GA4 권한을 함께 받습니다. 이후 계정·사이트·속성만 고르면 됩니다.
+            </p>
+            <p class="muted google-connect-mode__hint" data-google-hint="separate" hidden>
+              필요한 제품만 골라 각각 연결합니다. 권한 범위가 작지만 로그인 횟수는 늘어납니다.
+            </p>
+          </div>
+
+          <div class="google-bundle-cta panel" data-google-view="bundle">
+            <div class="panel-head">
+              <h2>Google 한 번에 연결</h2>
+              <span class="platform-badge google">Ads · GSC · GA4</span>
+            </div>
+            <p class="muted" style="margin-top:0">동의 화면에서 광고·검색·분석 권한이 함께 표시됩니다. 이미 연결한 항목이 있어도 같은 계정으로 갱신·추가할 수 있습니다.</p>
+            <ul class="google-bundle-checklist">
+              <li class="{% if status.google_ads.connected %}is-on{% endif %}">Google Ads {% if status.google_ads.connected %}· 연결됨{% else %}· 미연결{% endif %}</li>
+              <li class="{% if status.google_search_console.connected %}is-on{% endif %}">Search Console {% if status.google_search_console.connected %}· 연결됨{% else %}· 미연결{% endif %}</li>
+              <li class="{% if status.google_analytics.connected %}is-on{% endif %}">GA4 {% if status.google_analytics.connected %}· 연결됨{% else %}· 미연결{% endif %}</li>
+            </ul>
+            <div class="form-actions" style="margin-top:1rem">
+              {% if status.google_oauth_ready %}
+                <a class="btn-link-primary" href="/oauth/google/bundle/start">Google 한 번에 연결</a>
+              {% else %}
+                <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+              {% endif %}
+            </div>
+          </div>
+
           <main class="layout layout--conn layout--conn-google">
             <article class="panel">
               <div class="panel-head">
@@ -288,9 +322,9 @@
               <p class="muted">아직 연결된 Google 로그인이 없습니다.</p>
               {% endfor %}
 
-              <div class="form-actions" style="margin-top:1rem">
+              <div class="form-actions" style="margin-top:1rem" data-google-view="separate">
                 {% if status.google_oauth_ready %}
-                  <a class="btn-link-primary" href="/oauth/google/start">Google 로그인 추가</a>
+                  <a class="btn-link-primary" href="/oauth/google/start">Google Ads만 연결</a>
                 {% else %}
                   <p class="hint-error">Google Ads 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
                 {% endif %}
@@ -358,9 +392,9 @@
               <p class="muted">아직 연결된 Search Console 로그인이 없습니다.</p>
               {% endfor %}
 
-              <div class="form-actions" style="margin-top:1rem">
+              <div class="form-actions" style="margin-top:1rem" data-google-view="separate">
                 {% if status.google_oauth_ready %}
-                  <a class="btn-link-primary" href="/oauth/gsc/start">Search Console 연결</a>
+                  <a class="btn-link-primary" href="/oauth/gsc/start">Search Console만 연결</a>
                 {% else %}
                   <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
                 {% endif %}
@@ -436,9 +470,9 @@
               <p class="muted">아직 연결된 GA4 로그인이 없습니다.</p>
               {% endfor %}
 
-              <div class="form-actions" style="margin-top:1rem">
+              <div class="form-actions" style="margin-top:1rem" data-google-view="separate">
                 {% if status.google_oauth_ready %}
-                  <a class="btn-link-primary" href="/oauth/ga4/start">GA4 연결</a>
+                  <a class="btn-link-primary" href="/oauth/ga4/start">GA4만 연결</a>
                 {% else %}
                   <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
                 {% endif %}
@@ -666,6 +700,38 @@
     var fromFlash = flashTabHint();
     if (fromQuery && VALID[fromQuery]) setTab(fromQuery, false);
     else if (fromFlash) setTab(fromFlash, true);
+
+    var googleModeRoot = document.getElementById("googleConnectMode");
+    var GOOGLE_MODE_KEY = "adpulse.googleConnectMode";
+    function setGoogleMode(mode) {
+      if (mode !== "bundle" && mode !== "separate") mode = "bundle";
+      if (googleModeRoot) {
+        googleModeRoot.querySelectorAll("[data-google-mode]").forEach(function (btn) {
+          var on = btn.getAttribute("data-google-mode") === mode;
+          btn.classList.toggle("is-active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        googleModeRoot.querySelectorAll("[data-google-hint]").forEach(function (el) {
+          el.hidden = el.getAttribute("data-google-hint") !== mode;
+        });
+      }
+      document.querySelectorAll("[data-google-view]").forEach(function (el) {
+        var want = el.getAttribute("data-google-view");
+        if (want === mode) el.removeAttribute("hidden");
+        else el.setAttribute("hidden", "");
+      });
+      try { localStorage.setItem(GOOGLE_MODE_KEY, mode); } catch (_) {}
+    }
+    if (googleModeRoot) {
+      googleModeRoot.addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-google-mode]");
+        if (!btn || !googleModeRoot.contains(btn)) return;
+        setGoogleMode(btn.getAttribute("data-google-mode"));
+      });
+      var saved = null;
+      try { saved = localStorage.getItem(GOOGLE_MODE_KEY); } catch (_) {}
+      setGoogleMode(saved || "bundle");
+    }
   })();
   </script>
 </body>
