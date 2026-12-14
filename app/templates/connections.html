@@ -6,9 +6,42 @@
   <title>광고 연동 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261214conn1" />
 </head>
 <body>
+  {% set qtab = (request.query_params.get('tab') or '')|lower %}
+  {% set tabs = ['meta', 'google', 'x', 'tiktok'] %}
+  {% set ns = namespace(active_tab='meta') %}
+  {% if qtab in tabs %}
+    {% set ns.active_tab = qtab %}
+  {% elif status.google_ads.needs_reconnect or status.google_search_console.needs_reconnect or status.google_analytics.needs_reconnect
+      or status.google_ads.status == 'pending_select' or status.google_search_console.status == 'pending_select'
+      or status.google_analytics.status == 'pending_select' %}
+    {% set ns.active_tab = 'google' %}
+  {% elif status.meta.status == 'pending_select' %}
+    {% set ns.active_tab = 'meta' %}
+  {% elif status.x_ads.needs_reconnect or status.x_ads.status == 'pending_select' %}
+    {% set ns.active_tab = 'x' %}
+  {% elif status.tiktok_ads.needs_reconnect or status.tiktok_ads.status == 'pending_select' %}
+    {% set ns.active_tab = 'tiktok' %}
+  {% endif %}
+  {% set active_tab = ns.active_tab %}
+
+  {% set meta_count = status.meta.connections|length if status.meta.connected else 0 %}
+  {% set google_count = (status.google_ads.connections|length if status.google_ads.connected else 0)
+      + (status.google_search_console.connections|length if status.google_search_console.connected else 0)
+      + (status.google_analytics.connections|length if status.google_analytics.connected else 0) %}
+  {% set x_count = status.x_ads.connections|length if status.x_ads.connected else 0 %}
+  {% set tiktok_count = status.tiktok_ads.connections|length if status.tiktok_ads.connected else 0 %}
+  {% set google_attention = status.google_ads.needs_reconnect or status.google_search_console.needs_reconnect
+      or status.google_analytics.needs_reconnect
+      or status.google_ads.status == 'pending_select'
+      or status.google_search_console.status == 'pending_select'
+      or status.google_analytics.status == 'pending_select' %}
+  {% set meta_attention = status.meta.status == 'pending_select' %}
+  {% set x_attention = status.x_ads.needs_reconnect or status.x_ads.status == 'pending_select' %}
+  {% set tiktok_attention = status.tiktok_ads.needs_reconnect or status.tiktok_ads.status == 'pending_select' %}
+
   <div class="shell">
     {% set rail_active = 'connections' %}
     {% include "_rail.html" %}
@@ -18,14 +51,7 @@
       <div class="page-head">
         <div>
           <h1>계정 연동</h1>
-          <p class="muted">광고(Meta·Google Ads)와 검색(Search Console)을 연결합니다. 팀은 같은 연동·성과를 함께 봅니다.</p>
-        </div>
-      </div>
-
-      <div class="onboard-card" style="margin-bottom:1rem">
-        <div class="onboard-card__head">
-          <strong>Google 연동 (오픈 베타)</strong>
-          <span class="muted">앱 검증 전에는 Google 동의 화면에 “확인되지 않은 앱” 안내가 보일 수 있습니다. 본인 계정으로 <em>고급 → 계속</em> 후 진행하면 됩니다. 문의는 <a href="/support">고객 지원</a>을 이용해 주세요.</span>
+          <p class="muted">채널별로 Meta · Google · X · TikTok을 연결합니다. 팀은 같은 연동·성과를 함께 봅니다.</p>
         </div>
       </div>
 
@@ -59,8 +85,8 @@
       </div>
       {% endif %}
 
-      {% if status.google_ads.needs_reconnect or status.google_search_console.needs_reconnect %}
-      <div class="onboard-card" style="margin-bottom:1rem">
+      {% if status.google_ads.needs_reconnect or status.google_search_console.needs_reconnect or status.google_analytics.needs_reconnect %}
+      <div class="onboard-card" style="margin-bottom:1rem" data-conn-hint="google">
         <div class="onboard-card__head">
           <strong>재연결 필요</strong>
           <span class="muted">아래 Google 로그인 토큰이 만료·폐기되었습니다. “연결됨”이 아니라 다시 로그인해야 수집이 됩니다.</span>
@@ -77,432 +103,510 @@
       } | tojson }}</script>
       {% endif %}
 
-      <main class="layout layout--two">
-        <article class="panel">
-          <div class="panel-head">
-            <h2>Meta</h2>
-            {% if status.meta.connected %}
-              <span class="platform-badge meta">연결 {{ status.meta.connections|length }}개</span>
-            {% elif status.meta.status == 'pending_select' %}
-              <span class="platform-badge">계정 선택 필요</span>
-            {% elif status.meta.env_fallback %}
-              <span class="platform-badge">서버 기본값</span>
-            {% else %}
-              <span class="platform-badge">미연결</span>
-            {% endif %}
-          </div>
+      <nav class="conn-index" id="connIndex" role="tablist" aria-label="연동 채널">
+        <button type="button" class="conn-index__btn{% if active_tab == 'meta' %} is-active{% endif %}"
+          role="tab" id="connTabMeta" data-tab="meta"
+          aria-selected="{{ 'true' if active_tab == 'meta' else 'false' }}"
+          aria-controls="connPaneMeta">
+          <span class="conn-index__label">Meta</span>
+          {% if meta_attention %}<span class="conn-index__dot" title="조치 필요"></span>
+          {% elif meta_count %}<span class="conn-index__count">{{ meta_count }}</span>
+          {% else %}<span class="conn-index__count is-empty">0</span>{% endif %}
+        </button>
+        <button type="button" class="conn-index__btn{% if active_tab == 'google' %} is-active{% endif %}"
+          role="tab" id="connTabGoogle" data-tab="google"
+          aria-selected="{{ 'true' if active_tab == 'google' else 'false' }}"
+          aria-controls="connPaneGoogle">
+          <span class="conn-index__label">Google</span>
+          {% if google_attention %}<span class="conn-index__dot" title="조치 필요"></span>
+          {% elif google_count %}<span class="conn-index__count">{{ google_count }}</span>
+          {% else %}<span class="conn-index__count is-empty">0</span>{% endif %}
+        </button>
+        <button type="button" class="conn-index__btn{% if active_tab == 'x' %} is-active{% endif %}"
+          role="tab" id="connTabX" data-tab="x"
+          aria-selected="{{ 'true' if active_tab == 'x' else 'false' }}"
+          aria-controls="connPaneX">
+          <span class="conn-index__label">X</span>
+          {% if x_attention %}<span class="conn-index__dot" title="조치 필요"></span>
+          {% elif x_count %}<span class="conn-index__count">{{ x_count }}</span>
+          {% else %}<span class="conn-index__count is-empty">0</span>{% endif %}
+        </button>
+        <button type="button" class="conn-index__btn{% if active_tab == 'tiktok' %} is-active{% endif %}"
+          role="tab" id="connTabTiktok" data-tab="tiktok"
+          aria-selected="{{ 'true' if active_tab == 'tiktok' else 'false' }}"
+          aria-controls="connPaneTiktok">
+          <span class="conn-index__label">TikTok</span>
+          {% if tiktok_attention %}<span class="conn-index__dot" title="조치 필요"></span>
+          {% elif tiktok_count %}<span class="conn-index__count">{{ tiktok_count }}</span>
+          {% else %}<span class="conn-index__count is-empty">0</span>{% endif %}
+        </button>
+      </nav>
 
-          {% for conn in status.meta.connections %}
-          <section class="conn-block">
-            <div class="panel-head" style="margin-bottom:0.4rem">
-              <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
-            </div>
-            {% if conn.selected_accounts %}
-            <ul class="account-selected-list">
-              {% for acc in conn.selected_accounts %}
-              <li><strong>{{ acc.name }}</strong> <small>{{ acc.id }}</small></li>
-              {% endfor %}
-            </ul>
-            {% endif %}
-            {% if conn.needs_select and conn.available_accounts %}
-            <form method="post" action="/oauth/meta/select" class="mini-form account-pick" style="margin-top:0.6rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <p class="muted" style="margin:0">이 로그인에서 쓸 광고계정</p>
-              <div class="account-check-list">
-                {% for acc in conn.available_accounts %}
-                <label class="account-check">
-                  <input type="checkbox" name="account_ids" value="{{ acc.id }}"
-                    {% if acc.id in conn.account_ids %}checked{% endif %} />
-                  <span>
-                    <strong>{{ acc.name or acc.id }}</strong>
-                    <small class="muted">{{ acc.id }}</small>
-                  </span>
-                </label>
-                {% endfor %}
-              </div>
-              <button type="submit">선택 저장</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/connections/meta/disconnect" style="margin-top:0.5rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <button type="submit" class="ghost btn-sm">이 Meta 로그인 해제</button>
-            </form>
-          </section>
-          {% else %}
-          <p class="muted">아직 연결된 Meta 로그인이 없습니다.</p>
-          {% endfor %}
-
-          <div class="form-actions" style="margin-top:1rem">
-            {% if status.meta_app_ready %}
-              <a class="btn-link-primary" href="/oauth/meta/start">Meta 로그인 추가</a>
-            {% else %}
-              <p class="hint-error">Meta 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
-            {% endif %}
-          </div>
-        </article>
-
-        <article class="panel">
-          <div class="panel-head">
-            <h2>Google Ads</h2>
-            {% if status.google_ads.needs_reconnect %}
-              <span class="platform-badge">재연결 필요</span>
-            {% elif status.google_ads.connected %}
-              <span class="platform-badge google">연결 {{ status.google_ads.connections|length }}개</span>
-            {% elif status.google_ads.status == 'pending_select' %}
-              <span class="platform-badge">계정 선택 필요</span>
-            {% elif status.google_ads.env_fallback %}
-              <span class="platform-badge">서버 기본값</span>
-            {% else %}
-              <span class="platform-badge">미연결</span>
-            {% endif %}
-          </div>
-
-          {% for conn in status.google_ads.connections %}
-          <section class="conn-block">
-            <div class="panel-head" style="margin-bottom:0.4rem">
-              <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
-            </div>
-            {% if conn.needs_reconnect %}
-            <p class="hint-error" style="margin:0.35rem 0">토큰이 만료·폐기되었습니다. 이 로그인을 해제한 뒤 다시 Google 로그인 추가를 눌러 주세요.</p>
-            {% if conn.auth_error %}<p class="muted" style="font-size:0.8rem">{{ conn.auth_error }}</p>{% endif %}
-            {% endif %}
-            {% if conn.account_ids and conn.status == 'connected' %}
-            <p class="muted">수집 고객: {{ conn.account_ids | join(', ') }}</p>
-            {% endif %}
-            {% if conn.needs_select and conn.available_customers %}
-            <form method="post" action="/oauth/google/select" class="mini-form account-pick" style="margin-top:0.6rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <p class="muted" style="margin:0">이 Google 계정의 Ads 고객</p>
-              <div class="account-check-list">
-                {% for cid in conn.available_customers %}
-                <label class="account-check">
-                  <input type="checkbox" name="customer_ids" value="{{ cid }}"
-                    {% if cid in conn.account_ids %}checked{% endif %} />
-                  <span><strong>{{ cid }}</strong></span>
-                </label>
-                {% endfor %}
-              </div>
-              <label class="muted" for="login_customer_id_{{ conn.id }}">MCC Login Customer ID (선택)</label>
-              <input id="login_customer_id_{{ conn.id }}" name="login_customer_id" placeholder="없으면 비움" value="{{ conn.login_customer_id or '' }}" />
-              <button type="submit">선택 저장</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/connections/google/disconnect" style="margin-top:0.5rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <button type="submit" class="ghost btn-sm">이 Google 로그인 해제</button>
-            </form>
-          </section>
-          {% else %}
-          <p class="muted">아직 연결된 Google 로그인이 없습니다.</p>
-          {% endfor %}
-
-          <div class="form-actions" style="margin-top:1rem">
-            {% if status.google_oauth_ready %}
-              <a class="btn-link-primary" href="/oauth/google/start">Google 로그인 추가</a>
-            {% else %}
-              <p class="hint-error">Google Ads 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
-            {% endif %}
-          </div>
-        </article>
-
-        <article class="panel">
-          <div class="panel-head">
-            <h2>검색 (Search Console)</h2>
-            {% if status.google_search_console.needs_reconnect %}
-              <span class="platform-badge">재연결 필요</span>
-            {% elif status.google_search_console.connected %}
-              <span class="platform-badge google">연결 {{ status.google_search_console.connections|length }}개</span>
-            {% elif status.google_search_console.status == 'pending_select' %}
-              <span class="platform-badge">사이트 선택 필요</span>
-            {% else %}
-              <span class="platform-badge">미연결</span>
-            {% endif %}
-          </div>
-          <p class="muted" style="margin-top:0">홈페이지·블로그·가게 페이지를 Search Console에 등록·소유 확인한 뒤 연결하면, <a href="/seo">검색 노출</a>에서 키워드 성과를 볼 수 있습니다.</p>
-
-          {% for conn in status.google_search_console.connections %}
-          <section class="conn-block">
-            <div class="panel-head" style="margin-bottom:0.4rem">
-              <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
-            </div>
-            {% if conn.needs_reconnect %}
-            <p class="hint-error" style="margin:0.35rem 0">Search Console 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
-            {% endif %}
-            {% if conn.selected_sites and conn.status == 'connected' %}
-            <ul class="account-selected-list">
-              {% for url in conn.selected_sites %}
-              <li><strong>{{ url }}</strong></li>
-              {% endfor %}
-            </ul>
-            {% endif %}
-            {% if conn.needs_select and conn.available_sites %}
-            <form method="post" action="/oauth/gsc/select" class="mini-form account-pick" style="margin-top:0.6rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <p class="muted" style="margin:0">추적할 Search Console 속성</p>
-              <div class="account-check-list">
-                {% for site in conn.available_sites %}
-                <label class="account-check">
-                  <input type="checkbox" name="site_urls" value="{{ site.site_url }}"
-                    {% if site.site_url in conn.account_ids %}checked{% endif %} />
-                  <span>
-                    <strong>{{ site.site_url }}</strong>
-                    {% if site.permission_level %}<small class="muted">{{ site.permission_level }}</small>{% endif %}
-                  </span>
-                </label>
-                {% endfor %}
-              </div>
-              <button type="submit">선택 저장</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/connections/gsc/disconnect" style="margin-top:0.5rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <button type="submit" class="ghost btn-sm">이 Search Console 로그인 해제</button>
-            </form>
-          </section>
-          {% else %}
-          <p class="muted">아직 연결된 Search Console 로그인이 없습니다.</p>
-          {% endfor %}
-
-          <div class="form-actions" style="margin-top:1rem">
-            {% if status.google_oauth_ready %}
-              <a class="btn-link-primary" href="/oauth/gsc/start">Search Console 연결</a>
-            {% else %}
-              <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
-            {% endif %}
-          </div>
-        </article>
-
-        <article class="panel">
-          <div class="panel-head">
-            <h2>웹 분석 (GA4)</h2>
-            {% if status.google_analytics.needs_reconnect %}
-              <span class="platform-badge">재연결 필요</span>
-            {% elif status.google_analytics.connected %}
-              <span class="platform-badge google">연결 {{ status.google_analytics.connections|length }}개</span>
-            {% elif status.google_analytics.status == 'pending_select' %}
-              <span class="platform-badge">속성 선택 필요</span>
-            {% else %}
-              <span class="platform-badge">미연결</span>
-            {% endif %}
-          </div>
-          <p class="muted" style="margin-top:0">Google Analytics 4 속성을 연결하면 최근 7일 세션·활성 사용자를 연동 화면에서 바로 확인할 수 있습니다.</p>
-
-          {% for conn in status.google_analytics.connections %}
-          <section class="conn-block">
-            <div class="panel-head" style="margin-bottom:0.4rem">
-              <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
-            </div>
-            {% if conn.needs_reconnect %}
-            <p class="hint-error" style="margin:0.35rem 0">GA4 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
-            {% endif %}
-            {% if conn.selected_properties and conn.status == 'connected' %}
-            <ul class="account-selected-list">
-              {% for pid in conn.selected_properties %}
-              <li>
-                <strong>속성 {{ pid }}</strong>
-                {% set m = (conn.metrics_7d or {}).get(pid) %}
-                {% if m and not m.error %}
-                <small class="muted"> · 7일 세션 {{ m.sessions|int }} · 활성사용자 {{ m.active_users|int }}</small>
-                {% elif m and m.error %}
-                <small class="muted"> · 수치 조회 실패</small>
+      <div class="conn-panes">
+        {# ── Meta ───────────────────────────────────────── #}
+        <section class="conn-pane{% if active_tab == 'meta' %} is-active{% endif %}"
+          id="connPaneMeta" role="tabpanel" data-tab="meta"
+          aria-labelledby="connTabMeta"
+          {% if active_tab != 'meta' %}hidden{% endif %}>
+          <main class="layout layout--conn">
+            <article class="panel">
+              <div class="panel-head">
+                <h2>Meta</h2>
+                {% if status.meta.connected %}
+                  <span class="platform-badge meta">연결 {{ status.meta.connections|length }}개</span>
+                {% elif status.meta.status == 'pending_select' %}
+                  <span class="platform-badge">계정 선택 필요</span>
+                {% elif status.meta.env_fallback %}
+                  <span class="platform-badge">서버 기본값</span>
+                {% else %}
+                  <span class="platform-badge">미연결</span>
                 {% endif %}
-              </li>
-              {% endfor %}
-            </ul>
-            {% endif %}
-            {% if conn.needs_select and conn.available_properties %}
-            <form method="post" action="/oauth/ga4/select" class="mini-form account-pick" style="margin-top:0.6rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <p class="muted" style="margin:0">추적할 GA4 속성</p>
-              <div class="account-check-list">
-                {% for prop in conn.available_properties %}
-                <label class="account-check">
-                  <input type="checkbox" name="property_ids" value="{{ prop.property_id }}"
-                    {% if prop.property_id in conn.account_ids %}checked{% endif %} />
-                  <span>
-                    <strong>{{ prop.display_name }}</strong>
-                    <small class="muted">{{ prop.property_id }}{% if prop.account %} · {{ prop.account }}{% endif %}</small>
-                  </span>
-                </label>
-                {% endfor %}
               </div>
-              <button type="submit">선택 저장</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/connections/ga4/disconnect" style="margin-top:0.5rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <button type="submit" class="ghost btn-sm">이 GA4 로그인 해제</button>
-            </form>
-          </section>
-          {% else %}
-          <p class="muted">아직 연결된 GA4 로그인이 없습니다.</p>
-          {% endfor %}
 
-          <div class="form-actions" style="margin-top:1rem">
-            {% if status.google_oauth_ready %}
-              <a class="btn-link-primary" href="/oauth/ga4/start">GA4 연결</a>
-            {% else %}
-              <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
-            {% endif %}
-          </div>
-        </article>
+              {% for conn in status.meta.connections %}
+              <section class="conn-block">
+                <div class="panel-head" style="margin-bottom:0.4rem">
+                  <strong>{{ conn.label }}</strong>
+                  <span class="muted" style="font-size:0.8rem">{{ conn.status }}</span>
+                </div>
+                {% if conn.selected_accounts %}
+                <ul class="account-selected-list">
+                  {% for acc in conn.selected_accounts %}
+                  <li><strong>{{ acc.name }}</strong> <small>{{ acc.id }}</small></li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+                {% if conn.needs_select and conn.available_accounts %}
+                <form method="post" action="/oauth/meta/select" class="mini-form account-pick" style="margin-top:0.6rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <p class="muted" style="margin:0">이 로그인에서 쓸 광고계정</p>
+                  <div class="account-check-list">
+                    {% for acc in conn.available_accounts %}
+                    <label class="account-check">
+                      <input type="checkbox" name="account_ids" value="{{ acc.id }}"
+                        {% if acc.id in conn.account_ids %}checked{% endif %} />
+                      <span>
+                        <strong>{{ acc.name or acc.id }}</strong>
+                        <small class="muted">{{ acc.id }}</small>
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <button type="submit">선택 저장</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/connections/meta/disconnect" style="margin-top:0.5rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <button type="submit" class="ghost btn-sm">이 Meta 로그인 해제</button>
+                </form>
+              </section>
+              {% else %}
+              <p class="muted">아직 연결된 Meta 로그인이 없습니다.</p>
+              {% endfor %}
 
-        <article class="panel">
-          <div class="panel-head">
-            <h2>X Ads</h2>
-            {% if status.x_ads.needs_reconnect %}
-              <span class="platform-badge">재연결 필요</span>
-            {% elif status.x_ads.connected %}
-              <span class="platform-badge x">연결 {{ status.x_ads.connections|length }}개</span>
-            {% elif status.x_ads.status == 'pending_select' %}
-              <span class="platform-badge">계정 선택 필요</span>
-            {% elif status.x_ads.env_fallback %}
-              <span class="platform-badge">서버 기본값</span>
-            {% else %}
-              <span class="platform-badge">미연결</span>
-            {% endif %}
-          </div>
-          <p class="muted" style="margin-top:0">X(트위터) Ads 계정을 연결하면 캠페인 성과·집행 중 광고에 반영됩니다.</p>
+              <div class="form-actions" style="margin-top:1rem">
+                {% if status.meta_app_ready %}
+                  <a class="btn-link-primary" href="/oauth/meta/start">Meta 로그인 추가</a>
+                {% else %}
+                  <p class="hint-error">Meta 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+                {% endif %}
+              </div>
+            </article>
+          </main>
+        </section>
 
-          {% for conn in status.x_ads.connections %}
-          <section class="conn-block">
-            <div class="panel-head" style="margin-bottom:0.4rem">
-              <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+        {# ── Google (Ads · GSC · GA4) ────────────────────── #}
+        <section class="conn-pane{% if active_tab == 'google' %} is-active{% endif %}"
+          id="connPaneGoogle" role="tabpanel" data-tab="google"
+          aria-labelledby="connTabGoogle"
+          {% if active_tab != 'google' %}hidden{% endif %}>
+          <div class="onboard-card" style="margin-bottom:1rem">
+            <div class="onboard-card__head">
+              <strong>Google 연동 (오픈 베타)</strong>
+              <span class="muted">앱 검증 전에는 Google 동의 화면에 “확인되지 않은 앱” 안내가 보일 수 있습니다. 본인 계정으로 <em>고급 → 계속</em> 후 진행하면 됩니다. 문의는 <a href="/support">고객 지원</a>을 이용해 주세요.</span>
             </div>
-            {% if conn.needs_reconnect %}
-            <p class="hint-error" style="margin:0.35rem 0">X 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
-            {% endif %}
-            {% if conn.selected_accounts and conn.status == 'connected' %}
-            <ul class="account-selected-list">
-              {% for aid in conn.selected_accounts %}
-              <li><strong>{{ aid }}</strong></li>
-              {% endfor %}
-            </ul>
-            {% endif %}
-            {% if conn.needs_select and conn.available_accounts %}
-            <form method="post" action="/oauth/x/select" class="mini-form account-pick" style="margin-top:0.6rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <p class="muted" style="margin:0">추적할 X Ads 계정</p>
-              <div class="account-check-list">
-                {% for acc in conn.available_accounts %}
-                <label class="account-check">
-                  <input type="checkbox" name="account_ids" value="{{ acc.account_id }}"
-                    {% if acc.account_id in conn.account_ids %}checked{% endif %} />
-                  <span>
-                    <strong>{{ acc.name }}</strong>
-                    <small class="muted">{{ acc.account_id }}{% if acc.currency %} · {{ acc.currency }}{% endif %}</small>
-                  </span>
-                </label>
-                {% endfor %}
+          </div>
+
+          <main class="layout layout--conn layout--conn-google">
+            <article class="panel">
+              <div class="panel-head">
+                <h2>Google Ads</h2>
+                {% if status.google_ads.needs_reconnect %}
+                  <span class="platform-badge">재연결 필요</span>
+                {% elif status.google_ads.connected %}
+                  <span class="platform-badge google">연결 {{ status.google_ads.connections|length }}개</span>
+                {% elif status.google_ads.status == 'pending_select' %}
+                  <span class="platform-badge">계정 선택 필요</span>
+                {% elif status.google_ads.env_fallback %}
+                  <span class="platform-badge">서버 기본값</span>
+                {% else %}
+                  <span class="platform-badge">미연결</span>
+                {% endif %}
               </div>
-              <button type="submit">선택 저장</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/connections/x/disconnect" style="margin-top:0.5rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <button type="submit" class="ghost btn-sm">이 X 로그인 해제</button>
-            </form>
-          </section>
-          {% else %}
-          <p class="muted">아직 연결된 X Ads 로그인이 없습니다.</p>
-          {% endfor %}
 
-          <div class="form-actions" style="margin-top:1rem">
-            {% if status.x_oauth_ready %}
-              <a class="btn-link-primary" href="/oauth/x/start">X Ads 연결</a>
-            {% else %}
-              <p class="hint-error">X OAuth 앱 설정(X_CLIENT_ID/SECRET)이 서버에 없습니다. 관리자에게 문의하세요.</p>
-            {% endif %}
-          </div>
-        </article>
-
-        <article class="panel">
-          <div class="panel-head">
-            <h2>TikTok Ads</h2>
-            {% if status.tiktok_ads.needs_reconnect %}
-              <span class="platform-badge">재연결 필요</span>
-            {% elif status.tiktok_ads.connected %}
-              <span class="platform-badge tiktok">연결 {{ status.tiktok_ads.connections|length }}개</span>
-            {% elif status.tiktok_ads.status == 'pending_select' %}
-              <span class="platform-badge">계정 선택 필요</span>
-            {% elif status.tiktok_ads.env_fallback %}
-              <span class="platform-badge">서버 기본값</span>
-            {% else %}
-              <span class="platform-badge">미연결</span>
-            {% endif %}
-          </div>
-          <p class="muted" style="margin-top:0">TikTok Ads 광고주를 연결하면 캠페인 성과·집행 중 광고에 반영됩니다.</p>
-
-          {% for conn in status.tiktok_ads.connections %}
-          <section class="conn-block">
-            <div class="panel-head" style="margin-bottom:0.4rem">
-              <strong>{{ conn.label }}</strong>
-              <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
-            </div>
-            {% if conn.needs_reconnect %}
-            <p class="hint-error" style="margin:0.35rem 0">TikTok 토큰이 무효입니다. 해제 후 다시 연결하세요.</p>
-            {% endif %}
-            {% if conn.selected_accounts and conn.status == 'connected' %}
-            <ul class="account-selected-list">
-              {% for aid in conn.selected_accounts %}
-              <li><strong>{{ aid }}</strong></li>
+              {% for conn in status.google_ads.connections %}
+              <section class="conn-block">
+                <div class="panel-head" style="margin-bottom:0.4rem">
+                  <strong>{{ conn.label }}</strong>
+                  <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+                </div>
+                {% if conn.needs_reconnect %}
+                <p class="hint-error" style="margin:0.35rem 0">토큰이 만료·폐기되었습니다. 이 로그인을 해제한 뒤 다시 Google 로그인 추가를 눌러 주세요.</p>
+                {% if conn.auth_error %}<p class="muted" style="font-size:0.8rem">{{ conn.auth_error }}</p>{% endif %}
+                {% endif %}
+                {% if conn.account_ids and conn.status == 'connected' %}
+                <p class="muted">수집 고객: {{ conn.account_ids | join(', ') }}</p>
+                {% endif %}
+                {% if conn.needs_select and conn.available_customers %}
+                <form method="post" action="/oauth/google/select" class="mini-form account-pick" style="margin-top:0.6rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <p class="muted" style="margin:0">이 Google 계정의 Ads 고객</p>
+                  <div class="account-check-list">
+                    {% for cid in conn.available_customers %}
+                    <label class="account-check">
+                      <input type="checkbox" name="customer_ids" value="{{ cid }}"
+                        {% if cid in conn.account_ids %}checked{% endif %} />
+                      <span><strong>{{ cid }}</strong></span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <label class="muted" for="login_customer_id_{{ conn.id }}">MCC Login Customer ID (선택)</label>
+                  <input id="login_customer_id_{{ conn.id }}" name="login_customer_id" placeholder="없으면 비움" value="{{ conn.login_customer_id or '' }}" />
+                  <button type="submit">선택 저장</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/connections/google/disconnect" style="margin-top:0.5rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <button type="submit" class="ghost btn-sm">이 Google 로그인 해제</button>
+                </form>
+              </section>
+              {% else %}
+              <p class="muted">아직 연결된 Google 로그인이 없습니다.</p>
               {% endfor %}
-            </ul>
-            {% endif %}
-            {% if conn.needs_select and conn.available_accounts %}
-            <form method="post" action="/oauth/tiktok/select" class="mini-form account-pick" style="margin-top:0.6rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <p class="muted" style="margin:0">추적할 TikTok 광고주</p>
-              <div class="account-check-list">
-                {% for acc in conn.available_accounts %}
-                <label class="account-check">
-                  <input type="checkbox" name="account_ids" value="{{ acc.account_id }}"
-                    {% if acc.account_id in conn.account_ids %}checked{% endif %} />
-                  <span>
-                    <strong>{{ acc.name }}</strong>
-                    <small class="muted">{{ acc.account_id }}{% if acc.currency %} · {{ acc.currency }}{% endif %}</small>
-                  </span>
-                </label>
-                {% endfor %}
-              </div>
-              <button type="submit">선택 저장</button>
-            </form>
-            {% endif %}
-            <form method="post" action="/connections/tiktok/disconnect" style="margin-top:0.5rem">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <input type="hidden" name="connection_id" value="{{ conn.id }}" />
-              <button type="submit" class="ghost btn-sm">이 TikTok 로그인 해제</button>
-            </form>
-          </section>
-          {% else %}
-          <p class="muted">아직 연결된 TikTok Ads 로그인이 없습니다.</p>
-          {% endfor %}
 
-          <div class="form-actions" style="margin-top:1rem">
-            {% if status.tiktok_oauth_ready %}
-              <a class="btn-link-primary" href="/oauth/tiktok/start">TikTok Ads 연결</a>
-            {% else %}
-              <p class="hint-error">TikTok 앱 설정(TIKTOK_APP_ID/SECRET)이 서버에 없습니다. 관리자에게 문의하세요.</p>
-            {% endif %}
-          </div>
-        </article>
-      </main>
+              <div class="form-actions" style="margin-top:1rem">
+                {% if status.google_oauth_ready %}
+                  <a class="btn-link-primary" href="/oauth/google/start">Google 로그인 추가</a>
+                {% else %}
+                  <p class="hint-error">Google Ads 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+                {% endif %}
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <h2>검색 (Search Console)</h2>
+                {% if status.google_search_console.needs_reconnect %}
+                  <span class="platform-badge">재연결 필요</span>
+                {% elif status.google_search_console.connected %}
+                  <span class="platform-badge google">연결 {{ status.google_search_console.connections|length }}개</span>
+                {% elif status.google_search_console.status == 'pending_select' %}
+                  <span class="platform-badge">사이트 선택 필요</span>
+                {% else %}
+                  <span class="platform-badge">미연결</span>
+                {% endif %}
+              </div>
+              <p class="muted" style="margin-top:0">홈페이지·블로그·가게 페이지를 Search Console에 등록·소유 확인한 뒤 연결하면, <a href="/seo">검색 노출</a>에서 키워드 성과를 볼 수 있습니다.</p>
+
+              {% for conn in status.google_search_console.connections %}
+              <section class="conn-block">
+                <div class="panel-head" style="margin-bottom:0.4rem">
+                  <strong>{{ conn.label }}</strong>
+                  <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+                </div>
+                {% if conn.needs_reconnect %}
+                <p class="hint-error" style="margin:0.35rem 0">Search Console 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
+                {% endif %}
+                {% if conn.selected_sites and conn.status == 'connected' %}
+                <ul class="account-selected-list">
+                  {% for url in conn.selected_sites %}
+                  <li><strong>{{ url }}</strong></li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+                {% if conn.needs_select and conn.available_sites %}
+                <form method="post" action="/oauth/gsc/select" class="mini-form account-pick" style="margin-top:0.6rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <p class="muted" style="margin:0">추적할 Search Console 속성</p>
+                  <div class="account-check-list">
+                    {% for site in conn.available_sites %}
+                    <label class="account-check">
+                      <input type="checkbox" name="site_urls" value="{{ site.site_url }}"
+                        {% if site.site_url in conn.account_ids %}checked{% endif %} />
+                      <span>
+                        <strong>{{ site.site_url }}</strong>
+                        {% if site.permission_level %}<small class="muted">{{ site.permission_level }}</small>{% endif %}
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <button type="submit">선택 저장</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/connections/gsc/disconnect" style="margin-top:0.5rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <button type="submit" class="ghost btn-sm">이 Search Console 로그인 해제</button>
+                </form>
+              </section>
+              {% else %}
+              <p class="muted">아직 연결된 Search Console 로그인이 없습니다.</p>
+              {% endfor %}
+
+              <div class="form-actions" style="margin-top:1rem">
+                {% if status.google_oauth_ready %}
+                  <a class="btn-link-primary" href="/oauth/gsc/start">Search Console 연결</a>
+                {% else %}
+                  <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+                {% endif %}
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-head">
+                <h2>웹 분석 (GA4)</h2>
+                {% if status.google_analytics.needs_reconnect %}
+                  <span class="platform-badge">재연결 필요</span>
+                {% elif status.google_analytics.connected %}
+                  <span class="platform-badge google">연결 {{ status.google_analytics.connections|length }}개</span>
+                {% elif status.google_analytics.status == 'pending_select' %}
+                  <span class="platform-badge">속성 선택 필요</span>
+                {% else %}
+                  <span class="platform-badge">미연결</span>
+                {% endif %}
+              </div>
+              <p class="muted" style="margin-top:0">Google Analytics 4 속성을 연결하면 최근 7일 세션·활성 사용자를 연동 화면에서 바로 확인할 수 있습니다.</p>
+
+              {% for conn in status.google_analytics.connections %}
+              <section class="conn-block">
+                <div class="panel-head" style="margin-bottom:0.4rem">
+                  <strong>{{ conn.label }}</strong>
+                  <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+                </div>
+                {% if conn.needs_reconnect %}
+                <p class="hint-error" style="margin:0.35rem 0">GA4 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
+                {% endif %}
+                {% if conn.selected_properties and conn.status == 'connected' %}
+                <ul class="account-selected-list">
+                  {% for pid in conn.selected_properties %}
+                  <li>
+                    <strong>속성 {{ pid }}</strong>
+                    {% set m = (conn.metrics_7d or {}).get(pid) %}
+                    {% if m and not m.error %}
+                    <small class="muted"> · 7일 세션 {{ m.sessions|int }} · 활성사용자 {{ m.active_users|int }}</small>
+                    {% elif m and m.error %}
+                    <small class="muted"> · 수치 조회 실패</small>
+                    {% endif %}
+                  </li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+                {% if conn.needs_select and conn.available_properties %}
+                <form method="post" action="/oauth/ga4/select" class="mini-form account-pick" style="margin-top:0.6rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <p class="muted" style="margin:0">추적할 GA4 속성</p>
+                  <div class="account-check-list">
+                    {% for prop in conn.available_properties %}
+                    <label class="account-check">
+                      <input type="checkbox" name="property_ids" value="{{ prop.property_id }}"
+                        {% if prop.property_id in conn.account_ids %}checked{% endif %} />
+                      <span>
+                        <strong>{{ prop.display_name }}</strong>
+                        <small class="muted">{{ prop.property_id }}{% if prop.account %} · {{ prop.account }}{% endif %}</small>
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <button type="submit">선택 저장</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/connections/ga4/disconnect" style="margin-top:0.5rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <button type="submit" class="ghost btn-sm">이 GA4 로그인 해제</button>
+                </form>
+              </section>
+              {% else %}
+              <p class="muted">아직 연결된 GA4 로그인이 없습니다.</p>
+              {% endfor %}
+
+              <div class="form-actions" style="margin-top:1rem">
+                {% if status.google_oauth_ready %}
+                  <a class="btn-link-primary" href="/oauth/ga4/start">GA4 연결</a>
+                {% else %}
+                  <p class="hint-error">Google OAuth 앱 설정이 서버에 없습니다. 관리자에게 문의하세요.</p>
+                {% endif %}
+              </div>
+            </article>
+          </main>
+        </section>
+
+        {# ── X Ads ──────────────────────────────────────── #}
+        <section class="conn-pane{% if active_tab == 'x' %} is-active{% endif %}"
+          id="connPaneX" role="tabpanel" data-tab="x"
+          aria-labelledby="connTabX"
+          {% if active_tab != 'x' %}hidden{% endif %}>
+          <main class="layout layout--conn">
+            <article class="panel">
+              <div class="panel-head">
+                <h2>X Ads</h2>
+                {% if status.x_ads.needs_reconnect %}
+                  <span class="platform-badge">재연결 필요</span>
+                {% elif status.x_ads.connected %}
+                  <span class="platform-badge x">연결 {{ status.x_ads.connections|length }}개</span>
+                {% elif status.x_ads.status == 'pending_select' %}
+                  <span class="platform-badge">계정 선택 필요</span>
+                {% elif status.x_ads.env_fallback %}
+                  <span class="platform-badge">서버 기본값</span>
+                {% else %}
+                  <span class="platform-badge">미연결</span>
+                {% endif %}
+              </div>
+              <p class="muted" style="margin-top:0">X(트위터) Ads 계정을 연결하면 캠페인 성과·집행 중 광고에 반영됩니다.</p>
+
+              {% for conn in status.x_ads.connections %}
+              <section class="conn-block">
+                <div class="panel-head" style="margin-bottom:0.4rem">
+                  <strong>{{ conn.label }}</strong>
+                  <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+                </div>
+                {% if conn.needs_reconnect %}
+                <p class="hint-error" style="margin:0.35rem 0">X 토큰이 만료되었습니다. 해제 후 다시 연결하세요.</p>
+                {% endif %}
+                {% if conn.selected_accounts and conn.status == 'connected' %}
+                <ul class="account-selected-list">
+                  {% for aid in conn.selected_accounts %}
+                  <li><strong>{{ aid }}</strong></li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+                {% if conn.needs_select and conn.available_accounts %}
+                <form method="post" action="/oauth/x/select" class="mini-form account-pick" style="margin-top:0.6rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <p class="muted" style="margin:0">추적할 X Ads 계정</p>
+                  <div class="account-check-list">
+                    {% for acc in conn.available_accounts %}
+                    <label class="account-check">
+                      <input type="checkbox" name="account_ids" value="{{ acc.account_id }}"
+                        {% if acc.account_id in conn.account_ids %}checked{% endif %} />
+                      <span>
+                        <strong>{{ acc.name }}</strong>
+                        <small class="muted">{{ acc.account_id }}{% if acc.currency %} · {{ acc.currency }}{% endif %}</small>
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <button type="submit">선택 저장</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/connections/x/disconnect" style="margin-top:0.5rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <button type="submit" class="ghost btn-sm">이 X 로그인 해제</button>
+                </form>
+              </section>
+              {% else %}
+              <p class="muted">아직 연결된 X Ads 로그인이 없습니다.</p>
+              {% endfor %}
+
+              <div class="form-actions" style="margin-top:1rem">
+                {% if status.x_oauth_ready %}
+                  <a class="btn-link-primary" href="/oauth/x/start">X Ads 연결</a>
+                {% else %}
+                  <p class="hint-error">X OAuth 앱 설정(X_CLIENT_ID/SECRET)이 서버에 없습니다. 관리자에게 문의하세요.</p>
+                {% endif %}
+              </div>
+            </article>
+          </main>
+        </section>
+
+        {# ── TikTok Ads ─────────────────────────────────── #}
+        <section class="conn-pane{% if active_tab == 'tiktok' %} is-active{% endif %}"
+          id="connPaneTiktok" role="tabpanel" data-tab="tiktok"
+          aria-labelledby="connTabTiktok"
+          {% if active_tab != 'tiktok' %}hidden{% endif %}>
+          <main class="layout layout--conn">
+            <article class="panel">
+              <div class="panel-head">
+                <h2>TikTok Ads</h2>
+                {% if status.tiktok_ads.needs_reconnect %}
+                  <span class="platform-badge">재연결 필요</span>
+                {% elif status.tiktok_ads.connected %}
+                  <span class="platform-badge tiktok">연결 {{ status.tiktok_ads.connections|length }}개</span>
+                {% elif status.tiktok_ads.status == 'pending_select' %}
+                  <span class="platform-badge">계정 선택 필요</span>
+                {% elif status.tiktok_ads.env_fallback %}
+                  <span class="platform-badge">서버 기본값</span>
+                {% else %}
+                  <span class="platform-badge">미연결</span>
+                {% endif %}
+              </div>
+              <p class="muted" style="margin-top:0">TikTok Ads 광고주를 연결하면 캠페인 성과·집행 중 광고에 반영됩니다.</p>
+
+              {% for conn in status.tiktok_ads.connections %}
+              <section class="conn-block">
+                <div class="panel-head" style="margin-bottom:0.4rem">
+                  <strong>{{ conn.label }}</strong>
+                  <span class="muted" style="font-size:0.8rem">{% if conn.needs_reconnect %}재연결 필요{% else %}{{ conn.status }}{% endif %}</span>
+                </div>
+                {% if conn.needs_reconnect %}
+                <p class="hint-error" style="margin:0.35rem 0">TikTok 토큰이 무효입니다. 해제 후 다시 연결하세요.</p>
+                {% endif %}
+                {% if conn.selected_accounts and conn.status == 'connected' %}
+                <ul class="account-selected-list">
+                  {% for aid in conn.selected_accounts %}
+                  <li><strong>{{ aid }}</strong></li>
+                  {% endfor %}
+                </ul>
+                {% endif %}
+                {% if conn.needs_select and conn.available_accounts %}
+                <form method="post" action="/oauth/tiktok/select" class="mini-form account-pick" style="margin-top:0.6rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <p class="muted" style="margin:0">추적할 TikTok 광고주</p>
+                  <div class="account-check-list">
+                    {% for acc in conn.available_accounts %}
+                    <label class="account-check">
+                      <input type="checkbox" name="account_ids" value="{{ acc.account_id }}"
+                        {% if acc.account_id in conn.account_ids %}checked{% endif %} />
+                      <span>
+                        <strong>{{ acc.name }}</strong>
+                        <small class="muted">{{ acc.account_id }}{% if acc.currency %} · {{ acc.currency }}{% endif %}</small>
+                      </span>
+                    </label>
+                    {% endfor %}
+                  </div>
+                  <button type="submit">선택 저장</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/connections/tiktok/disconnect" style="margin-top:0.5rem">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <input type="hidden" name="connection_id" value="{{ conn.id }}" />
+                  <button type="submit" class="ghost btn-sm">이 TikTok 로그인 해제</button>
+                </form>
+              </section>
+              {% else %}
+              <p class="muted">아직 연결된 TikTok Ads 로그인이 없습니다.</p>
+              {% endfor %}
+
+              <div class="form-actions" style="margin-top:1rem">
+                {% if status.tiktok_oauth_ready %}
+                  <a class="btn-link-primary" href="/oauth/tiktok/start">TikTok Ads 연결</a>
+                {% else %}
+                  <p class="hint-error">TikTok 앱 설정(TIKTOK_APP_ID/SECRET)이 서버에 없습니다. 관리자에게 문의하세요.</p>
+                {% endif %}
+              </div>
+            </article>
+          </main>
+        </section>
+      </div>
     </div>
   </div>
   {% include "_notify_modal.html" %}
@@ -510,5 +614,59 @@
   {% include "_sticky_mobile.html" %}
   <script src="/static/notify.js?v=20261207oauth1"></script>
   <script src="/static/shell.js?v=20261211todo1"></script>
+  <script>
+  (function () {
+    var VALID = { meta: 1, google: 1, x: 1, tiktok: 1 };
+    var index = document.getElementById("connIndex");
+    if (!index) return;
+
+    function flashTabHint() {
+      var el = document.getElementById("flashBootstrap");
+      if (!el) return null;
+      try {
+        var data = JSON.parse(el.textContent || "{}");
+        var msg = String((data && data.message) || "");
+        var href = String((data && data.action && data.action.href) || "");
+        if (/ga4|analytics|search console|gsc|google/i.test(msg + " " + href)) return "google";
+        if (/tiktok/i.test(msg + " " + href)) return "tiktok";
+        if (/\bx\b|x ads|twitter/i.test(msg + " " + href)) return "x";
+        if (/meta|facebook/i.test(msg + " " + href)) return "meta";
+      } catch (_) {}
+      return null;
+    }
+
+    function setTab(tab, push) {
+      if (!VALID[tab]) tab = "meta";
+      index.querySelectorAll(".conn-index__btn").forEach(function (btn) {
+        var on = btn.getAttribute("data-tab") === tab;
+        btn.classList.toggle("is-active", on);
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      document.querySelectorAll(".conn-pane").forEach(function (pane) {
+        var on = pane.getAttribute("data-tab") === tab;
+        pane.classList.toggle("is-active", on);
+        if (on) pane.removeAttribute("hidden");
+        else pane.setAttribute("hidden", "");
+      });
+      if (push) {
+        var url = new URL(window.location.href);
+        url.searchParams.set("tab", tab);
+        history.replaceState(null, "", url.pathname + "?" + url.searchParams.toString() + url.hash);
+      }
+    }
+
+    index.addEventListener("click", function (e) {
+      var btn = e.target.closest(".conn-index__btn");
+      if (!btn || !index.contains(btn)) return;
+      setTab(btn.getAttribute("data-tab"), true);
+    });
+
+    var params = new URLSearchParams(window.location.search);
+    var fromQuery = params.get("tab");
+    var fromFlash = flashTabHint();
+    if (fromQuery && VALID[fromQuery]) setTab(fromQuery, false);
+    else if (fromFlash) setTab(fromFlash, true);
+  })();
+  </script>
 </body>
 </html>

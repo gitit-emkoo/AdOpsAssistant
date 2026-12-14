@@ -1256,6 +1256,88 @@ th.num, td.num {
   border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 .conn-block:first-of-type { border-top: 0; padding-top: 0; }
+
+/* Connections channel index */
+.conn-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1rem;
+  padding: 0.3rem;
+  background: #eef2f7;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.conn-index__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 550;
+  cursor: pointer;
+  box-shadow: none;
+}
+.conn-index__btn:hover {
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--ink);
+}
+.conn-index__btn.is-active {
+  background: #fff;
+  color: var(--ink);
+  font-weight: 650;
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(10, 37, 64, 0.1);
+}
+.conn-index__count {
+  min-width: 1.25rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #2960e2) 14%, transparent);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.conn-index__count.is-empty {
+  background: transparent;
+  color: var(--ink-3, #8a93a6);
+  font-weight: 500;
+}
+.conn-index__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #d97706;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.18);
+}
+.conn-panes { min-width: 0; }
+.conn-pane[hidden] { display: none !important; }
+.layout--conn {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 42rem;
+}
+.layout--conn-google {
+  max-width: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.layout--conn-google > .panel:last-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 860px) {
+  .layout--conn-google { grid-template-columns: minmax(0, 1fr); }
+  .layout--conn-google > .panel:last-child { grid-column: auto; }
+  .conn-index { gap: 0.25rem; }
+  .conn-index__btn { flex: 1 1 calc(50% - 0.25rem); justify-content: center; }
+}
+
 .check-row {
   display: flex;
   align-items: center;
