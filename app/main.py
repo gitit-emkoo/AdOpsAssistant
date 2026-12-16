@@ -1251,7 +1251,7 @@ def onboarding_profile_submit(
             "/onboarding/profile?error=" + quote(str(exc)[:160]),
             status_code=303,
         )
-    return RedirectResponse("/connections?tab=google&onboarding=1", status_code=303)
+    return RedirectResponse("/connections?onboarding=1", status_code=303)
 
 
 @app.get("/", response_class=HTMLResponse)
