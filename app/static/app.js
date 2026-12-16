@@ -117,7 +117,7 @@ function formatCollectErrors(errors) {
       lower.includes("access token") ||
       lower.includes("oauthexception")
     ) {
-      hints.push("Meta 토큰이 만료됐습니다. 연동 설정에서 Meta를 다시 연결하세요.");
+      hints.push("Meta 로그인이 끊겼습니다. 계정 연동에서 Meta를 다시 연결하세요.");
     } else if (lower.includes("google")) {
       hints.push(`Google 수집 실패: ${text.slice(0, 160)}`);
     } else if (lower.includes("meta")) {
@@ -1561,11 +1561,13 @@ function classifyAdsError(note) {
     text.includes("Session has expired") ||
     lower.includes("access token") ||
     lower.includes("oauthexception") ||
+    lower.includes("invalidated") ||
     lower.includes("meta")
   ) {
     return {
       provider: "meta",
-      message: "Meta 토큰이 만료되어 Meta 캠페인을 못 불러왔습니다.",
+      message:
+        "Meta 로그인이 만료되었거나 세션이 끊겼습니다. 계정 연동에서 Meta를 다시 연결해 주세요.",
     };
   }
   return { provider: "other", message: text.slice(0, 180) };
@@ -1601,18 +1603,15 @@ function renderActiveAdsErrors(errors, board) {
     .join("");
   const actions = [
     hasMeta
-      ? `<button type="button" class="ghost btn-sm open-guide" data-focus="meta">Meta 장기 토큰으로 교환</button>`
+      ? `<a class="btn-link-primary btn-sm" href="/connections?tab=meta">Meta 다시 연결</a>`
       : "",
     hasGoogle
-      ? `<button type="button" class="ghost btn-sm open-guide" data-focus="google">Google 해결 방법</button>`
+      ? `<a class="ghost btn-sm" href="/connections?tab=google">Google 다시 연결</a>`
       : "",
   ]
     .filter(Boolean)
     .join("");
   errorsWrap.innerHTML = `${messages}<div class="active-ads-error-actions">${actions}</div>`;
-  errorsWrap.querySelectorAll(".open-guide").forEach((btn) => {
-    btn.addEventListener("click", () => openTokenModal(btn.dataset.focus));
-  });
 }
 
 function activeMetricKeys() {
