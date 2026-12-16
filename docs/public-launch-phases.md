@@ -136,12 +136,17 @@
 
 ---
 
-## Phase 4 — Meta 공개 점검 `[맨 마지막 · 콘솔 검수 대기]`
+## Phase 4 — Meta 공개 점검 `[콘솔 검수 진행]`
+
+상세: [`docs/phase4-meta-live.md`](phase4-meta-live.md) · 팩 출력 `scripts/print_meta_review_pack.py`
 
 - [ ] Meta 앱 **Live** + `ads_read` / `business_management` Advanced Access 검수
+- [ ] Business Verification (+ 필요 시 Access Verification)
 - [x] 프로덕션 콜백: `https://adpulse.coreset.im/oauth/meta/callback` (서버 `APP_BASE_URL` 확인)
 - [x] 서버 `META_APP_ID` / `META_APP_SECRET` 설정됨 · 연동 UI(`/connections`) 노출
-- [x] 장기 토큰 안내 유지 (재연결 UX)
+- [x] OAuth 연결 시 장기 토큰(~60일) 자동 교환 · 무효 시 재연결 UX
+- [x] 2026-12-16 스모크: Meta 재연결·계정 선택·Insights 호출 OK (집행 없으면 0행 정상)
+
 
 ---
 
