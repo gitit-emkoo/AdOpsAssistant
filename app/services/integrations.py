@@ -70,7 +70,12 @@ def _update_env_value(key: str, value: str) -> None:
     get_settings.cache_clear()
 
 
-def debug_meta_token(settings: Settings | None = None) -> dict[str, Any]:
+def debug_meta_token(
+    settings: Settings | None = None,
+    *,
+    persist: bool = True,
+    update_env: bool = True,
+) -> dict[str, Any]:
     settings = settings or get_settings()
     ensure_integration_table()
 
@@ -87,12 +92,13 @@ def debug_meta_token(settings: Settings | None = None) -> dict[str, Any]:
             "token_type": None,
             "can_extend": bool(settings.meta_app_id and settings.meta_app_secret),
         }
-        _save_status("meta", "missing", message=result["message"])
+        if persist:
+            _save_status("meta", "missing", message=result["message"])
         return result
 
     if not settings.meta_app_id or not settings.meta_app_secret:
         # App ID/Secret 없어도 토큰 자체 유효성은 Graph 호출로 확인
-        return _probe_meta_token_without_app(settings)
+        return _probe_meta_token_without_app(settings, persist=persist)
 
     app_token = f"{settings.meta_app_id}|{settings.meta_app_secret}"
     try:
@@ -121,7 +127,8 @@ def debug_meta_token(settings: Settings | None = None) -> dict[str, Any]:
             "token_type": None,
             "can_extend": True,
         }
-        _save_status("meta", "error", message=result["message"])
+        if persist:
+            _save_status("meta", "error", message=result["message"])
         return result
 
     if not info.get("is_valid", False):
@@ -137,7 +144,8 @@ def debug_meta_token(settings: Settings | None = None) -> dict[str, Any]:
             "token_type": "invalid",
             "can_extend": True,
         }
-        _save_status("meta", "expired", token_type="invalid", message=result["message"])
+        if persist:
+            _save_status("meta", "expired", token_type="invalid", message=result["message"])
         return result
 
     expires_at = None
@@ -172,14 +180,15 @@ def debug_meta_token(settings: Settings | None = None) -> dict[str, Any]:
         "can_extend": True,
         "scopes": info.get("scopes") or [],
     }
-    _save_status(
-        "meta",
-        status,
-        expires_at=expires_at,
-        token_type=token_type,
-        message=message,
-    )
-    if expires_at:
+    if persist:
+        _save_status(
+            "meta",
+            status,
+            expires_at=expires_at,
+            token_type=token_type,
+            message=message,
+        )
+    if update_env and expires_at:
         _update_env_value("META_TOKEN_EXPIRES_AT", expires_at)
     return result
 
@@ -189,6 +198,7 @@ def extend_meta_token(
     *,
     user_id: int | None = None,
     connection_key: str = "default",
+    connection_id: int | None = None,
 ) -> dict[str, Any]:
     settings = get_settings()
     if not settings.meta_app_id or not settings.meta_app_secret:
@@ -198,11 +208,50 @@ def extend_meta_token(
         }
 
     token = (short_token or "").strip()
-    if not token and user_id is not None:
-        from app.services.connections import get_connection
+    conn = None
+    if user_id is not None:
+        from app.services.connections import get_connection, list_connections
 
-        conn = get_connection(int(user_id), "meta", connection_key=connection_key)
-        token = ((conn or {}).get("access_token") or "").strip()
+        if connection_id is not None:
+            conn = get_connection(int(user_id), "meta", connection_id=int(connection_id))
+        elif connection_key and connection_key != "default":
+            conn = get_connection(int(user_id), "meta", connection_key=connection_key)
+        else:
+            ready = [
+                c
+                for c in list_connections(int(user_id), "meta")
+                if c and c.get("access_token")
+            ]
+            if len(ready) > 1 and not token:
+                results = [
+                    extend_meta_token(
+                        None,
+                        user_id=int(user_id),
+                        connection_id=int(item["id"]),
+                    )
+                    for item in ready
+                ]
+                ok = all(r.get("ok") for r in results)
+                return {
+                    "ok": ok,
+                    "results": results,
+                    "message": (
+                        "연결된 Meta 로그인 토큰을 각각 교환했습니다."
+                        if ok
+                        else "일부 Meta 로그인 토큰 교환에 실패했습니다."
+                    ),
+                    "error": None if ok else "일부 Meta 로그인 토큰 교환에 실패했습니다.",
+                }
+            if len(ready) > 1 and token:
+                return {
+                    "ok": False,
+                    "error": "Meta 로그인이 여러 개입니다. 계정 연동에서 해당 로그인을 다시 연결하세요.",
+                }
+            conn = ready[0] if ready else get_connection(int(user_id), "meta")
+        if not token:
+            token = ((conn or {}).get("access_token") or "").strip()
+        if conn and conn.get("connection_key"):
+            connection_key = str(conn.get("connection_key"))
     if not token:
         token = (settings.meta_access_token or "").strip()
     if not token:
@@ -248,13 +297,17 @@ def extend_meta_token(
     if user_id is not None:
         from app.services.connections import upsert_connection
 
+        selected = (conn or {}).get("account_ids_list") or []
         upsert_connection(
             int(user_id),
             "meta",
             connection_key=connection_key or "default",
+            label=str((conn or {}).get("label") or ""),
             access_token=long_token,
             expires_at=expires_at,
-            status="connected",
+            account_ids=selected,
+            status="connected" if selected else "pending_select",
+            meta_json=(conn or {}).get("meta") or {},
         )
         return {
             "ok": True,
@@ -277,7 +330,41 @@ def extend_meta_token(
     }
 
 
-def google_status(settings: Settings | None = None) -> dict[str, Any]:
+def google_status(
+    settings: Settings | None = None,
+    *,
+    user_id: int | None = None,
+) -> dict[str, Any]:
+    if user_id is not None:
+        from app.services.connections import connection_status_summary
+
+        summary = connection_status_summary(int(user_id)).get("google_ads") or {}
+        if summary.get("needs_reconnect"):
+            return {
+                "provider": "google_ads",
+                "configured": True,
+                "status": "expired",
+                "level": "danger",
+                "title": "Google Ads 재연결 필요",
+                "message": "Google 로그인이 만료되었거나 권한이 해제됐습니다. 계정 연동에서 다시 연결하세요.",
+            }
+        if summary.get("connected") or summary.get("env_fallback"):
+            return {
+                "provider": "google_ads",
+                "configured": True,
+                "status": "ok",
+                "level": "ok",
+                "title": "Google Ads 연결됨",
+                "message": "Refresh Token 기반이라 보통 장기 유지됩니다. 권한 오류 시 OAuth를 다시 실행하세요.",
+            }
+        return {
+            "provider": "google_ads",
+            "configured": False,
+            "status": "missing",
+            "level": "warn",
+            "title": "Google Ads 미연동",
+            "message": "계정 연동에서 Google Ads를 연결하세요.",
+        }
     settings = settings or get_settings()
     if not settings.google_ads_configured:
         return {
@@ -298,13 +385,119 @@ def google_status(settings: Settings | None = None) -> dict[str, Any]:
     }
 
 
-def integration_overview() -> dict[str, Any]:
-    meta = debug_meta_token()
-    google = google_status()
+def _rank_meta_status(item: dict[str, Any]) -> int:
+    order = {
+        "expired": 0,
+        "error": 1,
+        "missing": 2,
+        "expiring_soon": 3,
+        "unknown": 4,
+        "ok": 5,
+    }
+    return order.get(str(item.get("status") or ""), 4)
+
+
+def meta_status_for_user(user_id: int) -> dict[str, Any]:
+    """사용자 Meta 연결 상태를 연결 단위로 본다. 서버 .env 토큰과 섞지 않는다."""
+    from app.services.connections import connection_status_summary, list_connections
+
+    summary = connection_status_summary(int(user_id)).get("meta") or {}
+    conns = [c for c in list_connections(int(user_id), "meta") if c]
+    token_conns = [c for c in conns if c.get("access_token")]
+    if not token_conns:
+        if summary.get("env_fallback"):
+            return debug_meta_token()
+        return {
+            "provider": "meta",
+            "configured": False,
+            "status": "missing",
+            "level": "warn",
+            "title": "Meta 미연동",
+            "message": "계정 연동에서 Meta를 연결하세요.",
+            "expires_at": None,
+            "days_left": None,
+            "token_type": None,
+            "can_extend": False,
+        }
+
+    results: list[dict[str, Any]] = []
+    for conn in token_conns:
+        label = conn.get("label") or conn.get("connection_key") or "Meta"
+        expires_at = conn.get("expires_at")
+        days_left = _days_left(expires_at)
+        if conn.get("status") == "needs_reconnect":
+            item = {
+                "provider": "meta",
+                "configured": True,
+                "status": "expired",
+                "level": "danger",
+                "title": "Meta 재연결 필요",
+                "message": "Meta 로그인이 만료되었거나 세션이 무효입니다. 계정 연동에서 다시 연결하세요.",
+                "expires_at": expires_at,
+                "days_left": 0,
+                "token_type": "invalid",
+                "can_extend": False,
+            }
+        else:
+            status, level, title, message = _classify(
+                days_left, has_token=True, token_type="long" if days_left and days_left > 2 else None
+            )
+            if days_left is None:
+                status, level, title, message = (
+                    "ok",
+                    "ok",
+                    "Meta 연결됨",
+                    "Meta 로그인이 연결되어 있습니다. 권한 오류가 나면 다시 연결하세요.",
+                )
+            item = {
+                "provider": "meta",
+                "configured": True,
+                "status": status,
+                "level": level,
+                "title": title,
+                "message": message,
+                "expires_at": expires_at,
+                "days_left": days_left,
+                "token_type": "long" if days_left and days_left > 2 else None,
+                "can_extend": False,
+            }
+        item["connection_id"] = conn.get("id")
+        item["connection_label"] = label
+        results.append(item)
+
+    worst = sorted(results, key=_rank_meta_status)[0]
+    if len(results) > 1 and worst.get("status") in {"expired", "error", "expiring_soon"}:
+        label = worst.get("connection_label") or "Meta"
+        worst = dict(worst)
+        worst["title"] = f"{worst.get('title')} ({label})"
+    worst["connections"] = [
+        {
+            "id": r.get("connection_id"),
+            "label": r.get("connection_label"),
+            "status": r.get("status"),
+            "days_left": r.get("days_left"),
+        }
+        for r in results
+    ]
+    return worst
+
+
+def integration_overview(user_id: int | None = None) -> dict[str, Any]:
+    if user_id is not None:
+        meta = meta_status_for_user(int(user_id))
+        google = google_status(user_id=int(user_id))
+    else:
+        meta = debug_meta_token()
+        google = google_status()
     alerts = []
+    alert_statuses = (
+        {"expired", "error", "expiring_soon"}
+        if user_id is not None
+        else {"missing", "expired", "error", "expiring_soon"}
+    )
     for item in (meta, google):
         # 상단 알림은 실제 장애/만료 임박만 표시
-        if item.get("status") in {"missing", "expired", "error", "expiring_soon"}:
+        if item.get("status") in alert_statuses:
             alerts.append(item)
         elif item.get("level") == "danger":
             alerts.append(item)
@@ -346,7 +539,9 @@ def token_guide() -> dict[str, Any]:
     }
 
 
-def _probe_meta_token_without_app(settings: Settings) -> dict[str, Any]:
+def _probe_meta_token_without_app(
+    settings: Settings, *, persist: bool = True
+) -> dict[str, Any]:
     """App 자격증명 없이 토큰이 실제로 살아 있는지 확인합니다."""
     with get_conn() as conn:
         row = conn.execute(
@@ -354,17 +549,12 @@ def _probe_meta_token_without_app(settings: Settings) -> dict[str, Any]:
         ).fetchone()
     expires_at = (row["expires_at"] if row else None) or settings.meta_token_expires_at or None
     days_left = _days_left(expires_at)
-    accounts = list(settings.meta_ad_account_ids)
-    account = accounts[0] if accounts else ""
-
     try:
         with httpx.Client(timeout=20) as client:
-            target = account or "me"
-            fields = "id,name" if account else "id,name"
             resp = client.get(
-                f"https://graph.facebook.com/{settings.meta_api_version}/{target}",
+                f"https://graph.facebook.com/{settings.meta_api_version}/me",
                 params={
-                    "fields": fields,
+                    "fields": "id,name",
                     "access_token": settings.meta_access_token,
                 },
             )
@@ -390,13 +580,14 @@ def _probe_meta_token_without_app(settings: Settings) -> dict[str, Any]:
                         "can_extend": False,
                         "needs_app_credentials": True,
                     }
-                    _save_status(
-                        "meta",
-                        "expired",
-                        expires_at=expires_at,
-                        token_type="invalid",
-                        message=result["message"],
-                    )
+                    if persist:
+                        _save_status(
+                            "meta",
+                            "expired",
+                            expires_at=expires_at,
+                            token_type="invalid",
+                            message=result["message"],
+                        )
                     return result
                 result = {
                     "provider": "meta",
@@ -411,7 +602,8 @@ def _probe_meta_token_without_app(settings: Settings) -> dict[str, Any]:
                     "can_extend": False,
                     "needs_app_credentials": True,
                 }
-                _save_status("meta", "error", expires_at=expires_at, message=result["message"])
+                if persist:
+                    _save_status("meta", "error", expires_at=expires_at, message=result["message"])
                 return result
     except Exception as exc:  # noqa: BLE001
         result = {
@@ -427,7 +619,8 @@ def _probe_meta_token_without_app(settings: Settings) -> dict[str, Any]:
             "can_extend": False,
             "needs_app_credentials": True,
         }
-        _save_status("meta", "error", expires_at=expires_at, message=result["message"])
+        if persist:
+            _save_status("meta", "error", expires_at=expires_at, message=result["message"])
         return result
 
     # 토큰은 유효. 만료일 정확 확인은 App ID/Secret 필요 → 노란불
@@ -455,13 +648,14 @@ def _probe_meta_token_without_app(settings: Settings) -> dict[str, Any]:
         "can_extend": False,
         "needs_app_credentials": True,
     }
-    _save_status(
-        "meta",
-        status,
-        expires_at=expires_at,
-        token_type=result["token_type"],
-        message=message,
-    )
+    if persist:
+        _save_status(
+            "meta",
+            status,
+            expires_at=expires_at,
+            token_type=result["token_type"],
+            message=message,
+        )
     return result
 
 

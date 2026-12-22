@@ -4,6 +4,7 @@
 {% set _google_ok = (connections.google_ads.connected if connections is defined and connections.google_ads is defined else google_ready | default(false)) %}
 {% set _google_re = (connections.google_ads.needs_reconnect if connections is defined and connections.google_ads is defined else false) %}
 {% set _meta_ok = (connections.meta.connected if connections is defined and connections.meta is defined else meta_ready | default(false)) %}
+{% set _meta_re = (connections.meta.needs_reconnect if connections is defined and connections.meta is defined else false) %}
 {% set _gsc_ok = (connections.google_search_console.connected if connections is defined and connections.google_search_console is defined else false) %}
 {% set _gsc_re = (connections.google_search_console.needs_reconnect if connections is defined and connections.google_search_console is defined else false) %}
 {% set _meta_warn = (meta_status is defined and meta_status and (meta_status.level == 'warn' or meta_status.status == 'expiring_soon')) %}
@@ -25,8 +26,8 @@
       <i class="tl-dot {% if _gsc_re %}is-warn{% elif _gsc_ok %}is-ok{% else %}is-bad{% endif %}"></i>
       <span>SEO</span>
     </a>
-    <a class="tl" href="/connections" title="Meta {% if _meta_ok %}{% if _meta_warn %}주의{% else %}연결{% endif %}{% else %}문제{% endif %}">
-      <i class="tl-dot {% if not _meta_ok %}is-bad{% elif _meta_warn %}is-warn{% else %}is-ok{% endif %}"></i>
+    <a class="tl" href="/connections?tab=meta" title="Meta {% if _meta_re %}재연결 필요{% elif _meta_ok %}{% if _meta_warn %}주의{% else %}연결{% endif %}{% else %}문제{% endif %}">
+      <i class="tl-dot {% if _meta_re %}is-warn{% elif not _meta_ok %}is-bad{% elif _meta_warn %}is-warn{% else %}is-ok{% endif %}"></i>
       <span>Meta</span>
     </a>
   </div>

@@ -387,21 +387,55 @@ def fetch_google_ad_groups(
     account_id: str | None = None,
 ) -> list[dict]:
     """캠페인 아래 광고그룹(광고세트에 해당) + 해당일 성과."""
-    customer_ids = settings.google_ads_customer_ids
-    if account_id:
-        customer_id = account_id.replace("-", "")
-    elif customer_ids:
-        customer_id = customer_ids[0]
-    else:
-        customer_id = (settings.google_ads_customer_id or "").replace("-", "")
-    access_token = _access_token(settings)
     cid = str(campaign_id).strip()
+    customer_ids = settings.google_ads_customer_ids
+    pinned = ""
+    if account_id:
+        pinned = account_id.replace("-", "")
     if ":" in cid:
         # entity_id 형식 customer:campaign 이 넘어온 경우
         maybe_cust, maybe_cid = cid.split(":", 1)
         if maybe_cust.isdigit():
-            customer_id = maybe_cust
+            pinned = maybe_cust
             cid = maybe_cid
+    if pinned:
+        candidates = [pinned]
+    elif customer_ids:
+        candidates = list(customer_ids)
+    else:
+        fallback = (settings.google_ads_customer_id or "").replace("-", "")
+        candidates = [fallback] if fallback else []
+    if not candidates:
+        raise RuntimeError("Google Ads customer id 가 없습니다.")
+
+    last_error: Exception | None = None
+    empty_ok: list[dict] | None = None
+    for customer_id in candidates:
+        try:
+            items = _fetch_google_ad_groups_for_customer(
+                cid, metric_date, settings, customer_id
+            )
+        except Exception as exc:  # noqa: BLE001
+            last_error = exc
+            continue
+        if items or pinned or len(candidates) == 1:
+            return items
+        empty_ok = items
+    if empty_ok is not None:
+        return empty_ok
+    if last_error:
+        raise last_error
+    return []
+
+
+def _fetch_google_ad_groups_for_customer(
+    cid: str,
+    metric_date: str,
+    settings: Settings,
+    customer_id: str,
+) -> list[dict]:
+    access_token = _access_token(settings)
+    customer_id = customer_id.replace("-", "")
 
     list_query = f"""
         SELECT

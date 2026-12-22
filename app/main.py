@@ -41,10 +41,10 @@ from app.services.connections import (
     get_connection,
     list_connections,
     probe_google_connections,
+    probe_meta_connections,
     save_oauth_state,
     consume_oauth_state,
     recent_platform_connection,
-    settings_for_user,
 )
 from app.services.integrations import (
     ensure_integration_table,
@@ -867,8 +867,8 @@ def account_page(request: Request, flash: str | None = None, level: str | None =
     if not user:
         return RedirectResponse("/login", status_code=303)
     uid = int(user["id"])
-    settings = settings_for_user(uid)
-    integrations = integration_overview()
+    conn_status = connection_status_summary(uid)
+    integrations = integration_overview(uid)
     security = get_user_security(uid)
     setup_payload = None
     if not security["totp_enabled"]:
@@ -887,14 +887,14 @@ def account_page(request: Request, flash: str | None = None, level: str | None =
             "flash": flash,
             "flash_level": level or "ok",
             "flash_title": "계정",
-            "demo_mode": settings.demo_mode,
+            "demo_mode": get_settings().demo_mode,
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
-            "google_ready": settings.google_ads_configured,
-            "meta_ready": settings.meta_configured,
+            "google_ready": bool(conn_status["google_ads"]["connected"] or conn_status["google_ads"].get("env_fallback")),
+            "meta_ready": bool(conn_status["meta"]["connected"] or conn_status["meta"].get("env_fallback")),
             "integrations": integrations,
             "meta_status": integrations["meta"],
-            "connections": connection_status_summary(uid),
+            "connections": conn_status,
         },
     )
 
@@ -1283,8 +1283,7 @@ def home(request: Request):
     uid = int(user["id"])
     if not is_profile_done(uid):
         return RedirectResponse("/onboarding/profile", status_code=303)
-    settings = settings_for_user(uid)
-    integrations = integration_overview()
+    integrations = integration_overview(uid)
     selected_date = date.today() - timedelta(days=1)
     metrics_end = selected_date
     metrics_start = metrics_end - timedelta(days=2)
@@ -1326,7 +1325,7 @@ def home(request: Request):
         {
             "app_name": get_settings().app_name,
             "user": user,
-            "demo_mode": settings.demo_mode,
+            "demo_mode": get_settings().demo_mode,
             "metrics": selected_metrics,
             "metrics_kpi": metrics_kpi,
             "focus_cards": focus_cards,
@@ -1348,8 +1347,8 @@ def home(request: Request):
             "chat": recent_chat(12, user_id=uid),
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
-            "google_ready": settings.google_ads_configured,
-            "meta_ready": settings.meta_configured,
+            "google_ready": bool(conn_status["google_ads"]["connected"] or conn_status["google_ads"].get("env_fallback")),
+            "meta_ready": bool(conn_status["meta"]["connected"] or conn_status["meta"].get("env_fallback")),
             "integrations": integrations,
             "meta_status": integrations["meta"],
             "meta_app_ready": get_settings().meta_app_credentials_ready,
@@ -1402,7 +1401,7 @@ def health() -> dict:
 
 @app.get("/api/integrations/status")
 def api_integrations_status(user: dict = Depends(_require_user)) -> dict:
-    overview = integration_overview()
+    overview = integration_overview(int(user["id"]))
     overview["connections"] = connection_status_summary(int(user["id"]))
     return overview
 
@@ -1442,8 +1441,8 @@ def ads_library_page(request: Request):
     if not user:
         return RedirectResponse("/login", status_code=303)
     uid = int(user["id"])
-    settings = settings_for_user(uid)
-    integrations = integration_overview()
+    conn_status = connection_status_summary(uid)
+    integrations = integration_overview(uid)
     return templates.TemplateResponse(
         request,
         "ads_library.html",
@@ -1451,14 +1450,14 @@ def ads_library_page(request: Request):
             "app_name": get_settings().app_name,
             "user": user,
             "team": team_overview(user_id=uid),
-            "demo_mode": settings.demo_mode,
+            "demo_mode": get_settings().demo_mode,
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
-            "google_ready": settings.google_ads_configured,
-            "meta_ready": settings.meta_configured,
+            "google_ready": bool(conn_status["google_ads"]["connected"] or conn_status["google_ads"].get("env_fallback")),
+            "meta_ready": bool(conn_status["meta"]["connected"] or conn_status["meta"].get("env_fallback")),
             "integrations": integrations,
             "meta_status": integrations["meta"],
-            "connections": connection_status_summary(uid),
+            "connections": conn_status,
         },
     )
 
@@ -1491,8 +1490,8 @@ def reports_page(
         next_year, next_month = year, month + 1
     uid = int(user["id"])
     recipients = list_report_recipients(user_id=uid)
-    settings = settings_for_user(uid)
-    integrations = integration_overview()
+    conn_status = connection_status_summary(uid)
+    integrations = integration_overview(uid)
     board = onboarding_state(uid)
     return templates.TemplateResponse(
         request,
@@ -1515,14 +1514,14 @@ def reports_page(
             "smtp_ready": get_settings().smtp_configured,
             "slack_webhook": slack_webhook_status(user_id=uid),
             "team": team_overview(user_id=uid),
-            "demo_mode": settings.demo_mode,
+            "demo_mode": get_settings().demo_mode,
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
-            "google_ready": settings.google_ads_configured,
-            "meta_ready": settings.meta_configured,
+            "google_ready": bool(conn_status["google_ads"]["connected"] or conn_status["google_ads"].get("env_fallback")),
+            "meta_ready": bool(conn_status["meta"]["connected"] or conn_status["meta"].get("env_fallback")),
             "integrations": integrations,
             "meta_status": integrations["meta"],
-            "connections": connection_status_summary(uid),
+            "connections": conn_status,
             "onboarding": board,
         },
     )
@@ -2321,6 +2320,10 @@ def connections_page(
     except Exception:  # noqa: BLE001
         pass
     try:
+        probe_meta_connections(uid)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         probe_google_connections(uid, platform="google_ads")
         probe_google_connections(uid, platform="google_search_console")
         probe_google_connections(uid, platform="google_analytics")
@@ -2348,8 +2351,7 @@ def connections_page(
             card["metrics_7d"] = metrics
     except Exception:  # noqa: BLE001
         pass
-    settings = settings_for_user(uid)
-    integrations = integration_overview()
+    integrations = integration_overview(uid)
     board = onboarding_state(uid)
     flash_title = None
     flash_action = None
@@ -2398,11 +2400,11 @@ def connections_page(
             "onboard_steps": board.get("steps") or [],
             "onboard_current": 2,
             "team": team_overview(user_id=uid),
-            "demo_mode": settings.demo_mode,
+            "demo_mode": get_settings().demo_mode,
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
-            "google_ready": settings.google_ads_configured,
-            "meta_ready": settings.meta_configured,
+            "google_ready": bool(status["google_ads"]["connected"] or status["google_ads"].get("env_fallback")),
+            "meta_ready": bool(status["meta"]["connected"] or status["meta"].get("env_fallback")),
             "integrations": integrations,
             "meta_status": integrations["meta"],
             "connections": status,
@@ -3409,8 +3411,7 @@ def seo_page(
     uid = int(user["id"])
     ctx = seo_page_context(uid, site_id=site_id, metric_date=date)
     status = connection_status_summary(uid)
-    settings = settings_for_user(uid)
-    integrations = integration_overview()
+    integrations = integration_overview(uid)
     return templates.TemplateResponse(
         request,
         "seo.html",
@@ -3422,8 +3423,8 @@ def seo_page(
             "flash_level": level or "ok",
             "llm_ready": get_settings().llm_configured,
             "email_ready": get_settings().email_configured,
-            "google_ready": settings.google_ads_configured,
-            "meta_ready": settings.meta_configured,
+            "google_ready": bool(status["google_ads"]["connected"] or status["google_ads"].get("env_fallback")),
+            "meta_ready": bool(status["meta"]["connected"] or status["meta"].get("env_fallback")),
             "integrations": integrations,
             "meta_status": integrations["meta"],
             "connections": status,

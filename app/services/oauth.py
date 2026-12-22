@@ -333,10 +333,13 @@ def refresh_meta_available_accounts(
     for conn in targets:
         if not conn or not conn.get("access_token"):
             continue
-        with httpx.Client(timeout=30) as client:
-            accounts = _list_meta_ad_accounts(
-                client, conn["access_token"], settings.meta_api_version
-            )
+        try:
+            with httpx.Client(timeout=30) as client:
+                accounts = _list_meta_ad_accounts(
+                    client, conn["access_token"], settings.meta_api_version
+                )
+        except Exception:  # noqa: BLE001
+            continue
         if not accounts:
             continue
         extra = dict(conn.get("meta") or {})

@@ -100,12 +100,19 @@ def get_connection(
                 (user_id, platform, connection_key),
             ).fetchone()
         else:
-            # 하위 호환: 첫 번째(가장 오래된) 연결
+            # id/key가 없으면 계정이 선택된 연결을 우선하고, 없으면 가장 최근 연결
             row = conn.execute(
                 """
                 SELECT * FROM ad_connections
                 WHERE user_id = ? AND platform = ?
-                ORDER BY id ASC LIMIT 1
+                ORDER BY
+                    CASE
+                        WHEN status = 'connected'
+                         AND TRIM(COALESCE(account_ids, '')) != ''
+                        THEN 0 ELSE 1
+                    END,
+                    id DESC
+                LIMIT 1
                 """,
                 (user_id, platform),
             ).fetchone()
@@ -334,6 +341,15 @@ def settings_from_connection(conn: dict[str, Any], base: Settings | None = None)
     return settings.model_copy(update=updates)
 
 
+def _normalize_platform(platform: str) -> str:
+    plat = (platform or "").strip().lower()
+    if plat in {"google", "googleads"}:
+        return "google_ads"
+    if plat in {"facebook"}:
+        return "meta"
+    return plat
+
+
 def _account_id_key(platform: str, account_id: str) -> str:
     raw = str(account_id or "").strip()
     if platform == "meta":
@@ -343,6 +359,39 @@ def _account_id_key(platform: str, account_id: str) -> str:
     return raw
 
 
+def _overlay_account_ids(overlay: Settings, platform: str) -> list[str]:
+    if platform == "meta":
+        return list(overlay.meta_ad_account_ids)
+    if platform == "google_ads":
+        return list(overlay.google_ads_customer_ids)
+    if platform == "x_ads":
+        return list(getattr(overlay, "x_ad_account_ids", []) or [])
+    if platform == "tiktok_ads":
+        return list(getattr(overlay, "tiktok_advertiser_ids", []) or [])
+    return []
+
+
+def overlays_for_platform_account(
+    user_id: int | None,
+    platform: str,
+    account_id: str | None,
+) -> list[Settings]:
+    """광고계정에 맞는 연결 Settings 목록. 계정이 없으면 해당 플랫폼 연결 전부."""
+    if not user_id:
+        return []
+    plat = _normalize_platform(platform)
+    overlays = settings_overlays_for_platform(int(user_id), plat)
+    wanted = _account_id_key(plat, account_id or "")
+    if not wanted:
+        return overlays
+    matched = [
+        overlay
+        for overlay in overlays
+        if wanted in {_account_id_key(plat, i) for i in _overlay_account_ids(overlay, plat)}
+    ]
+    return matched or overlays
+
+
 def settings_for_platform_account(
     user_id: int | None,
     platform: str,
@@ -350,34 +399,14 @@ def settings_for_platform_account(
     *,
     base: Settings | None = None,
 ) -> Settings:
-    """광고계정 ID에 맞는 OAuth 연결 Settings. 없으면 첫 연결/기본값."""
+    """광고계정 ID에 맞는 OAuth 연결 Settings. 사용자 연결이 없으면 env로 폴백하지 않음."""
     settings = base or get_settings()
     if not user_id:
         return settings
-    plat = (platform or "").strip().lower()
-    if plat in {"google", "googleads"}:
-        plat = "google_ads"
-    if plat in {"facebook"}:
-        plat = "meta"
-    overlays = settings_overlays_for_platform(int(user_id), plat)
-    if not overlays:
-        return settings_for_user(int(user_id))
-    wanted = _account_id_key(plat, account_id or "")
-    if wanted:
-        for overlay in overlays:
-            ids: list[str] = []
-            if plat == "meta":
-                ids = list(overlay.meta_ad_account_ids)
-            elif plat == "google_ads":
-                ids = list(overlay.google_ads_customer_ids)
-            elif plat == "x_ads":
-                ids = list(getattr(overlay, "x_ad_account_ids", []) or [])
-            elif plat == "tiktok_ads":
-                ids = list(getattr(overlay, "tiktok_advertiser_ids", []) or [])
-            keys = {_account_id_key(plat, i) for i in ids}
-            if wanted in keys:
-                return overlay
-    return overlays[0]
+    overlays = overlays_for_platform_account(user_id, platform, account_id)
+    if overlays:
+        return overlays[0]
+    return settings
 
 
 def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[Settings]:
@@ -434,104 +463,46 @@ def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[S
     return [settings_from_connection(c, base) for c in connected]
 
 
+def _connection_is_ready(conn: dict[str, Any], platform: str) -> bool:
+    if not conn or conn.get("status") != "connected":
+        return False
+    accounts = conn.get("account_ids_list") or []
+    if platform == "meta":
+        return bool(conn.get("access_token") and accounts)
+    if platform == "google_ads":
+        return bool(conn.get("refresh_token") and accounts)
+    if platform == "x_ads":
+        return bool((conn.get("access_token") or conn.get("refresh_token")) and accounts)
+    if platform == "tiktok_ads":
+        return bool(conn.get("access_token") and accounts)
+    return False
+
+
+def _pick_ready_connection(user_id: int, platform: str) -> dict[str, Any] | None:
+    ready = [
+        c
+        for c in list_connections(user_id, platform, include_team=True)
+        if _connection_is_ready(c, platform)
+    ]
+    return ready[0] if ready else None
+
+
 def settings_for_user(user_id: int | None) -> Settings:
-    """대시보드 등 단일 Settings가 필요할 때 — 연결 계정 ID를 합치고 토큰은 첫 연결.
-    활성 팀이 있으면 팀원 광고 연동도 합친다.
+    """단일 Settings가 필요할 때 — 토큰과 계정 ID를 같은 연결에서만 가져온다.
+
+    여러 로그인의 계정 ID를 한 토큰에 합치지 않는다.
+    수집·광고세트 조회는 settings_overlays_for_platform /
+    overlays_for_platform_account 를 쓴다.
     """
     settings = get_settings()
     if not user_id:
         return settings
-    updates: dict[str, Any] = {}
-    meta_conns = [
-        c
-        for c in list_connections(user_id, "meta", include_team=True)
-        if c and c.get("status") == "connected" and c.get("access_token")
-    ]
-    if meta_conns:
-        updates["meta_access_token"] = meta_conns[0]["access_token"]
-        all_accounts: list[str] = []
-        for c in meta_conns:
-            all_accounts.extend(c.get("account_ids_list") or [])
-        if all_accounts:
-            # de-dupe
-            seen: set[str] = set()
-            uniq = []
-            for a in all_accounts:
-                if a not in seen:
-                    seen.add(a)
-                    uniq.append(a)
-            updates["meta_ad_account_id"] = ",".join(uniq)
-        if meta_conns[0].get("expires_at"):
-            updates["meta_token_expires_at"] = meta_conns[0]["expires_at"]
-
-    google_conns = [
-        c
-        for c in list_connections(user_id, "google_ads", include_team=True)
-        if c and c.get("status") == "connected" and c.get("refresh_token")
-    ]
-    if google_conns:
-        updates["google_ads_refresh_token"] = google_conns[0]["refresh_token"]
-        all_cust: list[str] = []
-        for c in google_conns:
-            all_cust.extend(c.get("account_ids_list") or [])
-        if all_cust:
-            seen_c: set[str] = set()
-            uniq_c = []
-            for a in all_cust:
-                if a not in seen_c:
-                    seen_c.add(a)
-                    uniq_c.append(a)
-            updates["google_ads_customer_id"] = ",".join(uniq_c)
-        if google_conns[0].get("login_customer_id"):
-            updates["google_ads_login_customer_id"] = google_conns[0]["login_customer_id"]
-
-    x_conns = [
-        c
-        for c in list_connections(user_id, "x_ads", include_team=True)
-        if c
-        and c.get("status") == "connected"
-        and (c.get("access_token") or c.get("refresh_token"))
-    ]
-    if x_conns:
-        if x_conns[0].get("access_token"):
-            updates["x_access_token"] = x_conns[0]["access_token"]
-        if x_conns[0].get("refresh_token"):
-            updates["x_refresh_token"] = x_conns[0]["refresh_token"]
-        all_x: list[str] = []
-        for c in x_conns:
-            all_x.extend(c.get("account_ids_list") or [])
-        if all_x:
-            seen_x: set[str] = set()
-            uniq_x = []
-            for a in all_x:
-                if a not in seen_x:
-                    seen_x.add(a)
-                    uniq_x.append(a)
-            updates["x_ad_account_id"] = ",".join(uniq_x)
-        if x_conns[0].get("expires_at"):
-            updates["x_token_expires_at"] = x_conns[0]["expires_at"]
-
-    tt_conns = [
-        c
-        for c in list_connections(user_id, "tiktok_ads", include_team=True)
-        if c and c.get("status") == "connected" and c.get("access_token")
-    ]
-    if tt_conns:
-        updates["tiktok_access_token"] = tt_conns[0]["access_token"]
-        all_tt: list[str] = []
-        for c in tt_conns:
-            all_tt.extend(c.get("account_ids_list") or [])
-        if all_tt:
-            seen_tt: set[str] = set()
-            uniq_tt = []
-            for a in all_tt:
-                if a not in seen_tt:
-                    seen_tt.add(a)
-                    uniq_tt.append(a)
-            updates["tiktok_advertiser_id"] = ",".join(uniq_tt)
-    if not updates:
-        return settings
-    return settings.model_copy(update=updates)
+    merged = settings
+    for platform in ("meta", "google_ads", "x_ads", "tiktok_ads"):
+        conn = _pick_ready_connection(int(user_id), platform)
+        if conn:
+            merged = settings_from_connection(conn, merged)
+    return merged
 
 
 def _connection_card(conn: dict[str, Any], platform: str) -> dict[str, Any]:
@@ -557,21 +528,25 @@ def _connection_card(conn: dict[str, Any], platform: str) -> dict[str, Any]:
             )
         selected = conn.get("account_ids_list") or []
         name_by_id = {a["id"]: a.get("name") or a["id"] for a in normalized}
+        status = conn.get("status") or "disconnected"
         return {
             "id": conn.get("id"),
             "connection_key": conn.get("connection_key") or "default",
             "label": conn.get("label") or conn.get("connection_key") or "Meta",
-            "status": conn.get("status") or "disconnected",
+            "status": status,
             "expires_at": conn.get("expires_at"),
             "account_ids": selected,
             "selected_accounts": [
                 {"id": aid, "name": name_by_id.get(aid, aid)} for aid in selected
             ],
             "available_accounts": normalized,
+            "needs_reconnect": status == "needs_reconnect",
+            "auth_error": str((conn.get("meta") or {}).get("auth_error") or ""),
             "needs_select": bool(
                 conn.get("access_token")
+                and status != "needs_reconnect"
                 and (
-                    conn.get("status") == "pending_select"
+                    status == "pending_select"
                     or normalized
                 )
             ),
@@ -784,6 +759,7 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
     x_cards = [_x_connection_card(c) for c in x_list if c]
     tt_cards = [_tiktok_connection_card(c) for c in tt_list if c]
     meta_ready = any(c.get("status") == "connected" and c.get("account_ids") for c in meta_cards)
+    meta_needs_reconnect = any(c.get("needs_reconnect") for c in meta_cards)
     google_ready = any(
         c.get("status") == "connected" and c.get("account_ids") for c in google_cards
     )
@@ -824,9 +800,13 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
             "connected": meta_ready,
             "connections": meta_cards,
             "account_ids": [a for c in meta_cards for a in (c.get("account_ids") or [])],
-            "status": _platform_status(ready=meta_ready, cards=meta_cards),
-            "env_fallback": settings.meta_configured and not meta_ready,
-            "needs_reconnect": False,
+            "status": _platform_status(
+                ready=meta_ready,
+                cards=meta_cards,
+                needs_reconnect=meta_needs_reconnect,
+            ),
+            "env_fallback": settings.meta_configured and not meta_ready and not meta_needs_reconnect,
+            "needs_reconnect": meta_needs_reconnect,
         },
         "google_ads": {
             "connected": google_ready,
@@ -1017,6 +997,60 @@ def probe_google_connections(user_id: int, *, platform: str = "google_ads") -> l
                 results.append({"id": cid, "ok": False, "error": str(exc)[:200]})
             else:
                 results.append({"id": cid, "ok": False, "soft_error": str(exc)[:200]})
+    return results
+
+
+def is_meta_auth_error(exc: BaseException | str) -> bool:
+    text = str(exc).lower()
+    return any(
+        token in text
+        for token in (
+            "error validating access token",
+            "session has expired",
+            "session is invalid",
+            "invalid oauth",
+            "oauthexception",
+            '"code":190',
+            "code 190",
+            "(#190)",
+        )
+    )
+
+
+def probe_meta_connections(user_id: int) -> list[dict[str, Any]]:
+    """Meta 연결별 토큰 확인. 세션 무효면 해당 연결만 재연결 필요로 표시."""
+    settings = get_settings()
+    results: list[dict[str, Any]] = []
+    for conn in list_connections(user_id, "meta"):
+        if not conn or not conn.get("access_token"):
+            continue
+        cid = int(conn["id"])
+        token = str(conn["access_token"])
+        try:
+            import httpx
+
+            with httpx.Client(timeout=20) as client:
+                resp = client.get(
+                    f"https://graph.facebook.com/{settings.meta_api_version}/me",
+                    params={"fields": "id", "access_token": token},
+                )
+                data = resp.json() if resp.content else {}
+            err = (data or {}).get("error") or {}
+            if resp.status_code >= 400 or err:
+                message = str(err.get("message") or f"HTTP {resp.status_code}")
+                if is_meta_auth_error(message) or err.get("code") in {190, 102}:
+                    mark_connection_needs_reconnect(
+                        user_id, "meta", connection_id=cid, error=message[:300]
+                    )
+                    results.append({"id": cid, "ok": False, "error": message[:200]})
+                else:
+                    results.append({"id": cid, "ok": False, "soft_error": message[:200]})
+                continue
+            if conn.get("status") == "needs_reconnect":
+                clear_connection_auth_error(user_id, "meta", connection_id=cid)
+            results.append({"id": cid, "ok": True})
+        except Exception as exc:  # noqa: BLE001
+            results.append({"id": cid, "ok": False, "soft_error": str(exc)[:200]})
     return results
 
 

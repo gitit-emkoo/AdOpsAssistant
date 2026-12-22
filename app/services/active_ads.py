@@ -194,10 +194,10 @@ def get_active_ads(
     settings: Settings | None = None,
     user_id: int | None = None,
 ) -> dict[str, Any]:
-    from app.services.connections import settings_overlays_for_platform, settings_for_user
+    from app.services.connections import settings_overlays_for_platform
 
     if settings is None:
-        settings = settings_for_user(user_id) if user_id is not None else get_settings()
+        settings = get_settings()
     google_overlays = (
         settings_overlays_for_platform(user_id, "google_ads")
         if user_id is not None
@@ -322,67 +322,108 @@ def get_campaign_adsets(
     settings: Settings | None = None,
     user_id: int | None = None,
 ) -> dict[str, Any]:
-    if settings is None:
-        if user_id is not None:
-            from app.services.connections import settings_for_platform_account
+    candidates: list[Settings]
+    if settings is not None:
+        candidates = [settings]
+    elif user_id is not None:
+        from app.services.connections import overlays_for_platform_account
 
-            settings = settings_for_platform_account(
-                user_id, platform or "", account_id
-            )
-        else:
-            settings = get_settings()
+        candidates = overlays_for_platform_account(
+            user_id, platform or "", account_id
+        )
+        if not candidates:
+            if get_settings().demo_mode:
+                candidates = [get_settings()]
+            else:
+                return {
+                    "ok": False,
+                    "error": "연결된 광고 계정이 없습니다.",
+                    "items": [],
+                }
+    else:
+        candidates = [get_settings()]
+    settings = candidates[0]
     day = metric_date or _today(settings).isoformat()
     platform = (platform or "").strip().lower()
     campaign_id = str(campaign_id or "").strip()
     if not campaign_id:
         return {"ok": False, "error": "campaign_id 가 필요합니다.", "items": []}
 
-    try:
-        if settings.demo_mode:
-            items = [
-                {
-                    "platform": platform or "meta",
-                    "account_id": account_id or "act_demo",
-                    "campaign_id": campaign_id,
-                    "adset_id": "demo-set-1",
-                    "name": "Demo Ad Set A",
-                    "status": "ACTIVE",
-                    "metric_date": day,
-                    "spend": 5200.0,
-                    "clicks": 40,
-                    "installs": 8.0,
-                    "install_rate": 20.0,
-                    "cpi": 650.0,
-                },
-                {
-                    "platform": platform or "meta",
-                    "account_id": account_id or "act_demo",
-                    "campaign_id": campaign_id,
-                    "adset_id": "demo-set-2",
-                    "name": "Demo Ad Set B",
-                    "status": "ACTIVE",
-                    "metric_date": day,
-                    "spend": 3100.0,
-                    "clicks": 22,
-                    "installs": 4.0,
-                    "install_rate": 18.18,
-                    "cpi": 775.0,
-                },
-            ]
-        elif platform in {"google_ads", "google"}:
-            items = fetch_google_ad_groups(
-                campaign_id, day, settings, account_id=account_id or None
+    def _demo_items() -> list[dict[str, Any]]:
+        return [
+            {
+                "platform": platform or "meta",
+                "account_id": account_id or "act_demo",
+                "campaign_id": campaign_id,
+                "adset_id": "demo-set-1",
+                "name": "Demo Ad Set A",
+                "status": "ACTIVE",
+                "metric_date": day,
+                "spend": 5200.0,
+                "clicks": 40,
+                "installs": 8.0,
+                "install_rate": 20.0,
+                "cpi": 650.0,
+            },
+            {
+                "platform": platform or "meta",
+                "account_id": account_id or "act_demo",
+                "campaign_id": campaign_id,
+                "adset_id": "demo-set-2",
+                "name": "Demo Ad Set B",
+                "status": "ACTIVE",
+                "metric_date": day,
+                "spend": 3100.0,
+                "clicks": 22,
+                "installs": 4.0,
+                "install_rate": 18.18,
+                "cpi": 775.0,
+            },
+        ]
+
+    def _fetch_one(overlay: Settings) -> list[dict[str, Any]]:
+        if overlay.demo_mode:
+            return _demo_items()
+        if platform in {"google_ads", "google"}:
+            return fetch_google_ad_groups(
+                campaign_id, day, overlay, account_id=account_id or None
             )
-        elif platform in {"meta", "facebook"}:
+        if platform in {"meta", "facebook"}:
             if not account_id:
-                return {
-                    "ok": False,
-                    "error": "Meta는 account_id 가 필요합니다.",
-                    "items": [],
-                }
-            items = fetch_meta_adsets(account_id, campaign_id, day, settings)
-        else:
-            return {"ok": False, "error": f"지원하지 않는 platform: {platform}", "items": []}
+                raise RuntimeError("Meta는 account_id 가 필요합니다.")
+            return fetch_meta_adsets(account_id, campaign_id, day, overlay)
+        raise RuntimeError(f"지원하지 않는 platform: {platform}")
+
+    if platform not in {"google_ads", "google", "meta", "facebook"} and not settings.demo_mode:
+        return {"ok": False, "error": f"지원하지 않는 platform: {platform}", "items": []}
+    if platform in {"meta", "facebook"} and not account_id and not settings.demo_mode:
+        return {
+            "ok": False,
+            "error": "Meta는 account_id 가 필요합니다.",
+            "items": [],
+        }
+
+    items: list[dict[str, Any]] = []
+    last_error = ""
+    fetched = False
+    try:
+        for overlay in candidates:
+            try:
+                items = _fetch_one(overlay)
+                fetched = True
+                if items or overlay.demo_mode:
+                    settings = overlay
+                    break
+            except Exception as exc:  # noqa: BLE001
+                last_error = str(exc)[:300]
+                continue
+        if not fetched:
+            return {
+                "ok": False,
+                "error": last_error or "광고세트를 불러오지 못했습니다.",
+                "items": [],
+                "metric_date": day,
+            }
     except Exception as exc:  # noqa: BLE001
         return {"ok": False, "error": str(exc)[:300], "items": [], "metric_date": day}
 
