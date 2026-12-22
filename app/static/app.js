@@ -1684,7 +1684,7 @@ function renderActiveAds(data) {
           ? " · 이전 캐시"
           : "";
     hint.textContent = metricDate
-      ? `기준일 ${metricDate}${src} · 내 목표 지표 · 줄을 누르면 하위 광고 묶음이 펼쳐집니다`
+      ? `기준일 ${metricDate}${src} · 내 목표 지표 · 줄을 누르면 하위 광고 묶음이 펼쳐집니다 · 표는 옆으로 밀어 볼 수 있습니다`
       : "진행 중 캠페인";
   }
   if (board) board.dataset.metricDate = metricDate;

@@ -376,7 +376,7 @@ def fetch_meta_adsets(
                     f'"value":["{campaign_id}"]}}]'
                 ),
                 "time_range": f'{{"since":"{metric_date}","until":"{metric_date}"}}',
-                "fields": "adset_id,adset_name,spend,impressions,clicks,actions",
+                "fields": "adset_id,adset_name,spend,impressions,clicks,actions,action_values",
                 "limit": 50,
             },
         )
@@ -390,14 +390,16 @@ def fetch_meta_adsets(
         aid = str(row.get("adset_id") or "")
         if not aid:
             continue
-        spend = float(row.get("spend", 0) or 0)
-        clicks = int(row.get("clicks", 0) or 0)
-        installs = _meta_installs_from_actions(row.get("actions"))
+        spend, impressions, clicks, conversions, installs, conversion_value = (
+            _parse_insights_row(row)
+        )
         metrics_by_id[aid] = {
             "spend": spend,
-            "impressions": int(row.get("impressions", 0) or 0),
+            "impressions": impressions,
             "clicks": clicks,
+            "conversions": conversions,
             "installs": installs,
+            "conversion_value": conversion_value,
             "name": row.get("adset_name"),
         }
 
@@ -417,6 +419,9 @@ def fetch_meta_adsets(
         spend = float(m.get("spend") or 0)
         clicks = int(m.get("clicks") or 0)
         installs = float(m.get("installs") or 0)
+        conversions = float(m.get("conversions") or 0)
+        conversion_value = float(m.get("conversion_value") or 0)
+        impressions = int(m.get("impressions") or 0)
         items.append(
             {
                 "platform": "meta",
@@ -429,11 +434,19 @@ def fetch_meta_adsets(
                 "end_date": end_date,
                 "metric_date": metric_date,
                 "spend": round(spend, 2),
-                "impressions": int(m.get("impressions") or 0),
+                "impressions": impressions,
                 "clicks": clicks,
+                "conversions": round(conversions, 2),
+                "conversion_value": round(conversion_value, 2),
                 "installs": round(installs, 2),
                 "install_rate": round((installs / clicks * 100) if clicks else 0.0, 2),
                 "cpi": round((spend / installs) if installs else 0.0, 2),
+                "cpa": round((spend / conversions) if conversions else 0.0, 2),
+                "cvr": round((conversions / clicks * 100) if clicks else 0.0, 2),
+                "ctr": round((clicks / impressions * 100) if impressions else 0.0, 2),
+                "roas": round(
+                    (conversion_value / spend) if spend and conversion_value else 0.0, 2
+                ),
             }
         )
 

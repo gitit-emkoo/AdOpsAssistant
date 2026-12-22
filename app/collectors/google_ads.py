@@ -465,6 +465,7 @@ def _fetch_google_ad_groups_for_customer(
             "spend": 0.0,
             "impressions": 0,
             "clicks": 0,
+            "conversions": 0.0,
             "installs": 0.0,
         }
 
@@ -490,6 +491,7 @@ def _fetch_google_ad_groups_for_customer(
         by_id[aid]["spend"] = round(spend, 2)
         by_id[aid]["impressions"] = int(metrics.get("impressions", 0) or 0)
         by_id[aid]["clicks"] = int(metrics.get("clicks", 0) or 0)
+        by_id[aid]["conversions"] = round(float(metrics.get("conversions", 0) or 0), 2)
 
     install_query = f"""
         SELECT

@@ -399,8 +399,9 @@ _ACTIVE_COLUMN_KEYS = (
 
 
 def active_ads_columns(profile: dict[str, Any] | None) -> list[dict[str, str]]:
-    """지금 돌아가는 광고 표의 지표 열 (프로필 초점 기준, 최대 5개)."""
-    focus = list((profile or {}).get("focus_metrics") or SMB_FOCUS)
+    """지금 돌아가는 광고 표의 지표 열. 앱 사업은 설치·CPI도 함께 보여 준다."""
+    profile = profile or {}
+    focus = list(profile.get("focus_metrics") or SMB_FOCUS)
     keys: list[str] = []
     for key in focus:
         if key in _ACTIVE_COLUMN_KEYS and key not in keys:
@@ -413,7 +414,14 @@ def active_ads_columns(profile: dict[str, Any] | None) -> list[dict[str, str]]:
                 keys.append(fallback)
             if len(keys) >= 4:
                 break
-    return [metric_display(k) for k in keys[:5]]
+    biz = str(profile.get("business_type") or "")
+    audience = str(profile.get("audience") or "")
+    goal = str(profile.get("goal") or "")
+    if biz in {"app", "game", "saas"} or audience == AUDIENCE_VIBE or goal == "installs":
+        for extra in ("installs", "cpi"):
+            if extra not in keys:
+                keys.append(extra)
+    return [metric_display(k) for k in keys[:8]]
 
 
 def enrich_active_ad_metrics(item: dict[str, Any]) -> dict[str, Any]:
