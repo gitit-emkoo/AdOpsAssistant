@@ -334,6 +334,52 @@ def settings_from_connection(conn: dict[str, Any], base: Settings | None = None)
     return settings.model_copy(update=updates)
 
 
+def _account_id_key(platform: str, account_id: str) -> str:
+    raw = str(account_id or "").strip()
+    if platform == "meta":
+        return raw[4:] if raw.startswith("act_") else raw
+    if platform == "google_ads":
+        return raw.replace("-", "")
+    return raw
+
+
+def settings_for_platform_account(
+    user_id: int | None,
+    platform: str,
+    account_id: str | None,
+    *,
+    base: Settings | None = None,
+) -> Settings:
+    """광고계정 ID에 맞는 OAuth 연결 Settings. 없으면 첫 연결/기본값."""
+    settings = base or get_settings()
+    if not user_id:
+        return settings
+    plat = (platform or "").strip().lower()
+    if plat in {"google", "googleads"}:
+        plat = "google_ads"
+    if plat in {"facebook"}:
+        plat = "meta"
+    overlays = settings_overlays_for_platform(int(user_id), plat)
+    if not overlays:
+        return settings_for_user(int(user_id))
+    wanted = _account_id_key(plat, account_id or "")
+    if wanted:
+        for overlay in overlays:
+            ids: list[str] = []
+            if plat == "meta":
+                ids = list(overlay.meta_ad_account_ids)
+            elif plat == "google_ads":
+                ids = list(overlay.google_ads_customer_ids)
+            elif plat == "x_ads":
+                ids = list(getattr(overlay, "x_ad_account_ids", []) or [])
+            elif plat == "tiktok_ads":
+                ids = list(getattr(overlay, "tiktok_advertiser_ids", []) or [])
+            keys = {_account_id_key(plat, i) for i in ids}
+            if wanted in keys:
+                return overlay
+    return overlays[0]
+
+
 def settings_overlays_for_platform(user_id: int | None, platform: str) -> list[Settings]:
     """수집용: 연결된 모든 로그인 Settings.
 

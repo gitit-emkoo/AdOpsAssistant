@@ -324,9 +324,11 @@ def get_campaign_adsets(
 ) -> dict[str, Any]:
     if settings is None:
         if user_id is not None:
-            from app.services.connections import settings_for_user
+            from app.services.connections import settings_for_platform_account
 
-            settings = settings_for_user(user_id)
+            settings = settings_for_platform_account(
+                user_id, platform or "", account_id
+            )
         else:
             settings = get_settings()
     day = metric_date or _today(settings).isoformat()
