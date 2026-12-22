@@ -1643,8 +1643,12 @@ function formatActiveMetric(ad, key) {
     const v = num(ad[key]);
     return v ? `${v.toFixed(1)}%` : "—";
   }
-  if (key === "cpa" || key === "cpi") {
-    const v = num(ad[key]);
+  if (key === "cpa" || key === "cpi" || key === "cpc") {
+    let v = num(ad[key]);
+    if (key === "cpc" && !v) {
+      const clicks = num(ad.clicks);
+      v = clicks ? num(ad.spend) / clicks : 0;
+    }
     return v ? Math.round(v).toLocaleString() : "—";
   }
   if (key === "roas") {
@@ -1659,6 +1663,7 @@ const ACTIVE_METRIC_LABELS = {
   impressions: "본 횟수",
   clicks: "누른 횟수",
   ctr: "보고 누른 비율",
+  cpc: "클릭 1번당 비용",
   conversions: "결과 수",
   cpa: "결과 1건당 비용",
   cvr: "결과 비율",

@@ -100,6 +100,11 @@ METRIC_COPY: dict[str, dict[str, str]] = {
         "help": "본 사람 중 누른 비율",
         "jargon": "CTR",
     },
+    "cpc": {
+        "label": "클릭 1번당 비용",
+        "help": "광고를 한 번 누르게 하는 데 든 돈",
+        "jargon": "CPC",
+    },
     "conversions": {
         "label": "문의·예약·구매 결과",
         "help": "광고 덕분에 생긴 주요 행동 수",
@@ -168,7 +173,7 @@ def focus_metrics_for(*, audience: str, goal: str) -> list[str]:
     # goal에 맞춰 맨 앞쪽 우선순위 조정
     priority = {
         "awareness": ["running_status", "impressions", "spend", "ctr", "clicks", "conversions"],
-        "traffic": ["running_status", "clicks", "ctr", "spend", "cpa", "conversions"],
+        "traffic": ["running_status", "clicks", "ctr", "spend", "cpc", "conversions"],
         "leads": ["running_status", "conversions", "cpa", "spend", "cvr", "clicks"],
         "sales": ["running_status", "roas", "conversions", "cpa", "spend", "cvr"],
         "installs": ["running_status", "installs", "cpi", "spend", "install_rate", "clicks"],
@@ -388,6 +393,7 @@ _ACTIVE_COLUMN_KEYS = (
     "impressions",
     "clicks",
     "ctr",
+    "cpc",
     "conversions",
     "cpa",
     "cvr",
@@ -399,7 +405,7 @@ _ACTIVE_COLUMN_KEYS = (
 
 
 def active_ads_columns(profile: dict[str, Any] | None) -> list[dict[str, str]]:
-    """지금 돌아가는 광고 표의 지표 열. 앱 사업은 설치·CPI도 함께 보여 준다."""
+    """지금 돌아가는 광고 표의 지표 열. CPC는 항상 넣고, 앱 사업은 설치·CPI도 보여 준다."""
     profile = profile or {}
     focus = list(profile.get("focus_metrics") or SMB_FOCUS)
     keys: list[str] = []
@@ -414,6 +420,11 @@ def active_ads_columns(profile: dict[str, Any] | None) -> list[dict[str, str]]:
                 keys.append(fallback)
             if len(keys) >= 4:
                 break
+    if "cpc" not in keys:
+        if "spend" in keys:
+            keys.insert(keys.index("spend") + 1, "cpc")
+        else:
+            keys.append("cpc")
     biz = str(profile.get("business_type") or "")
     audience = str(profile.get("audience") or "")
     goal = str(profile.get("goal") or "")
@@ -421,7 +432,7 @@ def active_ads_columns(profile: dict[str, Any] | None) -> list[dict[str, str]]:
         for extra in ("installs", "cpi"):
             if extra not in keys:
                 keys.append(extra)
-    return [metric_display(k) for k in keys[:8]]
+    return [metric_display(k) for k in keys[:9]]
 
 
 def enrich_active_ad_metrics(item: dict[str, Any]) -> dict[str, Any]:
@@ -439,6 +450,7 @@ def enrich_active_ad_metrics(item: dict[str, Any]) -> dict[str, Any]:
     item["installs"] = round(installs, 2)
     item["conversion_value"] = round(conversion_value, 2)
     item["ctr"] = round((clicks / impressions * 100) if impressions else 0.0, 2)
+    item["cpc"] = round((spend / clicks) if clicks else 0.0, 2)
     item["cpa"] = round((spend / conversions) if conversions else 0.0, 2)
     item["cvr"] = round((conversions / clicks * 100) if clicks else 0.0, 2)
     item["roas"] = round((conversion_value / spend) if spend and conversion_value else 0.0, 2)
@@ -464,8 +476,12 @@ def format_active_ad_metric(item: dict[str, Any], key: str) -> str:
     if key in {"ctr", "cvr", "install_rate"}:
         value = float(item.get(key) or 0)
         return f"{value:.1f}%" if value else "—"
-    if key in {"cpa", "cpi"}:
+    if key in {"cpa", "cpi", "cpc"}:
         value = float(item.get(key) or 0)
+        if key == "cpc" and not value:
+            clicks = int(item.get("clicks") or 0)
+            spend = float(item.get("spend") or 0)
+            value = (spend / clicks) if clicks else 0.0
         return f"{value:,.0f}" if value else "—"
     if key == "roas":
         value = float(item.get("roas") or 0)
