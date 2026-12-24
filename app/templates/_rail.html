@@ -78,22 +78,13 @@
   </div>
 
   <div class="app-rail__bottom">
-    <div class="icon-menu icon-menu--rail icon-menu--account" data-icon-menu>
-      <button type="button" class="rail-account-btn" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="계정" aria-label="계정">
-        <span class="rail-avatar" aria-hidden="true">{{ (user.email[:1] if user and user.email else '?')|upper }}</span>
-        <span class="rail-account-meta">
-          <strong>계정</strong>
-          <em>{{ user.email if user else '' }}</em>
-        </span>
-      </button>
-      <div class="icon-menu__panel icon-menu__panel--rail-up" hidden role="menu">
-        <div class="icon-menu__label">{{ user.email if user else '내 정보' }}</div>
-        <a href="/account" role="menuitem">계정 설정</a>
-        <a href="/account#password" role="menuitem">비밀번호 변경</a>
-        <a href="/account#totp" role="menuitem">2차 인증 (Authenticator)</a>
-        <a href="/account#danger" role="menuitem">회원 탈퇴</a>
-      </div>
-    </div>
+    <a class="rail-account-btn" href="/account" title="계정 설정" aria-label="계정 설정">
+      <span class="rail-avatar" aria-hidden="true">{{ (user.email[:1] if user and user.email else '?')|upper }}</span>
+      <span class="rail-account-meta">
+        <strong>계정 설정</strong>
+        <em>{{ user.email if user else '' }}</em>
+      </span>
+    </a>
 
     <div class="icon-menu icon-menu--rail" data-icon-menu>
       <button type="button" class="icon-btn icon-btn--rail" data-icon-menu-toggle aria-expanded="false" aria-haspopup="true" title="설정" aria-label="설정">
@@ -104,6 +95,7 @@
       </button>
       <div class="icon-menu__panel icon-menu__panel--rail-up" hidden role="menu">
         <div class="icon-menu__label">설정</div>
+        <a href="/account" role="menuitem">계정 설정</a>
         <a href="/connections" role="menuitem">계정 연동</a>
         <a href="/seo" role="menuitem">검색 노출</a>
         <a href="/#teamBar" role="menuitem">팀 정보</a>

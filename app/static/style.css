@@ -224,6 +224,11 @@ a.brand-title {
   cursor: pointer;
   text-align: left;
   font: inherit;
+  text-decoration: none;
+}
+.rail-account-btn:hover {
+  color: #fff;
+  text-decoration: none;
 }
 .rail-avatar {
   width: 1.7rem;
