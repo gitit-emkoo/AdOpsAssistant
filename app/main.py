@@ -180,6 +180,12 @@ from app.services.auth_tokens import (
     send_verify_email,
     set_password,
 )
+from app.services.agent_tokens import (
+    create_agent_token,
+    list_agent_tokens,
+    require_agent_user,
+    revoke_agent_token,
+)
 from app.services.stickies import (
     create_note as create_sticky_note,
     delete_note as delete_sticky_note,
@@ -864,11 +870,14 @@ def _totp_setup_from_cookie(email: str, secret: str | None) -> dict | None:
     }
 
 
-@app.get("/account", response_class=HTMLResponse)
-def account_page(request: Request, flash: str | None = None, level: str | None = None):
-    user = current_user(request)
-    if not user:
-        return RedirectResponse("/login", status_code=303)
+def _account_context(
+    request: Request,
+    user: dict,
+    *,
+    flash: str | None = None,
+    level: str | None = None,
+    agent_token_plain: str | None = None,
+) -> dict:
     uid = int(user["id"])
     conn_status = connection_status_summary(uid)
     integrations = integration_overview(uid)
@@ -878,27 +887,79 @@ def account_page(request: Request, flash: str | None = None, level: str | None =
         setup_payload = _totp_setup_from_cookie(
             user["email"], request.cookies.get("adops_totp_setup")
         )
+    return {
+        "app_name": get_settings().app_name,
+        "user": user,
+        "security": security,
+        "team": team_overview(user_id=uid),
+        "totp_setup": setup_payload,
+        "flash": flash,
+        "flash_level": level or "ok",
+        "flash_title": "계정",
+        "demo_mode": get_settings().demo_mode,
+        "llm_ready": get_settings().llm_configured,
+        "email_ready": get_settings().email_configured,
+        "google_ready": bool(conn_status["google_ads"]["connected"] or conn_status["google_ads"].get("env_fallback")),
+        "meta_ready": bool(conn_status["meta"]["connected"] or conn_status["meta"].get("env_fallback")),
+        "integrations": integrations,
+        "meta_status": integrations["meta"],
+        "connections": conn_status,
+        "agent_tokens": list_agent_tokens(uid),
+        "agent_token_plain": agent_token_plain,
+    }
+
+
+@app.get("/account", response_class=HTMLResponse)
+def account_page(request: Request, flash: str | None = None, level: str | None = None):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    return templates.TemplateResponse(
+        request, "account.html", _account_context(request, user, flash=flash, level=level)
+    )
+
+
+@app.post("/account/agent-tokens", response_class=HTMLResponse)
+def account_agent_token_create(
+    request: Request,
+    name: str = Form(""),
+    expires_days: int = Form(90),
+):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    days = expires_days if expires_days in (30, 90, 365) else 90
+    try:
+        plain, _record = create_agent_token(
+            int(user["id"]), name, expires_days=days
+        )
+    except ValueError as exc:
+        return templates.TemplateResponse(
+            request,
+            "account.html",
+            _account_context(request, user, flash=str(exc), level="danger"),
+        )
     return templates.TemplateResponse(
         request,
         "account.html",
-        {
-            "app_name": get_settings().app_name,
-            "user": user,
-            "security": security,
-            "team": team_overview(user_id=uid),
-            "totp_setup": setup_payload,
-            "flash": flash,
-            "flash_level": level or "ok",
-            "flash_title": "계정",
-            "demo_mode": get_settings().demo_mode,
-            "llm_ready": get_settings().llm_configured,
-            "email_ready": get_settings().email_configured,
-            "google_ready": bool(conn_status["google_ads"]["connected"] or conn_status["google_ads"].get("env_fallback")),
-            "meta_ready": bool(conn_status["meta"]["connected"] or conn_status["meta"].get("env_fallback")),
-            "integrations": integrations,
-            "meta_status": integrations["meta"],
-            "connections": conn_status,
-        },
+        _account_context(
+            request,
+            user,
+            flash="에이전트 API 토큰을 만들었습니다. 아래 토큰은 지금 한 번만 보입니다.",
+            agent_token_plain=plain,
+        ),
+    )
+
+
+@app.post("/account/agent-tokens/{token_id}/revoke")
+def account_agent_token_revoke(request: Request, token_id: int):
+    user = current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=303)
+    revoke_agent_token(int(user["id"]), token_id)
+    return RedirectResponse(
+        "/account?flash=" + quote("토큰을 폐기했습니다.") + "&level=ok#agent-api",
+        status_code=303,
     )
 
 
@@ -1849,15 +1910,14 @@ def api_run_monthly_report(
     )
 
 
-@app.get("/api/metrics")
-def api_metrics(
-    metric_date: str | None = Query(default=None, alias="date"),
-    start: str | None = Query(default=None),
-    end: str | None = Query(default=None),
-    days: int = Query(default=3, ge=1, le=90),
-    user: dict = Depends(_require_user),
+def _metrics_payload(
+    uid: int,
+    *,
+    metric_date: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    days: int = 3,
 ) -> dict:
-    uid = int(user["id"])
     if start and end:
         start_day = _parse_metric_date(start)
         end_day = _parse_metric_date(end)
@@ -1903,6 +1963,114 @@ def api_metrics(
         "end": end_day.isoformat(),
         "metric_date": f"최근 {days}일 ({start_day.isoformat()} ~ {end_day.isoformat()})",
         "items": items,
+        "source": "cache",
+    }
+
+
+@app.get("/api/metrics")
+def api_metrics(
+    metric_date: str | None = Query(default=None, alias="date"),
+    start: str | None = Query(default=None),
+    end: str | None = Query(default=None),
+    days: int = Query(default=3, ge=1, le=90),
+    user: dict = Depends(_require_user),
+) -> dict:
+    return _metrics_payload(
+        int(user["id"]), metric_date=metric_date, start=start, end=end, days=days
+    )
+
+
+# --- Agent API v1 (read-only, Bearer token) ---
+
+
+@app.get("/api/v1/agent/connections")
+def api_agent_connections(user: dict = Depends(require_agent_user)) -> dict:
+    summary = connection_status_summary(int(user["id"]))
+    platforms = {}
+    for key, value in summary.items():
+        if not isinstance(value, dict) or "status" not in value:
+            continue
+        platforms[key] = {
+            "connected": bool(value.get("connected")),
+            "status": value.get("status"),
+            "needs_reconnect": bool(value.get("needs_reconnect")),
+            "account_ids": value.get("account_ids") or [],
+            "labels": [
+                c.get("label") for c in (value.get("connections") or []) if c.get("label")
+            ],
+        }
+    return {"platforms": platforms}
+
+
+@app.get("/api/v1/agent/metrics")
+def api_agent_metrics(
+    metric_date: str | None = Query(default=None, alias="date"),
+    start: str | None = Query(default=None),
+    end: str | None = Query(default=None),
+    days: int = Query(default=7, ge=1, le=90),
+    user: dict = Depends(require_agent_user),
+) -> dict:
+    return _metrics_payload(
+        int(user["id"]), metric_date=metric_date, start=start, end=end, days=days
+    )
+
+
+@app.get("/api/v1/agent/active-ads")
+def api_agent_active_ads(
+    refresh: bool = False,
+    user: dict = Depends(require_agent_user),
+) -> dict:
+    return get_active_ads(force_refresh=refresh, user_id=int(user["id"]))
+
+
+@app.get("/api/v1/agent/summary")
+def api_agent_summary(
+    days: int = Query(default=7, ge=1, le=90),
+    user: dict = Depends(require_agent_user),
+) -> dict:
+    uid = int(user["id"])
+    end_day = date.today() - timedelta(days=1)
+    start_day = end_day - timedelta(days=days - 1)
+    rows = get_metrics_between(
+        start_day.isoformat(), end_day.isoformat(), user_id=uid
+    )
+    by_platform: dict[str, dict] = {}
+    for row in rows:
+        platform = str(row.get("platform") or "unknown")
+        agg = by_platform.setdefault(
+            platform,
+            {
+                "platform": platform,
+                "spend": 0.0,
+                "impressions": 0,
+                "clicks": 0,
+                "conversions": 0.0,
+                "conversion_value": 0.0,
+            },
+        )
+        agg["spend"] += float(row.get("spend") or 0)
+        agg["impressions"] += int(row.get("impressions") or 0)
+        agg["clicks"] += int(row.get("clicks") or 0)
+        agg["conversions"] += float(row.get("conversions") or 0)
+        agg["conversion_value"] += float(row.get("conversion_value") or 0)
+    platforms = []
+    for agg in by_platform.values():
+        agg["ctr"] = (
+            round(agg["clicks"] / agg["impressions"] * 100, 2)
+            if agg["impressions"]
+            else None
+        )
+        agg["cpc"] = round(agg["spend"] / agg["clicks"], 2) if agg["clicks"] else None
+        agg["spend"] = round(agg["spend"], 2)
+        agg["conversion_value"] = round(agg["conversion_value"], 2)
+        platforms.append(agg)
+    platforms.sort(key=lambda a: a["spend"], reverse=True)
+    return {
+        "start": start_day.isoformat(),
+        "end": end_day.isoformat(),
+        "days": days,
+        "platforms": platforms,
+        "total_spend": round(sum(a["spend"] for a in platforms), 2),
         "source": "cache",
     }
 
