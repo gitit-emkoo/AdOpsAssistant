@@ -140,3 +140,38 @@ def test_agent_token_expiry_and_isolation():
             headers={"Authorization": f"Bearer {plain_b}"},
         )
         assert rb2.status_code == 401
+
+
+def test_init_db_survives_orphan_metric_duplicates():
+    """Orphan (user_id=0) rows duplicating the first user's rows must not
+    crash startup: _migrate_assign_user_id runs on every init_db()."""
+    user = _setup_user()
+    with get_conn() as conn:
+        conn.execute(
+            "INSERT INTO metric_snapshots "
+            "(user_id, platform, metric_date, entity_id, spend, created_at) "
+            "VALUES (?, 'meta', '2026-12-20', 'ad-1', 1000, '2026-12-20T00:00:00')",
+            (user["id"],),
+        )
+        # Orphan duplicate of the row above (would UNIQUE-conflict on assign).
+        conn.execute(
+            "INSERT INTO metric_snapshots "
+            "(user_id, platform, metric_date, entity_id, spend, created_at) "
+            "VALUES (0, 'meta', '2026-12-20', 'ad-1', 1000, '2026-12-20T00:00:00')"
+        )
+        # Orphan with no conflict: should be assigned to the first user.
+        conn.execute(
+            "INSERT INTO metric_snapshots "
+            "(user_id, platform, metric_date, entity_id, spend, created_at) "
+            "VALUES (0, 'meta', '2026-12-21', 'ad-1', 500, '2026-12-21T00:00:00')"
+        )
+    init_db()  # must not raise
+    init_db()  # idempotent on restart
+    with get_conn() as conn:
+        rows = conn.execute(
+            "SELECT user_id, metric_date FROM metric_snapshots ORDER BY metric_date"
+        ).fetchall()
+    assert [(r["user_id"], r["metric_date"]) for r in rows] == [
+        (user["id"], "2026-12-20"),
+        (user["id"], "2026-12-21"),
+    ]

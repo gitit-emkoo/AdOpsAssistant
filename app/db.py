@@ -551,10 +551,18 @@ def _migrate_assign_user_id(conn: sqlite3.Connection, table: str) -> None:
     first = conn.execute("SELECT id FROM users ORDER BY id ASC LIMIT 1").fetchone()
     if not first:
         return
+    # OR IGNORE: an orphan row may duplicate a row the first user already
+    # owns (e.g. metric_snapshots UNIQUE(user_id, platform, metric_date,
+    # entity_id)). A plain UPDATE would raise IntegrityError and, because
+    # this runs on every startup, put the app in a restart loop.
     conn.execute(
-        f"UPDATE {table} SET user_id = ? WHERE user_id IS NULL OR user_id = 0",
+        f"UPDATE OR IGNORE {table} SET user_id = ? "
+        "WHERE user_id IS NULL OR user_id = 0",
         (int(first["id"]),),
     )
+    # Leftovers are exactly those conflicting duplicates; the first user's
+    # own row already carries the data, so drop the orphans.
+    conn.execute(f"DELETE FROM {table} WHERE user_id IS NULL OR user_id = 0")
 
 
 def _migrate_metric_snapshots_user_id(conn: sqlite3.Connection) -> None:
