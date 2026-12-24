@@ -26,6 +26,8 @@ CSRF_EXEMPT_PATHS = {
     "/verify-email/resend",
     "/onboarding/profile",
     "/api/health",
+    # MCP uses Bearer token auth, not cookies, so CSRF does not apply.
+    "/mcp",
 }
 
 

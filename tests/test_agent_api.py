@@ -175,3 +175,105 @@ def test_init_db_survives_orphan_metric_duplicates():
         (user["id"], "2026-12-20"),
         (user["id"], "2026-12-21"),
     ]
+
+
+def test_mcp_endpoint():
+    user = _setup_user()
+    plain, _record = create_agent_token(user["id"], "mcp-test")
+    headers = {"Authorization": f"Bearer {plain}"}
+    with TestClient(app) as client:
+        # No token: 401.
+        r = client.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        assert r.status_code == 401
+        # Initialize.
+        r = client.post(
+            "/mcp",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {"protocolVersion": "2025-03-26"},
+            },
+        )
+        assert r.status_code == 200
+        assert r.json()["result"]["serverInfo"]["name"] == "adpulse"
+        # Notification: 202, no body required.
+        r = client.post(
+            "/mcp",
+            headers=headers,
+            json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+        )
+        assert r.status_code == 202
+        # Tools list.
+        r = client.post(
+            "/mcp",
+            headers=headers,
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
+        )
+        names = [t["name"] for t in r.json()["result"]["tools"]]
+        assert names == [
+            "get_summary",
+            "get_metrics",
+            "get_active_ads",
+            "get_connections_status",
+        ]
+        # Tool call returns structured summary.
+        r = client.post(
+            "/mcp",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "get_summary", "arguments": {"days": 7}},
+            },
+        )
+        result = r.json()["result"]
+        assert result["isError"] is False
+        assert "total_spend" in result["structuredContent"]
+        # Unknown tool: JSON-RPC error.
+        r = client.post(
+            "/mcp",
+            headers=headers,
+            json={
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {"name": "nope", "arguments": {}},
+            },
+        )
+        assert r.json()["error"]["code"] == -32602
+
+
+def test_mcp_all_tools():
+    """Every MCP tool must work with default arguments (regression:
+    get_metrics with days only used to fail on the Query default)."""
+    user = _setup_user()
+    plain, _record = create_agent_token(user["id"], "mcp-all")
+    headers = {"Authorization": f"Bearer {plain}"}
+    calls = [
+        ("get_summary", {"days": 7}),
+        ("get_metrics", {"days": 7}),
+        ("get_metrics", {}),
+        ("get_active_ads", {}),
+        ("get_active_ads", {"refresh": "false"}),
+        ("get_connections_status", {}),
+    ]
+    with TestClient(app) as client:
+        for i, (name, arguments) in enumerate(calls):
+            r = client.post(
+                "/mcp",
+                headers=headers,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": i,
+                    "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments},
+                },
+            )
+            assert r.status_code == 200, (name, arguments, r.text)
+            assert r.json()["result"]["isError"] is False, (name, arguments, r.text)
