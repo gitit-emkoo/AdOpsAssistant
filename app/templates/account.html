@@ -93,6 +93,44 @@
           {% endif %}
         </article>
 
+        <article class="panel" id="agent-api">
+          <div class="panel-head"><h2>에이전트 API 토큰</h2></div>
+          <p class="muted" style="margin-top:0">뮤즈·피클 같은 AI 에이전트에서 광고 성과를 조회할 때 쓰는 토큰입니다. 조회 전용이라 광고를 수정할 수 없습니다. 토큰은 만들 때 한 번만 보입니다.</p>
+          {% if agent_token_plain %}
+          <p class="muted">새 토큰 (지금 복사하세요)</p>
+          <code class="totp-secret">{{ agent_token_plain }}</code>
+          {% endif %}
+          <form method="post" action="/account/agent-tokens" class="mini-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <label class="muted" for="agent_token_name">토큰 이름</label>
+            <input id="agent_token_name" name="name" type="text" maxlength="80" placeholder="예: 뮤즈" />
+            <label class="muted" for="agent_token_expires">만료</label>
+            <select id="agent_token_expires" name="expires_days">
+              <option value="30">30일</option>
+              <option value="90" selected>90일</option>
+              <option value="365">365일</option>
+            </select>
+            <button type="submit">토큰 만들기</button>
+          </form>
+          {% if agent_tokens %}
+          <ul class="muted">
+            {% for t in agent_tokens %}
+            <li>
+              {{ t.name or '이름 없음' }} · <code>{{ t.token_prefix }}…</code>
+              · 만료 {{ t.expires_at or '없음' }}
+              {% if t.last_used_at %}· 마지막 사용 {{ t.last_used_at }}{% endif %}
+              {% if t.revoked_at %}· 폐기됨{% else %}
+              <form method="post" action="/account/agent-tokens/{{ t.id }}/revoke" style="display:inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                <button type="submit" class="ghost">폐기</button>
+              </form>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+        </article>
+
         <article class="panel" id="teaminfo">
           <div class="panel-head"><h2>팀 정보</h2></div>
           {% if team and team.active %}

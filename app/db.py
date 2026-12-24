@@ -116,6 +116,30 @@ CREATE TABLE IF NOT EXISTS sessions (
     FOREIGN KEY(user_id) REFERENCES users(id)
 );
 
+CREATE TABLE IF NOT EXISTS agent_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    token_hash TEXT NOT NULL UNIQUE,
+    token_prefix TEXT NOT NULL DEFAULT '',
+    scopes TEXT NOT NULL DEFAULT 'read',
+    expires_at TEXT,
+    last_used_at TEXT,
+    revoked_at TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS agent_api_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    path TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY(token_id) REFERENCES agent_tokens(id),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+);
+
 CREATE TABLE IF NOT EXISTS ad_connections (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -362,6 +386,11 @@ def _migrate_metric_snapshots(conn: sqlite3.Connection) -> None:
         row["name"] for row in conn.execute("PRAGMA table_info(metric_snapshots)").fetchall()
     }
     if not cols:
+        return
+    if "user_id" in cols:
+        # Newer per-user schema; _migrate_metric_snapshots_user_id owns it.
+        # Rebuilding here would drop user_id and collapse every user's
+        # rows onto the first user on each startup.
         return
     row = conn.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='metric_snapshots'"

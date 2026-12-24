@@ -32,7 +32,10 @@ def allow(path: str, ip: str, *, now: float | None = None) -> bool:
     if not limit:
         return True
     max_n, window = limit
-    key = f"{path}|{ip}"
+    return allow_key(f"{path}|{ip}", max_n, window, now=now)
+
+
+def allow_key(key: str, max_n: int, window: int, *, now: float | None = None) -> bool:
     ts = now if now is not None else time.monotonic()
     with _lock:
         q = _hits[key]
