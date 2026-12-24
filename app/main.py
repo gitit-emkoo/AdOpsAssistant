@@ -388,7 +388,7 @@ def _wants_html(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path == "/mcp":
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     if exc.status_code == 404:
         return templates.TemplateResponse(
@@ -439,7 +439,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path == "/mcp":
         return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
     if _wants_html(request):
         return templates.TemplateResponse(
@@ -2092,6 +2092,66 @@ def api_agent_summary(
         "demo_mode": get_settings().demo_mode,
         "source": "cache",
     }
+
+
+# --- MCP server (read-only tools, same Bearer token as agent API) ---
+
+
+@app.post("/mcp")
+async def mcp_endpoint(
+    request: Request,
+    user: dict = Depends(require_agent_user),
+):
+    from app.services.mcp_server import handle_mcp_message
+
+    try:
+        message = await request.json()
+    except Exception:  # noqa: BLE001
+        return JSONResponse(
+            {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32700, "message": "Parse error"},
+            },
+            status_code=400,
+        )
+
+    def _days(args: dict) -> int:
+        try:
+            return max(1, min(90, int(args.get("days") or 7)))
+        except (TypeError, ValueError):
+            return 7
+
+    handlers = {
+        "get_summary": lambda args: api_agent_summary(days=_days(args), user=user),
+        "get_metrics": lambda args: api_agent_metrics(
+            start=args.get("start") or None,
+            end=args.get("end") or None,
+            days=_days(args),
+            user=user,
+        ),
+        "get_active_ads": lambda args: api_agent_active_ads(
+            refresh=bool(args.get("refresh")), user=user
+        ),
+        "get_connections_status": lambda args: api_agent_connections(user=user),
+    }
+    response = handle_mcp_message(message, handlers)
+    if response is None:
+        return Response(status_code=202)
+    return JSONResponse(response)
+
+
+@app.get("/mcp")
+def mcp_get_not_supported(user: dict = Depends(require_agent_user)) -> JSONResponse:
+    # Streamable HTTP servers may refuse the optional SSE stream.
+    return JSONResponse(
+        {
+            "jsonrpc": "2.0",
+            "id": None,
+            "error": {"code": -32000, "message": "SSE stream not supported; use POST."},
+        },
+        status_code=405,
+    )
 
 
 @app.post("/api/metrics/refresh")

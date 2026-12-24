@@ -6,7 +6,7 @@
   <title>계정 설정 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261224acct1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261211todo1" />
 </head>
 <body>
   <div class="shell">
@@ -95,7 +95,7 @@
 
         <article class="panel" id="agent-api">
           <div class="panel-head"><h2>에이전트 API 토큰</h2></div>
-          <p class="muted" style="margin-top:0">뮤즈·피클 같은 AI 에이전트에서 광고 성과를 조회할 때 쓰는 토큰입니다. 조회 전용이라 광고를 수정할 수 없습니다. 토큰은 만들 때 한 번만 보입니다.</p>
+          <p class="muted" style="margin-top:0">뮤즈·피클 같은 AI 에이전트에서 광고 성과를 조회할 때 쓰는 토큰입니다. 조회 전용이라 광고를 수정할 수 없습니다. 토큰은 만들 때 한 번만 보입니다. MCP 클라이언트에서는 서버 주소 <code>https://adpulse.coreset.im/mcp</code>에 이 토큰을 Bearer 인증으로 넣어 연결하세요.</p>
           {% if agent_token_plain %}
           <p class="muted">새 토큰 (지금 복사하세요)</p>
           <code class="totp-secret">{{ agent_token_plain }}</code>
