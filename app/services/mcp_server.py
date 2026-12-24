@@ -113,11 +113,16 @@ def handle_mcp_message(
             return _error(req_id, -32602, f"Unknown tool: {name}")
         try:
             payload = handler(arguments)
-        except Exception as exc:  # noqa: BLE001 - report as tool error
+        except Exception:  # noqa: BLE001 - never leak internals to clients
+            import traceback
+
+            traceback.print_exc()
             return _result(
                 req_id,
                 {
-                    "content": [{"type": "text", "text": f"도구 실행 실패: {exc}"}],
+                    "content": [
+                        {"type": "text", "text": "도구 실행 중 오류가 발생했습니다."}
+                    ],
                     "isError": True,
                 },
             )

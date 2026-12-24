@@ -2125,13 +2125,14 @@ async def mcp_endpoint(
     handlers = {
         "get_summary": lambda args: api_agent_summary(days=_days(args), user=user),
         "get_metrics": lambda args: api_agent_metrics(
+            metric_date=None,
             start=args.get("start") or None,
             end=args.get("end") or None,
             days=_days(args),
             user=user,
         ),
         "get_active_ads": lambda args: api_agent_active_ads(
-            refresh=bool(args.get("refresh")), user=user
+            refresh=args.get("refresh") is True, user=user
         ),
         "get_connections_status": lambda args: api_agent_connections(user=user),
     }

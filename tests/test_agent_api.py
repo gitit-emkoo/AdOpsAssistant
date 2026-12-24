@@ -247,3 +247,33 @@ def test_mcp_endpoint():
             },
         )
         assert r.json()["error"]["code"] == -32602
+
+
+def test_mcp_all_tools():
+    """Every MCP tool must work with default arguments (regression:
+    get_metrics with days only used to fail on the Query default)."""
+    user = _setup_user()
+    plain, _record = create_agent_token(user["id"], "mcp-all")
+    headers = {"Authorization": f"Bearer {plain}"}
+    calls = [
+        ("get_summary", {"days": 7}),
+        ("get_metrics", {"days": 7}),
+        ("get_metrics", {}),
+        ("get_active_ads", {}),
+        ("get_active_ads", {"refresh": "false"}),
+        ("get_connections_status", {}),
+    ]
+    with TestClient(app) as client:
+        for i, (name, arguments) in enumerate(calls):
+            r = client.post(
+                "/mcp",
+                headers=headers,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": i,
+                    "method": "tools/call",
+                    "params": {"name": name, "arguments": arguments},
+                },
+            )
+            assert r.status_code == 200, (name, arguments, r.text)
+            assert r.json()["result"]["isError"] is False, (name, arguments, r.text)
