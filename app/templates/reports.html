@@ -6,7 +6,7 @@
   <title>리포트 · {{ app_name }}</title>
   {% include "_favicon.html" %}
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=20261214onboard1" />
+  <link rel="stylesheet" href="/static/style.css?v=20261224slack1" />
 </head>
 <body>
   <div class="shell">
@@ -312,24 +312,29 @@
             <div style="margin-top:1rem;padding-top:0.85rem;border-top:1px solid var(--line)">
               <h3 style="margin:0 0 0.35rem;font-size:0.88rem">Slack</h3>
               <p class="muted" style="margin:0 0 0.55rem;font-size:0.78rem">
-                Incoming Webhook ·
+                이상징후·시작/종료 알림 ·
                 {% if slack_webhook.configured %}
-                연결됨 · <code style="font-size:0.72rem">{{ slack_webhook.masked }}</code>
+                연결됨
+                {% if slack_webhook.team_name %} · {{ slack_webhook.team_name }}{% endif %}
+                {% if slack_webhook.channel_name %} · {{ slack_webhook.channel_name }}{% endif %}
                 {% else %}미연결{% endif %}
               </p>
-              <form method="post" action="/reports/slack/save" class="mini-form recipient-add">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-                <input type="hidden" name="year" value="{{ report.year }}" />
-                <input type="hidden" name="month" value="{{ report.month }}" />
-                <input type="url" name="webhook_url" placeholder="https://hooks.slack.com/services/…" required style="min-width:0;flex:1" />
-                <button type="submit" class="ghost">저장</button>
-              </form>
+              {% if slack_oauth_ready %}
+              <a class="btn-link-primary" href="/oauth/slack/start?year={{ report.year }}&month={{ report.month }}" style="width:100%">
+                {% if slack_webhook.configured %}Slack 채널 다시 선택{% else %}Slack에 추가{% endif %}
+              </a>
+              <p class="muted" style="margin:0.45rem 0 0;font-size:0.75rem">버튼을 누르면 Slack에서 워크스페이스와 채널만 고르면 됩니다.</p>
+              {% elif slack_webhook.configured %}
+              <p class="muted" style="margin:0;font-size:0.78rem">기존 Slack 연결은 유지됩니다. 채널을 바꾸려면 운영자 설정이 끝난 뒤 다시 연결하세요.</p>
+              {% else %}
+              <p class="muted" style="margin:0;font-size:0.78rem">Slack 연결 버튼을 준비 중입니다.</p>
+              {% endif %}
               {% if slack_webhook.configured %}
               <form method="post" action="/reports/slack/clear" style="margin-top:0.4rem">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
                 <input type="hidden" name="year" value="{{ report.year }}" />
                 <input type="hidden" name="month" value="{{ report.month }}" />
-                <button type="submit" class="ghost btn-sm">Webhook 제거</button>
+                <button type="submit" class="ghost btn-sm">연결 해제</button>
               </form>
               {% endif %}
             </div>

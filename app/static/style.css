@@ -2609,6 +2609,10 @@ body.auth-page {
   width: 100%;
   min-width: 0;
 }
+.report-side .btn-link-primary {
+  display: flex;
+  width: 100%;
+}
 
 .kpi-row {
   display: grid;

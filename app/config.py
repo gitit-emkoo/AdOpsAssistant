@@ -64,6 +64,10 @@ class Settings(BaseSettings):
     tiktok_access_token: str = ""
     tiktok_advertiser_id: str = ""
 
+    # Slack Incoming Webhook OAuth — 운영자 앱 1개, 유저는 채널만 선택
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+
     @property
     def email_recipients(self) -> list[str]:
         return [e.strip() for e in self.email_to.split(",") if e.strip()]
@@ -157,6 +161,10 @@ class Settings(BaseSettings):
     @property
     def tiktok_oauth_ready(self) -> bool:
         return bool(self.tiktok_app_id and self.tiktok_app_secret)
+
+    @property
+    def slack_oauth_ready(self) -> bool:
+        return bool(self.slack_client_id and self.slack_client_secret)
 
     @property
     def tiktok_configured(self) -> bool:

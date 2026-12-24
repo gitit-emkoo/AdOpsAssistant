@@ -241,6 +241,9 @@ CREATE TABLE IF NOT EXISTS alert_events (
 CREATE TABLE IF NOT EXISTS alert_slack_webhooks (
     user_id INTEGER PRIMARY KEY,
     webhook_url TEXT NOT NULL,
+    channel_name TEXT NOT NULL DEFAULT '',
+    team_name TEXT NOT NULL DEFAULT '',
+    team_id TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL,
     FOREIGN KEY(user_id) REFERENCES users(id)
 );
@@ -645,6 +648,9 @@ def init_db() -> None:
         _migrate_tasks_weekdays(conn)
         _migrate_maptotable_rename(conn)
         _ensure_column(conn, "alert_events", "slacked_at", "slacked_at TEXT")
+        _ensure_column(conn, "alert_slack_webhooks", "channel_name", "channel_name TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "alert_slack_webhooks", "team_name", "team_name TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "alert_slack_webhooks", "team_id", "team_id TEXT NOT NULL DEFAULT ''")
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

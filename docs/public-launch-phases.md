@@ -119,7 +119,7 @@
 - 주기: **30분마다** 점검 (`*/30` cron)  
 - 흐름: 점검 → 이상(시작/종료/급변 등)이 **새로** 잡히면 메일/슬랙 (이상 없으면 발송 없음)  
 - 감지: 캠페인 시작/종료(diff), 집행 0건, 지출 ±50% 급변, 클릭↓·비용 유지  
-- 전달: SMTP + `report_email_recipients` · Slack Incoming Webhook(`alert_slack_webhooks`, 리포트 화면)  
+- 전달: SMTP + `report_email_recipients` · Slack OAuth Incoming Webhook(`alert_slack_webhooks`, 리포트의 Slack에 추가)  
 - 실행: `python scripts/send_alerts.py` (`--no-send` 감지만)  
 - 보류: 카카오 알림톡(중계사)  
 - 사용자 증가 시: 유료화·쿼터에 맞춰 간격 조정 가능

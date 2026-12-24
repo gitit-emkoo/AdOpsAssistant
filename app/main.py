@@ -115,7 +115,10 @@ from app.services.report_export import (
 )
 from app.services.slack_webhooks import (
     clear_webhook as clear_slack_webhook,
+    exchange_slack_code,
+    post_text as post_slack_text,
     save_webhook as save_slack_webhook,
+    slack_authorize_url,
     webhook_status as slack_webhook_status,
 )
 from app.services.teams import (
@@ -1513,6 +1516,7 @@ def reports_page(
             "report_recipients": recipients,
             "smtp_ready": get_settings().smtp_configured,
             "slack_webhook": slack_webhook_status(user_id=uid),
+            "slack_oauth_ready": get_settings().slack_oauth_ready,
             "team": team_overview(user_id=uid),
             "demo_mode": get_settings().demo_mode,
             "llm_ready": get_settings().llm_configured,
@@ -1711,29 +1715,103 @@ def reports_recipients_delete(
     )
 
 
-@app.post("/reports/slack/save")
-def reports_slack_save(
+@app.get("/oauth/slack/start")
+def oauth_slack_start(
     request: Request,
-    webhook_url: str = Form(...),
-    year: int = Form(...),
-    month: int = Form(...),
+    year: int | None = None,
+    month: int | None = None,
 ):
     user = current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
+    settings = get_settings()
+    report_qs = ""
+    if year and month:
+        report_qs = f"?year={int(year)}&month={int(month)}&"
+    else:
+        report_qs = "?"
+    if not settings.slack_oauth_ready:
+        return RedirectResponse(
+            f"/reports{report_qs}flash={quote('Slack 연결 준비가 아직 끝나지 않았습니다.')}&level=danger",
+            status_code=303,
+        )
+    base_url = _request_oauth_base_url(request)
+    payload: dict = {"base_url": base_url}
+    if year:
+        payload["year"] = int(year)
+    if month:
+        payload["month"] = int(month)
+    state = save_oauth_state(int(user["id"]), "slack", payload)
     try:
-        save_slack_webhook(user_id=int(user["id"]), webhook_url=webhook_url)
-        msg = "Slack Incoming Webhook을 저장했습니다"
-        level = "ok"
-    except ValueError as exc:
-        msg = str(exc)
-        level = "danger"
-    except Exception:
-        msg = "Slack Webhook 저장에 실패했습니다"
-        level = "danger"
-    return RedirectResponse(
-        f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
-        status_code=303,
+        url = slack_authorize_url(state, settings, base_url=base_url)
+    except Exception as exc:  # noqa: BLE001
+        return RedirectResponse(
+            f"/reports{report_qs}flash={quote(str(exc)[:120])}&level=danger",
+            status_code=303,
+        )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/oauth/slack/callback")
+def oauth_slack_callback(
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
+    def _reports_redirect(msg: str, level: str, payload: dict | None = None) -> RedirectResponse:
+        year = (payload or {}).get("year")
+        month = (payload or {}).get("month")
+        qs = f"flash={quote(msg)}&level={level}"
+        if year and month:
+            qs = f"year={int(year)}&month={int(month)}&{qs}"
+        return RedirectResponse(f"/reports?{qs}", status_code=303)
+
+    if error:
+        payload = None
+        if state:
+            consumed_cancel = consume_oauth_state(state, "slack")
+            if consumed_cancel:
+                payload = consumed_cancel[1]
+        return _reports_redirect("Slack 연결을 취소했습니다.", "warn", payload)
+    if not code or not state:
+        return _reports_redirect("Slack 콜백 정보가 없습니다.", "danger")
+    consumed = consume_oauth_state(state, "slack")
+    if not consumed:
+        return _reports_redirect(
+            "Slack 연결 세션이 만료되었거나 이미 사용되었습니다. 다시 연결해 주세요.",
+            "danger",
+        )
+    user_id, oauth_payload = consumed
+    try:
+        exchanged = exchange_slack_code(
+            code,
+            base_url=oauth_payload.get("base_url") or _request_oauth_base_url(request),
+        )
+        save_slack_webhook(
+            user_id=user_id,
+            webhook_url=exchanged["webhook_url"],
+            channel_name=exchanged.get("channel_name") or "",
+            team_name=exchanged.get("team_name") or "",
+            team_id=exchanged.get("team_id") or "",
+        )
+    except Exception as exc:  # noqa: BLE001
+        return _reports_redirect(f"Slack 연동 실패: {str(exc)[:100]}", "danger", oauth_payload)
+
+    channel = exchanged.get("channel_name") or "선택한 채널"
+    ping = post_slack_text(
+        webhook_url=exchanged["webhook_url"],
+        text=(
+            f"*{get_settings().app_name}* Slack 알림이 연결되었습니다. "
+            "이상징후·광고 시작/종료 알림이 이 채널로 옵니다."
+        ),
+    )
+    if ping.get("ok"):
+        return _reports_redirect(f"Slack {channel} 채널에 연결했습니다.", "ok", oauth_payload)
+    return _reports_redirect(
+        f"Slack {channel} 채널은 저장했지만 확인 메시지 전송에 실패했습니다.",
+        "warn",
+        oauth_payload,
     )
 
 
@@ -1747,7 +1825,7 @@ def reports_slack_clear(
     if not user:
         return RedirectResponse("/login", status_code=303)
     ok = clear_slack_webhook(user_id=int(user["id"]))
-    msg = "Slack Webhook을 제거했습니다" if ok else "저장된 Slack Webhook이 없습니다"
+    msg = "Slack 연결을 해제했습니다" if ok else "연결된 Slack이 없습니다"
     level = "ok" if ok else "danger"
     return RedirectResponse(
         f"/reports?year={year}&month={month}&flash={quote(msg)}&level={level}",
