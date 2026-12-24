@@ -387,6 +387,11 @@ def _migrate_metric_snapshots(conn: sqlite3.Connection) -> None:
     }
     if not cols:
         return
+    if "user_id" in cols:
+        # Newer per-user schema; _migrate_metric_snapshots_user_id owns it.
+        # Rebuilding here would drop user_id and collapse every user's
+        # rows onto the first user on each startup.
+        return
     row = conn.execute(
         "SELECT sql FROM sqlite_master WHERE type='table' AND name='metric_snapshots'"
     ).fetchone()

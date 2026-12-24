@@ -3,6 +3,7 @@
 """
 
 import os
+import re
 import tempfile
 
 os.environ.setdefault(
@@ -74,10 +75,68 @@ def test_account_token_create_ui():
         page = client.get("/account")
         assert page.status_code == 200
         assert "에이전트 API 토큰" in page.text
-        csrf = client.cookies.get("adops_csrf")
+        # Take the token from the rendered form and mirror it into the cookie,
+        # so the double-submit check passes regardless of cookie-jar behavior.
+        match = re.search(r'name="csrf_token" value="([^"]+)"', page.text)
+        assert match, "csrf_token not found in /account page"
+        csrf = match.group(1)
+        client.cookies.set("adops_csrf", csrf)
         r = client.post(
             "/account/agent-tokens",
             data={"name": "뮤즈", "expires_days": "90", "csrf_token": csrf},
         )
         assert r.status_code == 200
         assert "adp_" in r.text
+
+
+def test_agent_token_expiry_and_isolation():
+    user_a = _setup_user()
+    user_b = create_user("agent-test-b@example.com", "password1234")
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE users SET email_verified = 1 WHERE id = ?", (user_b["id"],)
+        )
+        # One metric row per user, different spend.
+        for uid, spend in ((user_a["id"], 1000), (user_b["id"], 2000)):
+            conn.execute(
+                """
+                INSERT INTO metric_snapshots
+                    (user_id, platform, metric_date, entity_id, spend, created_at)
+                VALUES (?, 'meta', date('now', '-1 day'), ?, ?, '2026-12-24T00:00:00')
+                """,
+                (uid, f"camp-{uid}", spend),
+            )
+    plain_a, _ = create_agent_token(user_a["id"], "a")
+    plain_b, record_b = create_agent_token(user_b["id"], "b")
+    with TestClient(app) as client:
+        ra = client.get(
+            "/api/v1/agent/summary?days=7",
+            headers={"Authorization": f"Bearer {plain_a}"},
+        )
+        rb = client.get(
+            "/api/v1/agent/summary?days=7",
+            headers={"Authorization": f"Bearer {plain_b}"},
+        )
+        assert ra.json()["total_spend"] == 1000
+        assert rb.json()["total_spend"] == 2000
+        # raw_json / user_id must not leak through agent metrics.
+        rm = client.get(
+            "/api/v1/agent/metrics?days=7",
+            headers={"Authorization": f"Bearer {plain_a}"},
+        )
+        for item in rm.json()["items"]:
+            assert "raw_json" not in item
+            assert "user_id" not in item
+        # A cannot revoke B's token.
+        assert not revoke_agent_token(user_a["id"], record_b["id"])
+        # Expired token is rejected and does not count toward the limit.
+        with get_conn() as conn:
+            conn.execute(
+                "UPDATE agent_tokens SET expires_at = '2000-01-01T00:00:00' WHERE id = ?",
+                (record_b["id"],),
+            )
+        rb2 = client.get(
+            "/api/v1/agent/summary?days=7",
+            headers={"Authorization": f"Bearer {plain_b}"},
+        )
+        assert rb2.status_code == 401

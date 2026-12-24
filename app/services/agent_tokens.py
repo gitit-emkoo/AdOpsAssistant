@@ -14,7 +14,6 @@ from typing import Any
 from fastapi import HTTPException, Request
 
 from app.db import get_conn, now_iso, row_to_dict
-from app.services.rate_limit import allow_key
 
 TOKEN_PREFIX = "adp_"
 DEFAULT_EXPIRES_DAYS = 90
@@ -51,8 +50,9 @@ def create_agent_token(
     uid = int(user_id)
     with get_conn() as conn:
         active = conn.execute(
-            "SELECT COUNT(*) AS c FROM agent_tokens WHERE user_id = ? AND revoked_at IS NULL",
-            (uid,),
+            "SELECT COUNT(*) AS c FROM agent_tokens WHERE user_id = ? AND revoked_at IS NULL "
+            "AND (expires_at IS NULL OR expires_at >= ?)",
+            (uid, now_iso()),
         ).fetchone()
         if int(active["c"]) >= MAX_TOKENS_PER_USER:
             raise ValueError(
@@ -135,9 +135,19 @@ def require_agent_user(request: Request) -> dict[str, Any]:
             raise HTTPException(status_code=401, detail="만료된 토큰입니다.")
         if "read" not in str(row["scopes"] or "").split():
             raise HTTPException(status_code=403, detail="조회 권한이 없는 토큰입니다.")
-        if not allow_key(
-            f"agent-token|{int(row['id'])}", RATE_LIMIT_MAX, RATE_LIMIT_WINDOW
-        ):
+        if not row["email_verified"]:
+            raise HTTPException(
+                status_code=403, detail="이메일 인증이 완료된 계정만 조회할 수 있습니다."
+            )
+        # DB-backed limit so it survives restarts and multiple processes.
+        window_start = (
+            datetime.now() - timedelta(seconds=RATE_LIMIT_WINDOW)
+        ).isoformat(timespec="seconds")
+        recent = conn.execute(
+            "SELECT COUNT(*) AS c FROM agent_api_usage WHERE token_id = ? AND created_at >= ?",
+            (int(row["id"]), window_start),
+        ).fetchone()
+        if int(recent["c"]) >= RATE_LIMIT_MAX:
             raise HTTPException(
                 status_code=429, detail="요청이 너무 많습니다. 잠시 후 다시 시도하세요."
             )

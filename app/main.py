@@ -283,6 +283,10 @@ class CsrfMiddleware(BaseHTTPMiddleware):
             isinstance(response, Response)
             and not request.cookies.get(CSRF_COOKIE)
             and not request.url.path.startswith("/static/")
+            # Do not overwrite a CSRF cookie the template already set on
+            # this response; the form token must match the cookie.
+            and CSRF_COOKIE
+            not in " ".join(response.headers.getlist("set-cookie"))
         ):
             set_csrf_cookie(response)
         return response
@@ -956,7 +960,13 @@ def account_agent_token_revoke(request: Request, token_id: int):
     user = current_user(request)
     if not user:
         return RedirectResponse("/login", status_code=303)
-    revoke_agent_token(int(user["id"]), token_id)
+    if not revoke_agent_token(int(user["id"]), token_id):
+        return RedirectResponse(
+            "/account?flash="
+            + quote("폐기할 토큰을 찾지 못했습니다. 이미 폐기됐거나 내 토큰이 아닙니다.")
+            + "&level=danger#agent-api",
+            status_code=303,
+        )
     return RedirectResponse(
         "/account?flash=" + quote("토큰을 폐기했습니다.") + "&level=ok#agent-api",
         status_code=303,
@@ -1999,7 +2009,7 @@ def api_agent_connections(user: dict = Depends(require_agent_user)) -> dict:
                 c.get("label") for c in (value.get("connections") or []) if c.get("label")
             ],
         }
-    return {"platforms": platforms}
+    return {"demo_mode": get_settings().demo_mode, "platforms": platforms}
 
 
 @app.get("/api/v1/agent/metrics")
@@ -2010,9 +2020,14 @@ def api_agent_metrics(
     days: int = Query(default=7, ge=1, le=90),
     user: dict = Depends(require_agent_user),
 ) -> dict:
-    return _metrics_payload(
+    payload = _metrics_payload(
         int(user["id"]), metric_date=metric_date, start=start, end=end, days=days
     )
+    for item in payload.get("items") or []:
+        item.pop("raw_json", None)
+        item.pop("user_id", None)
+    payload["demo_mode"] = get_settings().demo_mode
+    return payload
 
 
 @app.get("/api/v1/agent/active-ads")
@@ -2020,7 +2035,10 @@ def api_agent_active_ads(
     refresh: bool = False,
     user: dict = Depends(require_agent_user),
 ) -> dict:
-    return get_active_ads(force_refresh=refresh, user_id=int(user["id"]))
+    payload = get_active_ads(force_refresh=refresh, user_id=int(user["id"]))
+    if isinstance(payload, dict):
+        payload.setdefault("demo_mode", get_settings().demo_mode)
+    return payload
 
 
 @app.get("/api/v1/agent/summary")
@@ -2071,6 +2089,7 @@ def api_agent_summary(
         "days": days,
         "platforms": platforms,
         "total_spend": round(sum(a["spend"] for a in platforms), 2),
+        "demo_mode": get_settings().demo_mode,
         "source": "cache",
     }
 
