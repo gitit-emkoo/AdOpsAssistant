@@ -1,4 +1,4 @@
-"""오픈 베타용 개인정보 처리방침·이용약관 본문.
+"""개인정보 처리방침·이용약관 본문.
 
 구조는 kimlawtech/korean-privacy-terms (KR-PIPA) 초안을 참고했습니다.
 법률 자문이 아니며, 배포 전 필요 시 변호사 검토를 권장합니다.
@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 EFFECTIVE_DATE = "2026년 12월 7일"
-LAST_REVISED = "2026년 12월 7일"
+LAST_REVISED = "2026년 12월 25일"
 OPERATOR_NAME = "AdPulse 운영팀"
 
 
@@ -19,9 +19,9 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 <p>회사는 다음의 목적을 위하여 개인정보를 처리합니다. 처리하고 있는 개인정보는 다음의 목적 이외의 용도로는 이용되지 않으며, 이용 목적이 변경되는 경우에는 「개인정보 보호법」 제18조에 따라 별도의 동의를 받는 등 필요한 조치를 이행할 예정입니다.</p>
 <ul>
   <li><strong>회원 가입 및 관리</strong> — 본인 확인, 회원제 서비스 제공, 계정 보안, 고지사항 전달</li>
-  <li><strong>서비스 제공</strong> — Google Ads·Meta 광고 연동, 성과 조회, 할 일·캘린더, 리포트, 팀 협업, 광고 라이브러리 안내</li>
+  <li><strong>서비스 제공</strong> — Google Ads·Meta 광고 및 Google Search Console·Google Analytics 연동, 성과 조회, 할 일·캘린더, 리포트, 팀 협업, 광고 라이브러리 안내</li>
   <li><strong>AI 어시스턴트</strong> — 광고·운영 질의에 대한 요약·제안 등 생성형 AI 응답 제공</li>
-  <li><strong>고객 지원</strong> — 문의 응대, 장애·보안 대응, 오픈 베타 개선</li>
+  <li><strong>고객 지원</strong> — 문의 응대, 장애·보안 대응, 서비스 개선</li>
 </ul>
 
 <h2>제2조 처리하는 개인정보의 항목</h2>
@@ -30,7 +30,7 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 <ul>
   <li>이메일 주소 — 회원 식별·로그인·안내 메일</li>
   <li>비밀번호(해시 저장) — 계정 인증</li>
-  <li>광고 플랫폼 연동 정보(OAuth 토큰, 광고 계정 식별자 등) — Google Ads·Meta 연동 및 성과 조회</li>
+  <li>광고 플랫폼 연동 정보(OAuth 토큰, 광고 계정 식별자 등) — Google Ads·Meta·Google Search Console·Google Analytics 연동 및 성과 조회</li>
   <li>서비스 이용 기록(채팅·할 일·리포트 설정·팀 정보 등) — 서비스 기능 제공</li>
 </ul>
 <p><strong>선택 항목</strong></p>
@@ -56,10 +56,10 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
     <tr><td>접속 로그 등</td><td>3개월 이상(관련 법령이 정한 기간)</td><td>통신비밀보호법 등</td></tr>
   </tbody>
 </table>
-<p>현재 {app_name} 오픈 베타는 유료 결제를 제공하지 않습니다. 결제 관련 보유 항목은 향후 유료화 시에만 적용됩니다.</p>
+<p>결제 관련 보유 항목은 유료 요금제가 도입되어 결제가 이루어지는 경우에만 적용됩니다.</p>
 
 <h2>제4조 개인정보의 제3자 제공</h2>
-<p>회사는 정보주체의 개인정보를 제1조에서 명시한 범위 내에서만 처리하며, 정보주체의 동의, 법률의 특별한 규정 등 「개인정보 보호법」 제17조 및 제18조에 해당하는 경우에만 개인정보를 제3자에게 제공합니다. 현재 오픈 베타에서는 마케팅 목적의 제3자 제공을 하지 않습니다.</p>
+<p>회사는 정보주체의 개인정보를 제1조에서 명시한 범위 내에서만 처리하며, 정보주체의 동의, 법률의 특별한 규정 등 「개인정보 보호법」 제17조 및 제18조에 해당하는 경우에만 개인정보를 제3자에게 제공합니다. 회사는 마케팅 목적의 제3자 제공을 하지 않습니다.</p>
 <p>이용자가 Google Ads 또는 Meta를 연동하는 경우, 해당 플랫폼의 인증·API 호출을 위해 필요한 범위의 정보가 해당 사업자에게 전달될 수 있으며, 그 처리에는 각 플랫폼의 약관·개인정보 처리방침이 적용됩니다.</p>
 
 <h2>제5조 개인정보 처리의 위탁</h2>
@@ -121,6 +121,18 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 </ul>
 <p>정보주체는 이메일(<a href="mailto:{support_email}">{support_email}</a>)로 설명 요구, 자동화된 출력 거부(해당 기능 미사용), 인적 검토 요청을 할 수 있습니다.</p>
 
+<h2>제13조 Google 사용자 데이터의 처리</h2>
+<p>이용자가 Google 계정을 연동하면 회사는 이용자가 동의한 범위에서 다음 Google 사용자 데이터에 접근합니다.</p>
+<ul>
+  <li>Google Ads: 광고 계정 식별자, 캠페인·광고그룹 성과 지표(노출, 클릭, 비용, 전환 등)</li>
+  <li>Google Search Console: 등록된 사이트의 검색 성과 지표(클릭, 노출, 검색어 등)</li>
+  <li>Google Analytics: 속성의 방문·전환 등 분석 지표</li>
+  <li>Google 계정 기본 정보: 이메일 주소, 이름, 프로필 정보(계정 식별 목적)</li>
+</ul>
+<p>회사는 위 데이터를 이용자 본인의 대시보드 표시, 성과 리포트·알림 발송, 이상 징후 진단과 AI 어시스턴트 응답 생성 등 이용자가 요청한 서비스 기능 제공에만 사용합니다. 데이터는 서비스 제공에 필요한 기간 동안 보관하며, 연동 해제 또는 회원 탈퇴 시 관련 토큰과 데이터를 지체 없이 삭제합니다.</p>
+<p>회사는 Google 사용자 데이터를 판매하지 않으며, 광고·마케팅 목적의 제3자 제공을 하지 않습니다. AI 응답 생성을 위해 성과 지표의 요약이 생성형 AI 제공자에게 전달될 수 있고, 이용자가 직접 발급한 에이전트 API 토큰을 통해 이용자가 지정한 외부 AI 에이전트가 조회할 수 있으나, 이는 모두 이용자의 요청과 동의에 따른 것입니다.</p>
+<p>AdPulse's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
 <h2>정보주체의 권익침해 구제 방법</h2>
 <p>정보주체는 개인정보침해로 인한 구제를 받기 위하여 개인정보분쟁조정위원회, 한국인터넷진흥원 개인정보침해신고센터 등에 분쟁해결이나 상담 등을 신청할 수 있습니다.</p>
 <ul>
@@ -134,7 +146,8 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 <p>본 개인정보 처리방침은 시행일로부터 적용되며, 변경 내용의 추가·삭제·정정이 있는 경우에는 변경사항의 시행 7일 전부터 서비스 화면 또는 공지를 통해 고지합니다.</p>
 <p><strong>개정 이력</strong></p>
 <ul>
-  <li>{EFFECTIVE_DATE} — 오픈 베타 공개용 초안 제정</li>
+  <li>{EFFECTIVE_DATE} — 제정</li>
+  <li>2026년 12월 25일 — Google 사용자 데이터 처리 조항(제13조) 추가, 연동 채널 명시 및 운영 서비스 기준으로 정비</li>
 </ul>
 <p>본 개인정보 처리방침은 {EFFECTIVE_DATE}부터 시행됩니다.</p>
 """
@@ -151,7 +164,6 @@ def terms_html(*, app_name: str, support_email: str) -> str:
 <ol>
   <li>"서비스"란 회사가 제공하는 광고 성과 조회, AI 어시스턴트, 할 일·캘린더, 리포트, 팀 협업, 광고 라이브러리 안내 등 {app_name} 관련 제반 서비스를 말합니다.</li>
   <li>"회원"이란 본 약관에 동의하고 계정을 등록하여 서비스를 이용하는 자를 말합니다.</li>
-  <li>"오픈 베타"란 유료 결제 없이 시험·개선을 목적으로 제공하는 서비스 단계를 말합니다.</li>
 </ol>
 
 <h2>제3조 (약관의 게시와 개정)</h2>
@@ -194,24 +206,24 @@ def terms_html(*, app_name: str, support_email: str) -> str:
 <ol>
   <li>회사는 다음 서비스를 제공합니다.
     <ul>
-      <li>Google Ads·Meta 광고 계정 연동 및 성과 조회</li>
+      <li>Google Ads·Meta 광고 계정 및 Google Search Console·Google Analytics 연동과 성과 조회</li>
+      <li>에이전트 API·MCP를 통한 성과 조회</li>
       <li>AI 기반 질의응답·요약·운영 제안</li>
       <li>할 일·캘린더·리포트·팀 협업 기능</li>
       <li>광고 라이브러리 검색 안내(외부 페이지 연결 포함)</li>
       <li>기타 회사가 정하는 부가 기능</li>
     </ul>
   </li>
-  <li>현재 서비스는 오픈 베타로 제공되며, 유료 결제·유료 구독을 포함하지 않습니다.</li>
   <li>회사는 운영상·기술상 필요에 따라 서비스 내용을 변경할 수 있으며, 중요한 변경은 사전에 공지합니다.</li>
 </ol>
 
 <h2>제10조 (서비스의 중단)</h2>
 <p>회사는 설비 점검·교체·고장, 통신 두절, 천재지변, 규제 변경, 외부 API(Google·Meta·AI 등) 장애 등의 사유로 서비스 제공을 일시 중단할 수 있습니다. 회사는 고의 또는 중대한 과실이 없는 한 이로 인한 손해에 대해 책임을 지지 않습니다.</p>
 
-<h2>제11조 (요금 및 오픈 베타)</h2>
+<h2>제11조 (요금)</h2>
 <ol>
-  <li>오픈 베타 기간 동안 서비스 이용요금은 부과되지 않습니다.</li>
-  <li>향후 유료화가 도입되는 경우 요금, 결제, 환불 등 관련 사항을 사전에 공지하고 별도의 동의를 받습니다.</li>
+  <li>서비스는 현재 무료로 제공됩니다.</li>
+  <li>유료 요금제가 도입되는 경우 요금, 결제, 환불 등 관련 사항을 사전에 공지하고 별도의 동의를 받습니다.</li>
 </ol>
 
 <h2>제12조 (개인정보 보호)</h2>
@@ -248,7 +260,7 @@ def terms_html(*, app_name: str, support_email: str) -> str:
   <li>회사는 회원의 귀책사유로 인한 서비스 이용 장애에 대해 책임을 지지 않습니다.</li>
   <li>회사는 회원 간 또는 회원과 제3자 사이에 서비스를 매개로 발생한 분쟁에 대해 개입할 의무가 없으며, 고의 또는 중대한 과실이 없는 한 이로 인한 손해를 배상하지 않습니다.</li>
   <li>외부 광고 플랫폼·AI·이메일 인프라의 정책 변경, 장애, 데이터 오류로 인한 손해에 대해 회사는 고의 또는 중대한 과실이 없는 한 책임을 지지 않습니다.</li>
-  <li>오픈 베타 특성상 기능이 예고 없이 변경·중단될 수 있으며, 회사는 이에 따른 기대이익 상실에 대해 책임지지 않습니다.</li>
+  <li>서비스 기능은 운영상·기술상 필요에 따라 변경될 수 있으며, 중요한 변경은 사전에 공지합니다.</li>
 </ol>
 
 <h2>제17조 (이용계약 해지)</h2>
@@ -261,6 +273,7 @@ def terms_html(*, app_name: str, support_email: str) -> str:
 <p>본 약관은 {EFFECTIVE_DATE}부터 시행합니다.</p>
 <p><strong>개정 이력</strong></p>
 <ul>
-  <li>{EFFECTIVE_DATE} — 오픈 베타 공개용 초안 제정</li>
+  <li>{EFFECTIVE_DATE} — 제정</li>
+  <li>2026년 12월 25일 — 운영 서비스 기준으로 정비, 연동 채널 및 에이전트 API 명시</li>
 </ul>
 """
