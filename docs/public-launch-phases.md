@@ -140,7 +140,7 @@
 
 상세: [`docs/phase4-meta-live.md`](phase4-meta-live.md) · 팩 출력 `scripts/print_meta_review_pack.py`
 
-- [ ] Meta 앱 **Live** + `ads_read` / `business_management` Advanced Access 검수
+- [ ] Meta 앱 **Live** + `ads_read` Advanced Access 검수
 - [ ] Business Verification (+ 필요 시 Access Verification)
 - [x] 프로덕션 콜백: `https://adpulse.coreset.im/oauth/meta/callback` (서버 `APP_BASE_URL` 확인)
 - [x] 서버 `META_APP_ID` / `META_APP_SECRET` 설정됨 · 연동 UI(`/connections`) 노출
