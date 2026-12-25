@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     allow_register: bool = False
     open_beta_seat_limit: int = 100
     support_email: str = "cokwcc@gmail.com"
+    company_name: str = "(주)KWCC"
+    company_ceo: str = "구은모"
+    company_biz_number: str = "849-81-02606"
+    company_address: str = "경기도 화성시 동탄대로 646-2 A-907"
     timezone: str = "Asia/Seoul"
     database_path: Path = DATA_DIR / "assistant.db"
 

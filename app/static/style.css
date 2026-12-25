@@ -2837,6 +2837,9 @@ body.auth-page {
   font-size: 0.8rem;
   text-align: center;
 }
+.auth-card .company-info {
+  margin-top: 0.55rem;
+}
 .legal-wrap {
   min-height: 100vh;
   padding: 1.5rem 1rem 2.5rem;
@@ -2894,4 +2897,15 @@ body.auth-page {
   padding-top: 0.9rem;
   border-top: 1px solid var(--line);
   font-size: 0.84rem;
+}
+.company-info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.45rem;
+  margin: 0.7rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  color: var(--muted, #667085);
+  text-align: center;
 }

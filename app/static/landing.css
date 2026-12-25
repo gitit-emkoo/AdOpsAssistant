@@ -1369,15 +1369,33 @@ summary:focus-visible {
 
 .lp-foot {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--lp-mute);
+  padding: 10px 20px 40px;
+  text-align: center;
+}
+.lp-foot__nav {
+  display: flex;
   flex-wrap: wrap;
   gap: 8px 22px;
   justify-content: center;
-  font-size: 14px;
-  color: var(--lp-mute);
-  padding: 10px 0 40px;
 }
 .lp-foot a { text-decoration: none; }
 .lp-foot a:hover { text-decoration: underline; }
+.lp-foot .company-info {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 8px;
+  margin: 0;
+  max-width: 46em;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--lp-mute);
+}
 
 @media (max-width: 720px) {
   .metric-board__active {

@@ -221,6 +221,10 @@ class CsrfJinjaTemplates(Jinja2Templates):
         settings = get_settings()
         ctx.setdefault("allow_register", settings.allow_register)
         ctx.setdefault("support_email", settings.support_email)
+        ctx.setdefault("company_name", settings.company_name)
+        ctx.setdefault("company_ceo", settings.company_ceo)
+        ctx.setdefault("company_biz_number", settings.company_biz_number)
+        ctx.setdefault("company_address", settings.company_address)
         ctx.setdefault("app_tagline", settings.app_tagline)
         response = super().TemplateResponse(request, name, ctx, **kwargs)
         if not request.cookies.get(CSRF_COOKIE):

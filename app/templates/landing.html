@@ -20,7 +20,7 @@
   </script>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
-  <link rel="stylesheet" href="/static/landing.css?v=20261225hero1" />
+  <link rel="stylesheet" href="/static/landing.css?v=20261225foot1" />
   <script type="importmap">
   {
     "imports": {
@@ -393,10 +393,13 @@
   </main>
 
   <footer class="lp-foot">
-    <a href="/terms">이용약관</a>
-    <a href="/privacy">개인정보 처리방침</a>
-    <a href="/support">고객 지원</a>
-    <a href="mailto:{{ support_email }}">{{ support_email }}</a>
+    <nav class="lp-foot__nav" aria-label="하단 메뉴">
+      <a href="/terms">이용약관</a>
+      <a href="/privacy">개인정보 처리방침</a>
+      <a href="/support">고객 지원</a>
+      <a href="mailto:{{ support_email }}">{{ support_email }}</a>
+    </nav>
+    {% include "_company_info.html" %}
   </footer>
 
   <script src="/static/landing.js?v=20261211dx1"></script>
