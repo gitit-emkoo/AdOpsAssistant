@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
 from app.config import get_settings  # noqa: E402
 from app.services.oauth import meta_redirect_uri  # noqa: E402
 
-META_SCOPES = "ads_read,business_management"
+META_SCOPES = "ads_read"
 
 
 def main() -> None:
@@ -36,7 +36,6 @@ def main() -> None:
     print("Docs                 : docs/phase4-meta-live.md")
     print("====================================")
     print("Next: Business Verification → App Review Advanced for ads_read")
-    print("      (+ business_management if keeping current OAuth scopes)")
     print("      → App mode Live")
 
 

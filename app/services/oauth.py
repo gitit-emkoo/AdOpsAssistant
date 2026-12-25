@@ -122,7 +122,7 @@ def meta_authorize_url(
         "redirect_uri": meta_redirect_uri(settings, base_url=base_url),
         "state": state,
         "response_type": "code",
-        "scope": "ads_read,business_management",
+        "scope": "ads_read",
     }
     return f"{META_AUTH_URL}?{urlencode(params)}"
 
