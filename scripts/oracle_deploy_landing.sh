@@ -11,6 +11,7 @@ cp "$SRC/auth.html" "$APP/app/templates/"
 cp "$SRC/_rail.html" "$APP/app/templates/"
 cp "$SRC/landing.css" "$APP/app/static/"
 cp "$SRC/landing.js" "$APP/app/static/"
+cp "$SRC/landing-hero-ecg.js" "$APP/app/static/"
 cp "$SRC/style.css" "$APP/app/static/"
 mkdir -p "$APP/docs"
 cp "$SRC/public-launch-phases.md" "$APP/docs/" 2>/dev/null || true

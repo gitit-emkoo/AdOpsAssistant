@@ -113,9 +113,15 @@ body.lp {
   background: radial-gradient(circle at 50% 40%, var(--lp-glow-c), transparent 62%);
 }
 
-body.lp > :not(.lp-atmosphere):not(.lp-preload) {
+body.lp > :not(.lp-atmosphere):not(.lp-preload):not(.net-err) {
   position: relative;
   z-index: 1;
+}
+
+body.lp > .net-err {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
 }
 
 .mono { font-family: "Pretendard", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
