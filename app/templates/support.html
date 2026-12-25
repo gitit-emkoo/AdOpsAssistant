@@ -13,8 +13,7 @@
     <article class="panel legal-doc">
       <p class="eyebrow">{{ app_name }}</p>
       <h1>고객 지원</h1>
-      <p class="muted legal-meta">오픈 베타 · 결제 없음</p>
-      <div class="legal-body">
+            <div class="legal-body">
         <p>{{ app_name }} 이용 중 문제가 있으면 아래 이메일로 연락해 주세요. 계정·연동·리포트·개인정보 관련 요청을 받습니다.</p>
         <ul>
           <li>이메일: <a href="mailto:{{ support_email }}">{{ support_email }}</a></li>
@@ -27,8 +26,16 @@
           <li><a href="/login">로그인</a>{% if allow_register %} · <a href="/register">회원가입</a>{% endif %}</li>
           <li><a href="/connections">광고 연동</a> (로그인 후)</li>
         </ul>
+        <h2>데이터 삭제 안내</h2>
+        <p>연동한 광고 플랫폼 데이터와 계정 정보를 삭제하려면 아래 방법 중 하나를 이용해 주세요.</p>
+        <ul>
+          <li>광고 연동 해제: 로그인 후 <a href="/connections">광고 연동</a> 화면에서 플랫폼별 연결을 해제하면 해당 플랫폼의 토큰과 연동 정보가 삭제됩니다.</li>
+          <li>계정 삭제: 계정 설정에서 회원 탈퇴를 하면 계정 정보와 연동 데이터가 지체 없이 삭제됩니다.</li>
+          <li>이메일 요청: <a href="mailto:{{ support_email }}">{{ support_email }}</a>로 가입 이메일과 함께 삭제를 요청해 주시면 본인 확인 후 처리하고 결과를 회신합니다.</li>
+        </ul>
+        <p>법령에 따라 보존이 필요한 기록은 해당 기간 동안 분리 보관 후 파기하며, 자세한 내용은 <a href="/privacy">개인정보 처리방침</a>을 참고해 주세요.</p>
         <h2>Google 연동 안내</h2>
-        <p>오픈 베타 기간에는 Google 동의 화면에 “확인되지 않은 앱” 또는 “테스트 중” 안내가 보일 수 있습니다. 본인 계정으로 계속 진행하면 연동할 수 있으며, Google 앱 검증이 끝나면 경고가 사라집니다.</p>
+        <p>Google 앱 검증이 진행 중인 동안에는 동의 화면에 “확인되지 않은 앱” 또는 “테스트 중” 안내가 보일 수 있습니다. 본인 계정으로 계속 진행하면 연동할 수 있으며, Google 앱 검증이 끝나면 경고가 사라집니다.</p>
       </div>
       <p class="muted legal-footer-nav">
         <a href="/terms">이용약관</a>
