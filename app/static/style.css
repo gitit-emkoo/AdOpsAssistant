@@ -2909,3 +2909,5 @@ body.auth-page {
   color: var(--muted, #667085);
   text-align: center;
 }
+.company-info a { color: inherit; text-decoration: none; }
+.company-info a:hover { text-decoration: underline; }

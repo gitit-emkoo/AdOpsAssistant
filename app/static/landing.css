@@ -1383,8 +1383,10 @@ summary:focus-visible {
   gap: 8px 22px;
   justify-content: center;
 }
-.lp-foot a { text-decoration: none; }
-.lp-foot a:hover { text-decoration: underline; }
+.lp-foot a,
+.lp-foot .company-info a { text-decoration: none; color: inherit; }
+.lp-foot a:hover,
+.lp-foot .company-info a:hover { text-decoration: underline; }
 .lp-foot .company-info {
   display: flex;
   flex-wrap: wrap;
