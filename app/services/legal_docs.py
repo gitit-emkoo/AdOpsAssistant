@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 EFFECTIVE_DATE = "2026년 12월 7일"
-LAST_REVISED = "2026년 12월 7일"
+LAST_REVISED = "2026년 12월 25일"
 OPERATOR_NAME = "AdPulse 운영팀"
 
 
@@ -19,7 +19,7 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 <p>회사는 다음의 목적을 위하여 개인정보를 처리합니다. 처리하고 있는 개인정보는 다음의 목적 이외의 용도로는 이용되지 않으며, 이용 목적이 변경되는 경우에는 「개인정보 보호법」 제18조에 따라 별도의 동의를 받는 등 필요한 조치를 이행할 예정입니다.</p>
 <ul>
   <li><strong>회원 가입 및 관리</strong> — 본인 확인, 회원제 서비스 제공, 계정 보안, 고지사항 전달</li>
-  <li><strong>서비스 제공</strong> — Google Ads·Meta 광고 연동, 성과 조회, 할 일·캘린더, 리포트, 팀 협업, 광고 라이브러리 안내</li>
+  <li><strong>서비스 제공</strong> — Google Ads·Meta 광고 및 Google Search Console·Google Analytics 연동, 성과 조회, 할 일·캘린더, 리포트, 팀 협업, 광고 라이브러리 안내</li>
   <li><strong>AI 어시스턴트</strong> — 광고·운영 질의에 대한 요약·제안 등 생성형 AI 응답 제공</li>
   <li><strong>고객 지원</strong> — 문의 응대, 장애·보안 대응, 오픈 베타 개선</li>
 </ul>
@@ -30,7 +30,7 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 <ul>
   <li>이메일 주소 — 회원 식별·로그인·안내 메일</li>
   <li>비밀번호(해시 저장) — 계정 인증</li>
-  <li>광고 플랫폼 연동 정보(OAuth 토큰, 광고 계정 식별자 등) — Google Ads·Meta 연동 및 성과 조회</li>
+  <li>광고 플랫폼 연동 정보(OAuth 토큰, 광고 계정 식별자 등) — Google Ads·Meta·Google Search Console·Google Analytics 연동 및 성과 조회</li>
   <li>서비스 이용 기록(채팅·할 일·리포트 설정·팀 정보 등) — 서비스 기능 제공</li>
 </ul>
 <p><strong>선택 항목</strong></p>
@@ -121,6 +121,18 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 </ul>
 <p>정보주체는 이메일(<a href="mailto:{support_email}">{support_email}</a>)로 설명 요구, 자동화된 출력 거부(해당 기능 미사용), 인적 검토 요청을 할 수 있습니다.</p>
 
+<h2>제13조 Google 사용자 데이터의 처리</h2>
+<p>이용자가 Google 계정을 연동하면 회사는 이용자가 동의한 범위에서 다음 Google 사용자 데이터에 접근합니다.</p>
+<ul>
+  <li>Google Ads: 광고 계정 식별자, 캠페인·광고그룹 성과 지표(노출, 클릭, 비용, 전환 등)</li>
+  <li>Google Search Console: 등록된 사이트의 검색 성과 지표(클릭, 노출, 검색어 등)</li>
+  <li>Google Analytics: 속성의 방문·전환 등 분석 지표</li>
+  <li>Google 계정 기본 정보: 이메일 주소, 이름, 프로필 정보(계정 식별 목적)</li>
+</ul>
+<p>회사는 위 데이터를 이용자 본인의 대시보드 표시, 성과 리포트·알림 발송, 이상 징후 진단과 AI 어시스턴트 응답 생성 등 이용자가 요청한 서비스 기능 제공에만 사용합니다. 데이터는 서비스 제공에 필요한 기간 동안 보관하며, 연동 해제 또는 회원 탈퇴 시 관련 토큰과 데이터를 지체 없이 삭제합니다.</p>
+<p>회사는 Google 사용자 데이터를 판매하지 않으며, 광고·마케팅 목적의 제3자 제공을 하지 않습니다. AI 응답 생성을 위해 성과 지표의 요약이 생성형 AI 제공자에게 전달될 수 있고, 이용자가 직접 발급한 에이전트 API 토큰을 통해 이용자가 지정한 외부 AI 에이전트가 조회할 수 있으나, 이는 모두 이용자의 요청과 동의에 따른 것입니다.</p>
+<p>AdPulse's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
 <h2>정보주체의 권익침해 구제 방법</h2>
 <p>정보주체는 개인정보침해로 인한 구제를 받기 위하여 개인정보분쟁조정위원회, 한국인터넷진흥원 개인정보침해신고센터 등에 분쟁해결이나 상담 등을 신청할 수 있습니다.</p>
 <ul>
@@ -135,6 +147,7 @@ def privacy_html(*, app_name: str, support_email: str) -> str:
 <p><strong>개정 이력</strong></p>
 <ul>
   <li>{EFFECTIVE_DATE} — 오픈 베타 공개용 초안 제정</li>
+  <li>2026년 12월 25일 — Google 사용자 데이터 처리 조항(제13조) 추가 및 연동 채널 명시</li>
 </ul>
 <p>본 개인정보 처리방침은 {EFFECTIVE_DATE}부터 시행됩니다.</p>
 """
