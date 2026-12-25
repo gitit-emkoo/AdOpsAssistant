@@ -2916,3 +2916,4 @@ body.auth-page {
 }
 .company-info a { color: inherit; text-decoration: none; }
 .company-info a:hover { text-decoration: underline; }
+.company-info a[href^="tel:"] { white-space: nowrap; }

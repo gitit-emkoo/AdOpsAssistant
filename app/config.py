@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     company_mail_order: str = "2023-화성동탄-1793호"
     company_address: str = "경기도 화성시 동탄구 동탄대로 646-2, 907호"
     company_email: str = "admin@kwcc.im"
+    company_phone: str = "0507-1351-4876"
     timezone: str = "Asia/Seoul"
     database_path: Path = DATA_DIR / "assistant.db"
 

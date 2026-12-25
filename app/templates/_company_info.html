@@ -9,5 +9,7 @@
   <span aria-hidden="true">·</span>
   <span>{{ company_address }}</span>
   <span aria-hidden="true">·</span>
+  <a href="tel:{{ company_phone | replace('-', '') }}">{{ company_phone }}</a>
+  <span aria-hidden="true">·</span>
   <a href="mailto:{{ company_email }}">{{ company_email }}</a>
 </p>

@@ -1387,6 +1387,7 @@ summary:focus-visible {
 .lp-foot .company-info a { text-decoration: none; color: inherit; }
 .lp-foot a:hover,
 .lp-foot .company-info a:hover { text-decoration: underline; }
+.lp-foot .company-info a[href^="tel:"] { white-space: nowrap; }
 .lp-foot .company-info {
   display: flex;
   flex-wrap: wrap;
