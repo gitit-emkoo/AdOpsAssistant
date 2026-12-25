@@ -2837,8 +2837,13 @@ body.auth-page {
   font-size: 0.8rem;
   text-align: center;
 }
-.auth-card .company-info {
-  margin-top: 0.55rem;
+.dash-foot {
+  margin-top: 1.4rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+}
+.dash-foot .company-info {
+  margin-top: 0;
 }
 .legal-wrap {
   min-height: 100vh;
