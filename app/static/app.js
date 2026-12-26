@@ -1782,7 +1782,7 @@ async function toggleCampaignAdsets(row) {
   loading.dataset.parent = key;
   const colspan = activeAdsColspan();
   loading.innerHTML =
-    `<td colspan="${colspan}">광고세트 불러오는 중...</td>`;
+    `<td colspan="${colspan}"><div class="skeleton-row" aria-hidden="true"></div></td>`;
   row.after(loading);
 
   try {
