@@ -8,6 +8,8 @@ from urllib.parse import quote
 
 import httpx
 
+from app.collectors.http_client import make_client
+
 from app.config import Settings, get_settings
 
 GSC_SITES_URL = "https://www.googleapis.com/webmasters/v3/sites"
@@ -25,7 +27,7 @@ def gsc_data_date(*, lag_days: int = 3, today: date | None = None) -> date:
 
 def refresh_access_token(refresh_token: str, settings: Settings | None = None) -> str:
     settings = settings or get_settings()
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         resp = client.post(
             GOOGLE_TOKEN_URL,
             data={
@@ -46,7 +48,7 @@ def refresh_access_token(refresh_token: str, settings: Settings | None = None) -
 
 def list_sites(access_token: str) -> list[dict[str, str]]:
     """Return Search Console properties visible to the token."""
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         resp = client.get(
             GSC_SITES_URL,
             headers={"Authorization": f"Bearer {access_token}"},
@@ -100,7 +102,7 @@ def search_analytics(
     if dimension_filters:
         body["dimensionFilterGroups"] = [{"filters": dimension_filters}]
     url = GSC_SEARCH_ANALYTICS.format(site=_encode_site(site_url))
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         resp = client.post(
             url,
             headers={

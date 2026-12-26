@@ -7,6 +7,8 @@ from typing import Any
 
 import httpx
 
+from app.collectors.http_client import make_client
+
 from app.collectors.types import AdMetrics
 from app.config import Settings, get_settings
 
@@ -33,7 +35,7 @@ def list_advertisers(access_token: str, settings: Settings | None = None) -> lis
     if settings.tiktok_app_id and settings.tiktok_app_secret:
         params["app_id"] = settings.tiktok_app_id
         params["secret"] = settings.tiktok_app_secret
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         resp = client.get(
             f"{API}/oauth2/advertiser/get/",
             headers=_headers(access_token),
@@ -233,7 +235,7 @@ def fetch_tiktok_ads_metrics(metric_date: str, settings: Settings) -> list[AdMet
     if not account_ids:
         return []
     items: list[AdMetrics] = []
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         for advertiser_id in account_ids:
             camps = _list_campaigns(client, access, advertiser_id)
             name_by_id = {
@@ -278,7 +280,7 @@ def fetch_tiktok_active_campaigns(
     if not account_ids:
         return []
     items: list[dict[str, Any]] = []
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         info = _advertiser_info(client, access, account_ids)
         for advertiser_id in account_ids:
             account = info.get(advertiser_id) or {

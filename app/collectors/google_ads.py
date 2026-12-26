@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import httpx
 
+from app.collectors.http_client import make_client
+
 from app.collectors.types import AdMetrics
 from app.config import Settings
 
@@ -21,7 +23,7 @@ GOOGLE_ADS_SEARCH_URL = (
 
 
 def _access_token(settings: Settings) -> str:
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         resp = client.post(
             TOKEN_URL,
             data={
@@ -55,7 +57,7 @@ def _headers(settings: Settings, access_token: str) -> dict[str, str]:
 
 
 def _search(settings: Settings, access_token: str, customer_id: str, query: str) -> dict:
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         resp = client.post(
             GOOGLE_ADS_SEARCH_URL.format(customer_id=customer_id),
             headers=_headers(settings, access_token),

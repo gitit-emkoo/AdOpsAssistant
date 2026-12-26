@@ -2054,12 +2054,19 @@ def api_agent_metrics(
     start: str | None = Query(default=None),
     end: str | None = Query(default=None),
     days: int = Query(default=7, ge=1, le=90),
+    limit: int = Query(default=500, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
     user: dict = Depends(require_agent_user),
 ) -> dict:
     payload = _metrics_payload(
         int(user["id"]), metric_date=metric_date, start=start, end=end, days=days
     )
-    for item in payload.get("items") or []:
+    items = payload.get("items") or []
+    payload["total"] = len(items)
+    payload["limit"] = limit
+    payload["offset"] = offset
+    payload["items"] = items[offset : offset + limit]
+    for item in payload["items"]:
         item.pop("raw_json", None)
         item.pop("user_id", None)
     payload["demo_mode"] = get_settings().demo_mode
@@ -2165,6 +2172,8 @@ async def mcp_endpoint(
             start=args.get("start") or None,
             end=args.get("end") or None,
             days=_days(args),
+            limit=500,
+            offset=0,
             user=user,
         ),
         "get_active_ads": lambda args: api_agent_active_ads(

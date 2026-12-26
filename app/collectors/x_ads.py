@@ -8,6 +8,8 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.collectors.http_client import make_client
+
 from app.collectors.types import AdMetrics
 from app.config import Settings, get_settings
 
@@ -26,7 +28,7 @@ def refresh_access_token(
     settings = settings or get_settings()
     if not (settings.x_client_id and settings.x_client_secret):
         raise RuntimeError("X_CLIENT_ID / X_CLIENT_SECRET 이 없습니다.")
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         resp = client.post(
             TOKEN_URL,
             data={
@@ -63,7 +65,7 @@ def _ensure_access(settings: Settings) -> str:
 def list_accounts(access_token: str) -> list[dict[str, str]]:
     out: list[dict[str, str]] = []
     cursor = None
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         while True:
             params: dict[str, Any] = {"count": 200, "with_total_count": "true"}
             if cursor:
@@ -238,7 +240,7 @@ def fetch_x_ads_metrics(metric_date: str, settings: Settings) -> list[AdMetrics]
     if not account_ids:
         return []
     items: list[AdMetrics] = []
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         # timezone from accounts list once
         accounts = {a["account_id"]: a for a in list_accounts(access)}
         for account_id in account_ids:
@@ -283,7 +285,7 @@ def fetch_x_active_campaigns(metric_date: str, settings: Settings) -> list[dict[
     if not account_ids:
         return []
     items: list[dict[str, Any]] = []
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         accounts = {a["account_id"]: a for a in list_accounts(access)}
         for account_id in account_ids:
             account = accounts.get(account_id) or {"account_id": account_id, "name": account_id}
