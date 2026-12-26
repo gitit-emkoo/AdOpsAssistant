@@ -269,6 +269,12 @@
           {% endfor %}
         </tbody>
       </table>
+      {% elif not active_ads %}
+        <div class="skeleton-rows" id="activeAdsSkeleton" aria-hidden="true">
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+          <div class="skeleton-row"></div>
+        </div>
       {% else %}
         <p class="muted" id="activeAdsEmpty">지금 돌아가는 광고가 없습니다. 계정 연동 후 여기에 보여 드립니다.</p>
       {% endif %}
