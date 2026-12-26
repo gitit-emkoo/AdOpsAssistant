@@ -2952,3 +2952,30 @@ body.auth-page {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-row::after { animation: none; }
 }
+
+/* Global loading bar: brand gradient wave across the top */
+.global-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  background: linear-gradient(90deg, #2960e2, #4de3ce, #9670fc, #2960e2);
+  background-size: 220% 100%;
+}
+.global-loading-bar.is-active {
+  opacity: 1;
+  animation: loading-wave 1.4s linear infinite;
+}
+@keyframes loading-wave {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
+}
+button.is-loading { opacity: 0.65; cursor: wait; }
+@media (prefers-reduced-motion: reduce) {
+  .global-loading-bar.is-active { animation: none; }
+}

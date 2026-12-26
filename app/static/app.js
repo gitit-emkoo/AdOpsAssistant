@@ -55,6 +55,7 @@ async function apiFetch(url, options) {
     headers.set("X-CSRF-Token", csrf);
   }
   opts.headers = headers;
+  if (window.adpulseLoading) window.adpulseLoading.start();
   try {
     const res = await fetch(url, opts);
     if (res.status === 401) {
@@ -70,6 +71,8 @@ async function apiFetch(url, options) {
       });
     }
     throw err;
+  } finally {
+    if (window.adpulseLoading) window.adpulseLoading.stop();
   }
 }
 
