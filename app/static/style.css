@@ -3028,3 +3028,22 @@ button.ghost, button.secondary { background: #fff; color: var(--ink); border-col
   .dash-focus, .active-ads { padding: 1rem; border-radius: 14px; }
   .focus-metric-card__value { font-size: 1.3rem; }
 }
+
+/* ── All-menu polish (2026-12-26): same language beyond the dashboard ── */
+input, select, textarea {
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.92rem;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgba(41, 96, 226, 0.16);
+}
+.panel { padding: 1.15rem 1.25rem 1.25rem; }
+.kpi-row > div { background: var(--panel-alt); border-radius: 14px; padding: 1rem 1.05rem; }
+.report-hero .panel-head h2 { font-size: 1.25rem; letter-spacing: -0.02em; }
+.conn-index__btn { border-radius: 12px; }
+.conn-index__btn.is-active { background: rgba(41, 96, 226, 0.09); color: var(--brand-blue); }
+.platform-badge { border-radius: 999px; }
+table th { background: transparent; }
+@media (max-width: 640px) { .panel { padding: 1rem; } }
