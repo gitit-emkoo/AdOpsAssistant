@@ -55,6 +55,7 @@ async function apiFetch(url, options) {
     headers.set("X-CSRF-Token", csrf);
   }
   opts.headers = headers;
+  if (window.adpulseLoading) window.adpulseLoading.start();
   try {
     const res = await fetch(url, opts);
     if (res.status === 401) {
@@ -70,6 +71,8 @@ async function apiFetch(url, options) {
       });
     }
     throw err;
+  } finally {
+    if (window.adpulseLoading) window.adpulseLoading.stop();
   }
 }
 
@@ -1782,7 +1785,7 @@ async function toggleCampaignAdsets(row) {
   loading.dataset.parent = key;
   const colspan = activeAdsColspan();
   loading.innerHTML =
-    `<td colspan="${colspan}">광고세트 불러오는 중...</td>`;
+    `<td colspan="${colspan}"><div class="skeleton-row" aria-hidden="true"></div></td>`;
   row.after(loading);
 
   try {

@@ -435,15 +435,35 @@ def _pending_channel_alerts(
     return [dict(r) for r in rows]
 
 
-def _mark_channel(ids: list[int], *, channel: str) -> None:
+def _claim_channel(ids: list[int], *, channel: str) -> tuple[list[int], str]:
+    """Atomically claim pending alerts before sending.
+
+    Only rows still unsent are claimed, so two overlapping runs cannot
+    send the same alert twice. Returns (claimed_ids, claim_stamp).
+    """
+    col = "emailed_at" if channel == "email" else "slacked_at"
+    stamp = now_iso()
+    claimed: list[int] = []
+    with get_conn() as conn:
+        for i in ids:
+            cur = conn.execute(
+                f"UPDATE alert_events SET {col} = ? WHERE id = ? AND {col} IS NULL",
+                (stamp, int(i)),
+            )
+            if cur.rowcount > 0:
+                claimed.append(int(i))
+    return claimed, stamp
+
+
+def _release_channel(ids: list[int], *, channel: str, stamp: str) -> None:
+    """Undo a claim after a failed send so the next run retries."""
     if not ids:
         return
     col = "emailed_at" if channel == "email" else "slacked_at"
-    stamp = now_iso()
     with get_conn() as conn:
         conn.executemany(
-            f"UPDATE alert_events SET {col} = ? WHERE id = ?",
-            [(stamp, int(i)) for i in ids],
+            f"UPDATE alert_events SET {col} = NULL WHERE id = ? AND {col} = ?",
+            [(int(i), stamp) for i in ids],
         )
 
 
@@ -541,32 +561,46 @@ def run_alerts_for_user(
 
     if send:
         if pending_email:
-            ensure_default_recipient(user_id=user_id, email=_user_email(user_id))
-            recipients = resolve_recipients(user_id=user_id)
-            subject, html, text = _build_email(settings.app_name, alert_date, pending_email)
-            email_result = send_email(
-                subject,
-                html,
-                text_body=text,
-                settings=settings,
-                recipients=recipients,
-                category="alert",
+            claimed, stamp = _claim_channel(
+                [int(a["id"]) for a in pending_email], channel="email"
             )
-            if email_result.get("ok"):
-                _mark_channel([int(a["id"]) for a in pending_email], channel="email")
+            to_send = [a for a in pending_email if int(a["id"]) in claimed]
+            if not to_send:
+                email_result = {"ok": True, "skipped": True, "reason": "already_claimed"}
+            else:
+                ensure_default_recipient(user_id=user_id, email=_user_email(user_id))
+                recipients = resolve_recipients(user_id=user_id)
+                subject, html, text = _build_email(settings.app_name, alert_date, to_send)
+                email_result = send_email(
+                    subject,
+                    html,
+                    text_body=text,
+                    settings=settings,
+                    recipients=recipients,
+                    category="alert",
+                )
+                if not email_result.get("ok"):
+                    _release_channel(claimed, channel="email", stamp=stamp)
         else:
             email_result = {"ok": True, "skipped": True, "reason": "nothing_to_send"}
 
         webhook = get_webhook(user_id=user_id)
         if pending_slack and webhook:
-            slack_result = post_alert_message(
-                webhook_url=webhook,
-                app_name=settings.app_name,
-                alert_date=alert_date,
-                alerts=pending_slack,
+            claimed, stamp = _claim_channel(
+                [int(a["id"]) for a in pending_slack], channel="slack"
             )
-            if slack_result.get("ok"):
-                _mark_channel([int(a["id"]) for a in pending_slack], channel="slack")
+            to_send = [a for a in pending_slack if int(a["id"]) in claimed]
+            if not to_send:
+                slack_result = {"ok": True, "skipped": True, "reason": "already_claimed"}
+            else:
+                slack_result = post_alert_message(
+                    webhook_url=webhook,
+                    app_name=settings.app_name,
+                    alert_date=alert_date,
+                    alerts=to_send,
+                )
+                if not slack_result.get("ok"):
+                    _release_channel(claimed, channel="slack", stamp=stamp)
         elif pending_slack and not webhook:
             slack_result = {"ok": True, "skipped": True, "reason": "no_webhook"}
         else:

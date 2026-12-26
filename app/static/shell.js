@@ -17,10 +17,67 @@
     return "";
   }
 
+  /* ---- Global loading bar (brand gradient) ---- */
+  let loadingCount = 0;
+  let loadingBar = null;
+  function ensureLoadingBar() {
+    if (loadingBar) return loadingBar;
+    loadingBar = document.createElement("div");
+    loadingBar.className = "global-loading-bar";
+    loadingBar.setAttribute("aria-hidden", "true");
+    document.body.appendChild(loadingBar);
+    return loadingBar;
+  }
+  function loadingStart() {
+    loadingCount += 1;
+    ensureLoadingBar().classList.add("is-active");
+  }
+  function loadingStop() {
+    loadingCount = Math.max(0, loadingCount - 1);
+    if (loadingCount === 0 && loadingBar) loadingBar.classList.remove("is-active");
+  }
+  window.adpulseLoading = { start: loadingStart, stop: loadingStop };
+
+  // Form posts (OAuth connect, report send, token issue, Slack, ...) can
+  // take seconds with no visible change; show the bar and lock the button
+  // so users do not click again.
+  document.addEventListener("submit", (ev) => {
+    const form = ev.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    loadingStart();
+    const btn = form.querySelector('button[type="submit"], button:not([type])');
+    if (btn && !btn.disabled) {
+      btn.disabled = true;
+      btn.classList.add("is-loading");
+      if (!btn.dataset.originalText) btn.dataset.originalText = btn.textContent;
+      btn.textContent = "처리 중...";
+    }
+  });
+
+  // Same-origin page navigation: show the bar until the next page paints.
+  document.addEventListener("click", (ev) => {
+    const link = ev.target.closest && ev.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (!href.startsWith("/") || href.startsWith("//")) return;
+    if (link.target === "_blank" || ev.metaKey || ev.ctrlKey) return;
+    loadingStart();
+  });
+  window.addEventListener("pageshow", () => {
+    loadingCount = 0;
+    if (loadingBar) loadingBar.classList.remove("is-active");
+    document.querySelectorAll("button.is-loading").forEach((btn) => {
+      btn.disabled = false;
+      btn.classList.remove("is-loading");
+      if (btn.dataset.originalText) btn.textContent = btn.dataset.originalText;
+    });
+  });
+
   async function apiFetch(url, options = {}) {
     const headers = new Headers(options.headers || {});
     const csrf = readCookie("adops_csrf");
     if (csrf && !headers.has("X-CSRF-Token")) headers.set("X-CSRF-Token", csrf);
+    loadingStart();
     try {
       return await fetch(url, { ...options, headers, credentials: "same-origin" });
     } catch (err) {
@@ -30,6 +87,8 @@
         });
       }
       throw err;
+    } finally {
+      loadingStop();
     }
   }
 

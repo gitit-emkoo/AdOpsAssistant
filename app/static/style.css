@@ -2917,3 +2917,65 @@ body.auth-page {
 .company-info a { color: inherit; text-decoration: none; }
 .company-info a:hover { text-decoration: underline; }
 .company-info a[href^="tel:"] { white-space: nowrap; }
+
+/* Skeleton loading rows: brand gradient wave (blue -> aqua -> violet) */
+.skeleton-rows { display: grid; gap: 0.6rem; padding: 0.4rem 0; }
+.skeleton-row {
+  position: relative;
+  overflow: hidden;
+  height: 2.2rem;
+  border-radius: 0.6rem;
+  background: rgba(41, 96, 226, 0.07);
+}
+.skeleton-row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(41, 96, 226, 0.16) 30%,
+    rgba(77, 227, 206, 0.28) 50%,
+    rgba(150, 112, 252, 0.18) 70%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-wave 1.8s ease-in-out infinite;
+}
+.skeleton-row:nth-child(2)::after { animation-delay: 0.15s; }
+.skeleton-row:nth-child(3)::after { animation-delay: 0.3s; }
+@keyframes skeleton-wave {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
+}
+.adset-loading .skeleton-row { height: 1.4rem; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-row::after { animation: none; }
+}
+
+/* Global loading bar: brand gradient wave across the top */
+.global-loading-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 9999;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  background: linear-gradient(90deg, #2960e2, #4de3ce, #9670fc, #2960e2);
+  background-size: 220% 100%;
+}
+.global-loading-bar.is-active {
+  opacity: 1;
+  animation: loading-wave 1.4s linear infinite;
+}
+@keyframes loading-wave {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
+}
+button.is-loading { opacity: 0.65; cursor: wait; }
+@media (prefers-reduced-motion: reduce) {
+  .global-loading-bar.is-active { animation: none; }
+}
