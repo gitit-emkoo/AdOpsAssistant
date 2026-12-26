@@ -6,6 +6,8 @@ from typing import Any
 
 import httpx
 
+from app.collectors.http_client import make_client
+
 from app.config import Settings, get_settings
 
 ADMIN_SUMMARIES = "https://analyticsadmin.googleapis.com/v1beta/accountSummaries"
@@ -23,7 +25,7 @@ def _access_token(refresh_token: str, settings: Settings | None = None) -> str:
 def list_properties(access_token: str) -> list[dict[str, str]]:
     """Return [{property_id, display_name, account}]."""
     out: list[dict[str, str]] = []
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         page_token = None
         while True:
             params: dict[str, Any] = {"pageSize": 200}
@@ -75,7 +77,7 @@ def fetch_last_7d_summary(
         "dateRanges": [{"startDate": "7daysAgo", "endDate": "yesterday"}],
         "metrics": [{"name": "sessions"}, {"name": "activeUsers"}],
     }
-    with httpx.Client(timeout=30) as client:
+    with make_client(timeout=30) as client:
         resp = client.post(
             url,
             headers={

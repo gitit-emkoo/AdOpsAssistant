@@ -356,8 +356,12 @@ CREATE TABLE IF NOT EXISTS seo_actions (
 def _connect() -> sqlite3.Connection:
     settings = get_settings()
     settings.database_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(settings.database_path)
+    conn = sqlite3.connect(settings.database_path, timeout=10)
     conn.row_factory = sqlite3.Row
+    # WAL lets readers proceed while a collector writes; busy_timeout
+    # waits briefly instead of failing with "database is locked".
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
@@ -688,6 +692,20 @@ def init_db() -> None:
         _ensure_column(conn, "alert_slack_webhooks", "channel_name", "channel_name TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "alert_slack_webhooks", "team_name", "team_name TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "alert_slack_webhooks", "team_id", "team_id TEXT NOT NULL DEFAULT ''")
+        conn.executescript(
+            """
+            CREATE INDEX IF NOT EXISTS idx_metrics_user_date
+                ON metric_snapshots(user_id, metric_date);
+            CREATE INDEX IF NOT EXISTS idx_connections_user_platform
+                ON ad_connections(user_id, platform);
+            CREATE INDEX IF NOT EXISTS idx_alerts_user_date
+                ON alert_events(user_id, alert_date);
+            CREATE INDEX IF NOT EXISTS idx_agent_usage_token_time
+                ON agent_api_usage(token_id, created_at);
+            CREATE INDEX IF NOT EXISTS idx_chat_user_time
+                ON chat_messages(user_id, created_at);
+            """
+        )
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:

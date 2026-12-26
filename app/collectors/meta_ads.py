@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import httpx
 
+from app.collectors.http_client import make_client
+
 from app.collectors.types import AdMetrics
 from app.config import Settings
 
@@ -133,7 +135,7 @@ def fetch_meta_ads_metrics(metric_date: str, settings: Settings) -> list[AdMetri
 
     items: list[AdMetrics] = []
     errors: list[str] = []
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         for account_id in accounts:
             try:
                 items.extend(
@@ -323,7 +325,7 @@ def fetch_meta_active_campaigns(metric_date: str, settings: Settings) -> MetaCam
 
     items: list[dict] = []
     errors: list[str] = []
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         for account_id in accounts:
             try:
                 items.extend(
@@ -352,7 +354,7 @@ def fetch_meta_adsets(
 
     base = f"https://graph.facebook.com/{settings.meta_api_version}"
     token = settings.meta_access_token
-    with httpx.Client(timeout=60) as client:
+    with make_client(timeout=60) as client:
         sets_resp = client.get(
             f"{base}/{campaign_id}/adsets",
             params={
