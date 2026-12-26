@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 import httpx
 
 from app.config import Settings, get_settings
-from app.services.connections import upsert_connection
+from app.services.connections import get_connection, upsert_connection
 
 META_AUTH_URL = "https://www.facebook.com/v21.0/dialog/oauth"
 META_TOKEN_URL = "https://graph.facebook.com/v21.0/oauth/access_token"
@@ -424,7 +424,14 @@ def save_meta_connection(
         account_ids = selected
     else:
         all_ids = [a["id"] for a in available]
-        if len(all_ids) == 1:
+        key0 = str(connection_key or payload.get("connection_key") or "default")
+        existing = get_connection(user_id, "meta", connection_key=key0) or {}
+        kept = [a for a in (existing.get("account_ids_list") or []) if a in all_ids]
+        if kept:
+            # Reconnecting the same login keeps the previous account selection.
+            account_ids = kept
+            final_status = status or "connected"
+        elif len(all_ids) == 1:
             account_ids = all_ids
             final_status = status or "connected"
         else:
@@ -701,7 +708,13 @@ def save_google_connection(
         accounts = [cid] if cid else []
         final_status = status or "connected"
     else:
-        if len(available) == 1:
+        key0 = str(connection_key or payload.get("connection_key") or "default")
+        existing = get_connection(user_id, "google_ads", connection_key=key0) or {}
+        kept = [a for a in (existing.get("account_ids_list") or []) if a in available]
+        if kept:
+            accounts = kept
+            final_status = status or "connected"
+        elif len(available) == 1:
             accounts = available
             final_status = status or "connected"
         else:

@@ -20,6 +20,18 @@ def _split_accounts(raw: str) -> list[str]:
     return ids
 
 
+def expires_soon(expires_at: str | None, *, within_days: int = 7) -> bool:
+    """True when a token expires within the warning window (not yet expired)."""
+    if not expires_at:
+        return False
+    try:
+        expiry = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    now = datetime.now(tz=expiry.tzinfo) if expiry.tzinfo else datetime.utcnow()
+    return now <= expiry <= now + timedelta(days=within_days)
+
+
 def _parse_json(raw: str | None) -> dict[str, Any]:
     if not raw:
         return {}
@@ -541,6 +553,7 @@ def _connection_card(conn: dict[str, Any], platform: str) -> dict[str, Any]:
             ],
             "available_accounts": normalized,
             "needs_reconnect": status == "needs_reconnect",
+            "expires_soon": expires_soon(conn.get("expires_at")) and status != "needs_reconnect",
             "auth_error": str((conn.get("meta") or {}).get("auth_error") or ""),
             "needs_select": bool(
                 conn.get("access_token")
@@ -807,6 +820,7 @@ def connection_status_summary(user_id: int) -> dict[str, Any]:
             ),
             "env_fallback": settings.meta_configured and not meta_ready and not meta_needs_reconnect,
             "needs_reconnect": meta_needs_reconnect,
+            "expires_soon": any(c.get("expires_soon") for c in meta_cards),
         },
         "google_ads": {
             "connected": google_ready,

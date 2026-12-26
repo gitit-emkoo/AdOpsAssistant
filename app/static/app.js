@@ -1554,7 +1554,7 @@ function classifyAdsError(note) {
     return {
       provider: "google",
       message:
-        "Google 로그인 토큰이 만료·폐기되었습니다. 광고 연동에서 Google 로그인을 해제 후 다시 연결해 주세요.",
+        "Google 로그인 토큰이 만료·폐기되었습니다. 광고 연동에서 해제하지 말고 같은 계정으로 다시 연결해 주세요.",
     };
   }
   if (
