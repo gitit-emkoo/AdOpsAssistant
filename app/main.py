@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
@@ -51,6 +52,7 @@ from app.services.integrations import (
     extend_meta_token,
     integration_overview,
 )
+from app.services.logging_setup import get_logger
 from app.services.oauth import (
     PLATFORM_GA4,
     PLATFORM_GSC,
@@ -237,8 +239,29 @@ class CsrfJinjaTemplates(Jinja2Templates):
 
 templates = CsrfJinjaTemplates(directory=str(BASE_DIR / "templates"))
 
+logger = get_logger("main")
+
 app = FastAPI(title="AdPulse")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+
+class RequestLogMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        if request.url.path.startswith("/static/"):
+            return await call_next(request)
+        started = time.perf_counter()
+        response = await call_next(request)
+        logger.info(
+            "request",
+            extra={
+                "event": "http_request",
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+            },
+        )
+        return response
 
 
 class CsrfMiddleware(BaseHTTPMiddleware):
@@ -370,6 +393,8 @@ class RequireEmailVerifiedMiddleware(BaseHTTPMiddleware):
 
 
 app.add_middleware(RequireEmailVerifiedMiddleware)
+# Added last so it wraps the others and logs their rejections too.
+app.add_middleware(RequestLogMiddleware)
 
 
 def _forbidden_page(
@@ -446,6 +471,10 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
+    logger.exception(
+        "unhandled exception",
+        extra={"event": "unhandled_exception", "method": request.method, "path": request.url.path, "status": 500},
+    )
     if request.url.path.startswith("/api/") or request.url.path == "/mcp":
         return JSONResponse({"detail": "Internal Server Error"}, status_code=500)
     if _wants_html(request):
@@ -472,7 +501,7 @@ def on_startup() -> None:
         try:
             collect_all_metrics()
         except Exception as exc:  # noqa: BLE001
-            print(f"[startup] metrics collect skipped: {exc}")
+            logger.warning("startup metrics collect skipped: %s", exc, extra={"event": "startup_collect_skipped"})
 
 
 class ChatRequest(BaseModel):
