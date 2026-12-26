@@ -37,3 +37,7 @@ journalctl -u adops --since "1 hour ago" --no-pager | grep 'unhandled_exception'
 
 - 장애를 만든 데이터 모양을 테스트에 추가하고, 고친 뒤 그 테스트가 통과하는지 본다.
 - 전체 테스트: `.venv/bin/python -m pytest tests/ -q`
+
+## 확장안
+
+- Sentry 같은 오류 수집 서비스는 아직 붙이지 않았다. 구조화 로그로 충분한 규모이며, 사용자가 늘어 오류를 놓치는 단계가 되면 개인정보 스크러빙 설정과 함께 검토한다.
