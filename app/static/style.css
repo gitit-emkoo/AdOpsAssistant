@@ -3047,3 +3047,19 @@ input:focus, select:focus, textarea:focus {
 .platform-badge { border-radius: 999px; }
 table th { background: transparent; }
 @media (max-width: 640px) { .panel { padding: 1rem; } }
+
+/* ── Dashboard v2 (2026-12-27): gradient hero + soft canvas ── */
+body { background: linear-gradient(135deg, #eef4ff, #eafaf6 55%, #f3efff); background-attachment: fixed; }
+.app-rail { background: linear-gradient(180deg, #101d3d, #16294f); }
+.dash-focus {
+  background: linear-gradient(135deg, #1b3fae, #2960e2 45%, #6d5df0);
+  border: none;
+  color: #fff;
+  padding: 1.35rem 1.4rem 1.4rem;
+}
+.dash-focus__head h2 { color: #fff; font-size: 1.3rem; }
+.dash-focus__head .muted { color: rgba(255,255,255,.82); }
+.dash-focus__head .muted a { color: #fff; font-weight: 700; }
+.focus-metric-card { background: rgba(255,255,255,.94); }
+.focus-metric-card.is-warn { background: #fff4f0; }
+.active-ads, .panel, .onboard-card { background: rgba(255,255,255,.92); }
