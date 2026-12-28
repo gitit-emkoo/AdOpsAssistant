@@ -3087,3 +3087,19 @@ button, .btn-link-primary {
 button:hover { background: linear-gradient(90deg, #1f4fc4, #0f9d77 55%, #7d55e8); border-color: transparent; }
 button.ghost, button.secondary { background: rgba(255,255,255,.9); color: var(--ink); border-color: var(--line-strong); }
 .dash-focus { background: linear-gradient(120deg, #12244a, #2960e2 42%, #12b58a 78%, #9670fc); }
+
+/* ── Spacing & alignment pass (2026-12-28, unslop reference) ── */
+.app-main { padding: 1.4rem 1.6rem 2rem; display: grid; gap: 1rem; align-content: start; }
+.dash-focus, .active-ads, .panel, .onboard-card { margin-bottom: 0; }
+.panel-head, .dash-focus__head { align-items: flex-start; margin-bottom: 1.1rem; }
+.panel-head h2, .dash-focus__head h2 { line-height: 1.25; }
+.focus-metric-grid { grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); }
+.focus-metric-card { display: grid; gap: 0.3rem; align-content: start; }
+.focus-metric-card__label { margin: 0; text-transform: none; }
+.focus-metric-card__value { line-height: 1.15; }
+.focus-metric-card__help { margin: 0; }
+table th, table td { padding-left: 1rem; padding-right: 1rem; }
+table th:first-child, table td:first-child { padding-left: 0.25rem; }
+table th:last-child, table td:last-child { padding-right: 0.25rem; }
+.app-rail { padding: 1.1rem 0.9rem; gap: 1.1rem; }
+@media (max-width: 640px) { .app-main { padding: 1rem; } .shell { padding: 8px; gap: 8px; } }
