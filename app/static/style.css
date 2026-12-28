@@ -3047,3 +3047,43 @@ input:focus, select:focus, textarea:focus {
 .platform-badge { border-radius: 999px; }
 table th { background: transparent; }
 @media (max-width: 640px) { .panel { padding: 1rem; } }
+
+/* ── Dashboard v2 (2026-12-27): gradient hero + soft canvas ── */
+body { background: linear-gradient(135deg, #eef4ff, #eafaf6 55%, #f3efff); background-attachment: fixed; }
+.app-rail { background: linear-gradient(180deg, #101d3d, #16294f); }
+.dash-focus {
+  background: linear-gradient(135deg, #1b3fae, #2960e2 45%, #6d5df0);
+  border: none;
+  color: #fff;
+  padding: 1.35rem 1.4rem 1.4rem;
+}
+.dash-focus__head h2 { color: #fff; font-size: 1.3rem; }
+.dash-focus__head .muted { color: rgba(255,255,255,.82); }
+.dash-focus__head .muted a { color: #fff; font-weight: 700; }
+.focus-metric-card { background: rgba(255,255,255,.94); }
+.focus-metric-card.is-warn { background: #fff4f0; }
+.active-ads, .panel, .onboard-card { background: rgba(255,255,255,.92); }
+
+/* ── Dashboard v3 (2026-12-28): navy card rail + brand gradient canvas ── */
+body {
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(150,112,252,.28), transparent 60%),
+    radial-gradient(800px 520px at 55% 110%, rgba(77,227,206,.30), transparent 60%),
+    linear-gradient(135deg, #dbeafe, #ccfbf1 48%, #ede9fe);
+  background-attachment: fixed;
+}
+.shell { gap: 14px; padding: 14px; }
+.app-rail {
+  background: linear-gradient(180deg, #0b1730, #12244a);
+  border-radius: 22px;
+  top: 14px;
+  height: calc(100vh - 28px);
+  box-shadow: 0 18px 40px rgba(11,23,48,.28);
+}
+button, .btn-link-primary {
+  background: linear-gradient(90deg, #2960e2, #12b58a 55%, #9670fc);
+  border-color: transparent;
+}
+button:hover { background: linear-gradient(90deg, #1f4fc4, #0f9d77 55%, #7d55e8); border-color: transparent; }
+button.ghost, button.secondary { background: rgba(255,255,255,.9); color: var(--ink); border-color: var(--line-strong); }
+.dash-focus { background: linear-gradient(120deg, #12244a, #2960e2 42%, #12b58a 78%, #9670fc); }
