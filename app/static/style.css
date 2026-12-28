@@ -3103,3 +3103,19 @@ table th:first-child, table td:first-child { padding-left: 0.25rem; }
 table th:last-child, table td:last-child { padding-right: 0.25rem; }
 .app-rail { padding: 1.1rem 0.9rem; gap: 1.1rem; }
 @media (max-width: 640px) { .app-main { padding: 1rem; } .shell { padding: 8px; gap: 8px; } }
+
+/* ── Rail memo scroll (2026-12-28): long notes scroll, never clip ── */
+.app-rail__mid { overflow: visible; }
+.app-rail .rail-memo { min-height: 0; flex: 1 1 auto; }
+.app-rail .sticky-rail__list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,.35) transparent;
+  padding-right: 2px;
+}
+.app-rail .sticky-note__body {
+  max-height: 9rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
